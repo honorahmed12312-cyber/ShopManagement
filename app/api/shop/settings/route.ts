@@ -1,0 +1,72 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { requireShopContext } from '@/lib/shop-context';
+import { hashPassword, verifyPassword } from '@/lib/password';
+
+export async function PATCH(request: NextRequest) {
+  const supportShopId = request.nextUrl.searchParams.get('supportShopId');
+
+  try {
+    const body = await request.json();
+    const { context, errorResponse } = await requireShopContext(
+      supportShopId,
+      body?.tenantId,
+      true
+    );
+    if (errorResponse || !context) return errorResponse!;
+
+    const { shopId, session } = context;
+
+    if (body?.subtitle !== undefined || body?.lowStockThreshold !== undefined) {
+      const subtitle =
+        body?.subtitle !== undefined ? String(body.subtitle).trim() : undefined;
+      const lowStockThreshold =
+        body?.lowStockThreshold !== undefined
+          ? Math.max(0, Number(body.lowStockThreshold))
+          : undefined;
+
+      await prisma.shop.update({
+        where: { id: shopId },
+        data: {
+          ...(subtitle ? { subtitle } : {}),
+          ...(lowStockThreshold !== undefined && !Number.isNaN(lowStockThreshold)
+            ? { lowStockThreshold }
+            : {}),
+        },
+      });
+    }
+
+    if (body?.currentPassword && body?.newPassword) {
+      const user = await prisma.user.findUnique({ where: { id: session.userId } });
+      if (!user) {
+        return NextResponse.json({ error: 'User not found.' }, { status: 404 });
+      }
+      const valid = await verifyPassword(String(body.currentPassword), user.passwordHash);
+      if (!valid) {
+        return NextResponse.json(
+          { error: 'Current password is incorrect.' },
+          { status: 400 }
+        );
+      }
+      if (String(body.newPassword).length < 6) {
+        return NextResponse.json(
+          { error: 'New password must be at least 6 characters.' },
+          { status: 400 }
+        );
+      }
+      const newHash = await hashPassword(String(body.newPassword));
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash: newHash },
+      });
+    }
+
+    return NextResponse.json({ ok: true, tenantId: shopId });
+  } catch (error) {
+    console.error('Update shop settings error:', error);
+    return NextResponse.json(
+      { error: 'Failed to update settings.' },
+      { status: 500 }
+    );
+  }
+}

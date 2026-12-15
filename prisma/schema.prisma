@@ -1,0 +1,244 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  SHOP_OWNER
+}
+
+enum ShopStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+}
+
+enum BillingCycle {
+  TRIAL
+  MONTHLY
+  YEARLY
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  OVERDUE
+}
+
+enum PaymentMethod {
+  CASH
+  EASYPAISA
+  JAZZCASH
+  BANK_TRANSFER
+}
+
+model User {
+  id           String     @id @default(cuid())
+  username     String     @unique // Phone number or login ID (e.g., 03001234567 or admin)
+  email        String?    @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  role         UserRole   @default(SHOP_OWNER)
+  isActive     Boolean    @default(true)
+  shopId       String?
+  shop         Shop?      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  lastLoginAt  DateTime?
+  auditLogs    AuditLog[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([shopId])
+  @@index([role])
+}
+
+model Plan {
+  id           String                @id @default(cuid())
+  name         String                @unique
+  billingCycle BillingCycle
+  price        Decimal               @db.Decimal(12, 2)
+  durationDays Int
+  description  String?
+  isActive     Boolean               @default(true)
+  shops        Shop[]
+  payments     SubscriptionPayment[]
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+}
+
+model Shop {
+  id                String                @id @default(cuid())
+  name              String
+  subtitle          String                @default("Daily Hisab - Stock & Sales Register")
+  slug              String                @unique
+  ownerName         String
+  phone             String
+  city              String?
+  address           String?
+  category          String                @default("Tuck Shop")
+  status            ShopStatus            @default(TRIAL)
+  planId            String?
+  plan              Plan?                 @relation(fields: [planId], references: [id], onDelete: SetNull)
+  planExpiresAt     DateTime?
+  bilingualMode     Boolean               @default(true)
+  lowStockThreshold Int                   @default(5)
+  showOtherExpenses Boolean               @default(true)
+  printFormat       String                @default("A4")
+  currencySymbol    String                @default("Rs.")
+  users             User[]
+  products          Product[]
+  purchases         DailyPurchase[]
+  sales             DailySale[]
+  expenses          DailyExpense[]
+  payments          SubscriptionPayment[]
+  auditLogs         AuditLog[]
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  @@index([status])
+}
+
+model SubscriptionPayment {
+  id          String        @id @default(cuid())
+  shopId      String
+  shop        Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  planId      String?
+  plan        Plan?         @relation(fields: [planId], references: [id], onDelete: SetNull)
+  amount      Decimal       @db.Decimal(12, 2)
+  method      PaymentMethod @default(CASH)
+  status      PaymentStatus @default(PAID)
+  referenceNo String?
+  paidAt      DateTime?
+  periodStart DateTime?
+  periodEnd   DateTime?
+  notes       String?
+  createdAt   DateTime      @default(now())
+
+  @@index([shopId])
+  @@index([status])
+}
+
+model StarterTemplate {
+  id          String                @id @default(cuid())
+  name        String                @unique
+  category    String
+  description String?
+  items       StarterTemplateItem[]
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+}
+
+model StarterTemplateItem {
+  id           String          @id @default(cuid())
+  templateId   String
+  template     StarterTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  nameEn       String
+  nameUr       String?
+  unit         String          @default("Pcs")
+  purchaseRate Decimal         @db.Decimal(12, 2)
+  sellingRate  Decimal         @db.Decimal(12, 2)
+  defaultStock Decimal         @default(0) @db.Decimal(12, 2)
+
+  @@index([templateId])
+}
+
+model Product {
+  id            String          @id @default(cuid())
+  shopId        String
+  shop          Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  nameEn        String
+  nameUr        String?
+  unit          String          @default("Pcs")
+  purchaseRate  Decimal         @db.Decimal(12, 2)
+  sellingRate   Decimal         @db.Decimal(12, 2)
+  currentStock  Decimal         @default(0) @db.Decimal(12, 2)
+  lowStockAlert Decimal?        @db.Decimal(12, 2)
+  isActive      Boolean         @default(true)
+  purchases     DailyPurchase[]
+  sales         DailySale[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@unique([shopId, nameEn])
+  @@index([shopId])
+}
+
+model DailyPurchase {
+  id           String   @id @default(cuid())
+  shopId       String
+  shop         Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  entryDate    DateTime @db.Date
+  quantity     Decimal  @db.Decimal(12, 2)
+  purchaseRate Decimal  @db.Decimal(12, 2)
+  totalCost    Decimal  @db.Decimal(12, 2)
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([shopId, entryDate])
+  @@index([productId])
+}
+
+model DailySale {
+  id                 String   @id @default(cuid())
+  shopId             String
+  shop               Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId          String
+  product            Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  entryDate          DateTime @db.Date
+  quantity           Decimal  @db.Decimal(12, 2)
+  purchaseRateAtSale Decimal  @db.Decimal(12, 2)
+  sellingRate        Decimal  @db.Decimal(12, 2)
+  totalCost          Decimal  @db.Decimal(12, 2)
+  totalSelling       Decimal  @db.Decimal(12, 2)
+  profit             Decimal  @db.Decimal(12, 2)
+  notes              String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([shopId, entryDate])
+  @@index([productId])
+}
+
+model DailyExpense {
+  id        String   @id @default(cuid())
+  shopId    String
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  entryDate DateTime @db.Date
+  title     String
+  amount    Decimal  @db.Decimal(12, 2)
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([shopId, entryDate])
+}
+
+model Announcement {
+  id        String    @id @default(cuid())
+  title     String
+  message   String
+  isActive  Boolean   @default(true)
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  actorUser   User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  shopId      String?
+  shop        Shop?    @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  action      String
+  details     String?
+  createdAt   DateTime @default(now())
+
+  @@index([shopId])
+  @@index([createdAt])
+}
