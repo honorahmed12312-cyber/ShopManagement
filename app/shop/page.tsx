@@ -5,11 +5,12 @@ import { prisma } from '@/lib/prisma';
 import { formatDateIso, parseEntryDate } from '@/lib/shop-context';
 import { getShopRegisterData } from '@/lib/shop-register-service';
 import { ShopRegisterClient } from '@/components/shop/ShopRegisterClient';
+import { ShopPageSkeleton } from '@/components/shop/ShopSkeleton';
 
 async function ShopPortalContent({
   searchParams,
 }: {
-  searchParams: Promise<{ supportShopId?: string }>;
+  searchParams: Promise<{ tenantId?: string; supportShopId?: string }>;
 }) {
   const session = await getSession();
   if (!session) redirect('/login');
@@ -17,7 +18,7 @@ async function ShopPortalContent({
   const resolvedParams = await searchParams;
   const isSuperAdminSupport = session.role === 'SUPER_ADMIN';
   const targetShopId = isSuperAdminSupport
-    ? resolvedParams.supportShopId
+    ? resolvedParams.tenantId || resolvedParams.supportShopId
     : session.shopId;
 
   if (!targetShopId) {
@@ -70,16 +71,10 @@ async function ShopPortalContent({
 export default function ShopRegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ supportShopId?: string }>;
+  searchParams: Promise<{ tenantId?: string; supportShopId?: string }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[#DCE8F5] flex items-center justify-center text-slate-700 text-sm font-semibold">
-          Loading Shop Register...
-        </div>
-      }
-    >
+    <Suspense fallback={<ShopPageSkeleton />}>
       <ShopPortalContent searchParams={searchParams} />
     </Suspense>
   );

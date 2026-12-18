@@ -6,10 +6,11 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ expenseId: string }> }
 ) {
-  const supportShopId = request.nextUrl.searchParams.get('supportShopId');
-  const tenantId = request.nextUrl.searchParams.get('tenantId');
+  const tenantId =
+    request.nextUrl.searchParams.get('tenantId') ||
+    request.nextUrl.searchParams.get('supportShopId');
   const { context, errorResponse } = await requireShopContext(
-    supportShopId,
+    tenantId,
     tenantId,
     true
   );

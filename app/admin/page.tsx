@@ -5,6 +5,7 @@ import { ExternalLink, UserPlus } from 'lucide-react';
 import { getSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { AdminSidebarLayout } from '@/components/admin/AdminSidebarLayout';
+import { AdminPageSkeleton } from '@/components/shop/ShopSkeleton';
 
 async function SuperAdminContent() {
   const session = await getSession();
@@ -149,7 +150,7 @@ async function SuperAdminContent() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
-                        href={`/shop?supportShopId=${shop.id}`}
+                        href={`/shop?tenantId=${shop.id}`}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F4C81] hover:bg-[#0B3A63] text-white text-xs font-semibold"
                       >
                         <span>Open as Shop</span>
@@ -208,13 +209,7 @@ async function SuperAdminContent() {
 
 export default function SuperAdminDashboardPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-slate-100 flex items-center justify-center text-slate-600 text-sm">
-          Loading Super Admin Control Center...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminPageSkeleton />}>
       <SuperAdminContent />
     </Suspense>
   );

@@ -3,10 +3,11 @@ import { prisma } from '@/lib/prisma';
 import { formatDateIso, parseEntryDate, requireShopContext } from '@/lib/shop-context';
 
 export async function GET(request: NextRequest) {
-  const supportShopId = request.nextUrl.searchParams.get('supportShopId');
-  const tenantId = request.nextUrl.searchParams.get('tenantId');
+  const tenantId =
+    request.nextUrl.searchParams.get('tenantId') ||
+    request.nextUrl.searchParams.get('supportShopId');
   const { context, errorResponse } = await requireShopContext(
-    supportShopId,
+    tenantId,
     tenantId,
     true
   );

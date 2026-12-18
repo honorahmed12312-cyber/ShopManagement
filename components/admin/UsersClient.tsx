@@ -278,7 +278,7 @@ export function UsersClient({
                           </div>
                         </div>
                         <Link
-                          href={`/shop?supportShopId=${u.shop.id}`}
+                          href={`/shop?tenantId=${u.shop.id}`}
                           title="Open as Shop"
                           className="p-1 text-[#0F4C81] hover:bg-sky-50 rounded"
                         >

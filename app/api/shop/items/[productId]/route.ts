@@ -6,14 +6,16 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ productId: string }> }
 ) {
-  const supportShopId = request.nextUrl.searchParams.get('supportShopId');
+  const queryTenantId =
+    request.nextUrl.searchParams.get('tenantId') ||
+    request.nextUrl.searchParams.get('supportShopId');
   const { productId } = await params;
 
   try {
     const body = await request.json();
     const { context, errorResponse } = await requireShopContext(
-      supportShopId,
-      body?.tenantId,
+      queryTenantId,
+      body?.tenantId || queryTenantId,
       true
     );
     if (errorResponse || !context) return errorResponse!;
@@ -36,8 +38,12 @@ export async function PATCH(
       body?.purchaseRate !== undefined ? Number(body.purchaseRate) : Number(existing.purchaseRate);
     const sellingRate =
       body?.sellingRate !== undefined ? Number(body.sellingRate) : Number(existing.sellingRate);
-    const currentStock =
+    const baseStock =
       body?.currentStock !== undefined ? Number(body.currentStock) : Number(existing.currentStock);
+
+    const stockAction = body?.stockAction === 'add' || body?.stockAction === 'minus' ? body.stockAction : null;
+    const stockChangeQty = Number(body?.stockChangeQty ?? 0);
+
     const lowStockAlert =
       body?.lowStockAlert !== undefined
         ? body.lowStockAlert === '' || body.lowStockAlert === null
@@ -47,28 +53,105 @@ export async function PATCH(
         ? Number(existing.lowStockAlert)
         : null;
 
-    if (!nameEn || purchaseRate < 0 || sellingRate < 0 || currentStock < 0) {
+    if (
+      !nameEn ||
+      Number.isNaN(purchaseRate) ||
+      Number.isNaN(sellingRate) ||
+      Number.isNaN(baseStock) ||
+      Number.isNaN(stockChangeQty) ||
+      purchaseRate < 0 ||
+      sellingRate < 0 ||
+      baseStock < 0 ||
+      stockChangeQty < 0
+    ) {
       return NextResponse.json({ error: 'Invalid product values.' }, { status: 400 });
     }
 
-    const updated = await prisma.product.updateMany({
-      where: { id: productId, shopId },
-      data: {
-        nameEn,
-        nameUr,
-        unit,
-        purchaseRate,
-        sellingRate,
-        currentStock,
-        lowStockAlert,
-      },
-    });
-
-    if (updated.count === 0) {
-      return NextResponse.json({ error: 'Update failed.' }, { status: 404 });
+    let finalStock = baseStock;
+    if (stockAction === 'add' && stockChangeQty > 0) {
+      finalStock = baseStock + stockChangeQty;
+    } else if (stockAction === 'minus' && stockChangeQty > 0) {
+      finalStock = baseStock - stockChangeQty;
+      if (finalStock < 0) {
+        return NextResponse.json(
+          { error: 'Minus quantity cannot exceed current stock.' },
+          { status: 400 }
+        );
+      }
     }
 
-    return NextResponse.json({ ok: true, tenantId: shopId });
+    const hasDate = typeof body?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date);
+    const entryDate = parseEntryDate(body?.date);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.product.updateMany({
+        where: { id: productId, shopId },
+        data: {
+          nameEn,
+          nameUr,
+          unit,
+          purchaseRate,
+          sellingRate,
+          currentStock: finalStock,
+          lowStockAlert,
+        },
+      });
+
+      // Keep same-date purchase and sale rows synced with edited rates
+      if (hasDate) {
+        const [dayPurchases, daySales] = await Promise.all([
+          tx.dailyPurchase.findMany({ where: { shopId, productId, entryDate } }),
+          tx.dailySale.findMany({ where: { shopId, productId, entryDate } }),
+        ]);
+
+        for (const p of dayPurchases) {
+          const qty = Number(p.quantity);
+          await tx.dailyPurchase.update({
+            where: { id: p.id },
+            data: {
+              purchaseRate,
+              totalCost: qty * purchaseRate,
+            },
+          });
+        }
+
+        for (const s of daySales) {
+          const qty = Number(s.quantity);
+          const totalCost = qty * purchaseRate;
+          const totalSelling = qty * sellingRate;
+          await tx.dailySale.update({
+            where: { id: s.id },
+            data: {
+              purchaseRateAtSale: purchaseRate,
+              sellingRate,
+              totalCost,
+              totalSelling,
+              profit: totalSelling - totalCost,
+            },
+          });
+        }
+      }
+
+      // If additional stock was purchased via Edit (+ Add Stock), record today's purchase
+      if (stockAction === 'add' && stockChangeQty > 0) {
+        await tx.dailyPurchase.create({
+          data: {
+            shopId,
+            productId,
+            entryDate,
+            quantity: stockChangeQty,
+            purchaseRate,
+            totalCost: stockChangeQty * purchaseRate,
+          },
+        });
+      }
+    });
+
+    return NextResponse.json({
+      ok: true,
+      tenantId: shopId,
+      currentStock: finalStock,
+    });
   } catch (error) {
     console.error('Update item error:', error);
     return NextResponse.json({ error: 'Failed to update item.' }, { status: 500 });
@@ -79,10 +162,11 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ productId: string }> }
 ) {
-  const supportShopId = request.nextUrl.searchParams.get('supportShopId');
-  const tenantId = request.nextUrl.searchParams.get('tenantId');
+  const tenantId =
+    request.nextUrl.searchParams.get('tenantId') ||
+    request.nextUrl.searchParams.get('supportShopId');
   const { context, errorResponse } = await requireShopContext(
-    supportShopId,
+    tenantId,
     tenantId,
     true
   );

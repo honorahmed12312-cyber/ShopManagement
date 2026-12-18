@@ -3,13 +3,15 @@ import { prisma } from '@/lib/prisma';
 import { parseEntryDate, requireShopContext } from '@/lib/shop-context';
 
 export async function POST(request: NextRequest) {
-  const supportShopId = request.nextUrl.searchParams.get('supportShopId');
+  const queryTenantId =
+    request.nextUrl.searchParams.get('tenantId') ||
+    request.nextUrl.searchParams.get('supportShopId');
 
   try {
     const body = await request.json();
     const { context, errorResponse } = await requireShopContext(
-      supportShopId,
-      body?.tenantId,
+      queryTenantId,
+      body?.tenantId || queryTenantId,
       true
     );
     if (errorResponse || !context) return errorResponse!;
@@ -23,66 +25,87 @@ export async function POST(request: NextRequest) {
         : null;
     const entryDate = parseEntryDate(body?.date);
 
-    if (!productId || quantity <= 0) {
+    if (!productId || Number.isNaN(quantity) || quantity <= 0) {
       return NextResponse.json(
-        { error: 'Select a product and enter valid quantity.' },
+        { error: 'Select a product and enter a valid quantity greater than 0.' },
         { status: 400 }
       );
     }
 
-    const sale = await prisma.$transaction(async (tx) => {
-      const product = await tx.product.findFirst({
-        where: { id: productId, shopId },
-      });
+    if (customSellingRate !== null && (Number.isNaN(customSellingRate) || customSellingRate < 0)) {
+      return NextResponse.json(
+        { error: 'Enter a valid selling rate.' },
+        { status: 400 }
+      );
+    }
 
-      if (!product) {
-        throw new Error('NOT_FOUND');
-      }
-
-      const currentStock = Number(product.currentStock);
-      if (currentStock < quantity) {
-        throw new Error('INSUFFICIENT_STOCK');
-      }
-
-      const purchaseRateAtSale = Number(product.purchaseRate);
-      const sellingRate =
-        customSellingRate !== null && customSellingRate >= 0
-          ? customSellingRate
-          : Number(product.sellingRate);
-      const totalCost = quantity * purchaseRateAtSale;
-      const totalSelling = quantity * sellingRate;
-      const profit = totalSelling - totalCost;
-
-      const createdSale = await tx.dailySale.create({
-        data: {
-          shopId,
-          productId: product.id,
-          entryDate,
-          quantity,
-          purchaseRateAtSale,
-          sellingRate,
-          totalCost,
-          totalSelling,
-          profit,
-        },
-      });
-
-      await tx.product.updateMany({
-        where: { id: product.id, shopId },
-        data: {
-          currentStock: currentStock - quantity,
-          sellingRate,
-        },
-      });
-
-      return createdSale;
+    // Pre-check product and stock outside transaction to fail fast with clean 400/404
+    const product = await prisma.product.findFirst({
+      where: { id: productId, shopId },
     });
+
+    if (!product) {
+      return NextResponse.json(
+        { error: 'Product not found in your shop.' },
+        { status: 404 }
+      );
+    }
+
+    const currentStock = Number(product.currentStock);
+    if (currentStock < quantity) {
+      return NextResponse.json(
+        {
+          error: `Not enough stock! Available: ${currentStock} ${product.unit}, Requested: ${quantity} ${product.unit}.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const purchaseRateAtSale = Number(product.purchaseRate);
+    const sellingRate =
+      customSellingRate !== null ? customSellingRate : Number(product.sellingRate);
+    const totalCost = quantity * purchaseRateAtSale;
+    const totalSelling = quantity * sellingRate;
+    const profit = totalSelling - totalCost;
+
+    const sale = await prisma.$transaction(
+      async (tx) => {
+        // Atomic decrement guarded by currentStock >= quantity
+        const updated = await tx.product.updateMany({
+          where: {
+            id: product.id,
+            shopId,
+            currentStock: { gte: quantity },
+          },
+          data: {
+            currentStock: { decrement: quantity },
+            sellingRate,
+          },
+        });
+
+        if (updated.count === 0) {
+          throw new Error('INSUFFICIENT_STOCK');
+        }
+
+        return tx.dailySale.create({
+          data: {
+            shopId,
+            productId: product.id,
+            entryDate,
+            quantity,
+            purchaseRateAtSale,
+            sellingRate,
+            totalCost,
+            totalSelling,
+            profit,
+          },
+        });
+      },
+      { maxWait: 10000, timeout: 15000 }
+    );
 
     return NextResponse.json({ ok: true, tenantId: shopId, sale }, { status: 201 });
   } catch (error) {
-    if (error instanceof Error && error.message === 'NOT_FOUND') {
-      return NextResponse.json({ error: 'Product not found in your shop.' }, { status: 404 });
-    }
     if (error instanceof Error && error.message === 'INSUFFICIENT_STOCK') {
       return NextResponse.json(
         { error: 'Not enough stock available for this sale.' },
@@ -90,6 +113,13 @@ export async function POST(request: NextRequest) {
       );
     }
     console.error('Record sale error:', error);
-    return NextResponse.json({ error: 'Failed to record sale.' }, { status: 500 });
+    const message =
+      error instanceof Error && error.message
+        ? error.message.slice(0, 140)
+        : 'Failed to record sale.';
+    return NextResponse.json(
+      { error: `Failed to record sale. (${message})` },
+      { status: 500 }
+    );
   }
 }

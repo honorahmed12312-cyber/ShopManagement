@@ -4,6 +4,7 @@ import { getSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { AdminSidebarLayout } from '@/components/admin/AdminSidebarLayout';
 import { UsersClient } from '@/components/admin/UsersClient';
+import { AdminPageSkeleton } from '@/components/shop/ShopSkeleton';
 
 async function AdminUsersContent() {
   const session = await getSession();
@@ -90,13 +91,7 @@ async function AdminUsersContent() {
 
 export default function AdminUsersPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-slate-100 flex items-center justify-center text-slate-600 text-sm">
-          Loading Users &amp; Tenants...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminPageSkeleton />}>
       <AdminUsersContent />
     </Suspense>
   );

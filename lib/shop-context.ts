@@ -20,8 +20,22 @@ export interface ShopContext {
   };
 }
 
+const SHOP_CACHE_TTL_MS = 15_000;
+const shopCache = new Map<
+  string,
+  { shop: ShopContext['shop']; expiresAt: number }
+>();
+
+export function invalidateShopCache(shopId?: string) {
+  if (shopId) {
+    shopCache.delete(shopId);
+  } else {
+    shopCache.clear();
+  }
+}
+
 export async function requireShopContext(
-  supportShopId?: string | null,
+  supportTenantId?: string | null,
   providedTenantId?: string | null,
   requireTenantId = false
 ): Promise<{ context?: ShopContext; errorResponse?: NextResponse }> {
@@ -32,14 +46,16 @@ export async function requireShopContext(
     };
   }
 
-  // Strictly derive shopId from server session for SHOP_OWNER (never trust client shopId)
+  // Strictly derive tenant/shop ID from server session for SHOP_OWNER (never trust client tenantId)
   const resolvedShopId =
-    session.role === 'SUPER_ADMIN' ? supportShopId || null : session.shopId;
+    session.role === 'SUPER_ADMIN'
+      ? supportTenantId || providedTenantId || null
+      : session.shopId;
 
   if (!resolvedShopId) {
     return {
       errorResponse: NextResponse.json(
-        { error: 'No shop associated with this session.' },
+        { error: 'No tenant shop associated with this session.' },
         { status: 403 }
       ),
     };
@@ -65,21 +81,33 @@ export async function requireShopContext(
     }
   }
 
-  const shop = await prisma.shop.findUnique({
-    where: { id: resolvedShopId },
-    select: {
-      id: true,
-      name: true,
-      subtitle: true,
-      currencySymbol: true,
-      lowStockThreshold: true,
-      bilingualMode: true,
-      showOtherExpenses: true,
-      printFormat: true,
-      status: true,
-      planExpiresAt: true,
-    },
-  });
+  const nowMs = Date.now();
+  const cached = shopCache.get(resolvedShopId);
+  let shop = cached && cached.expiresAt > nowMs ? cached.shop : null;
+
+  if (!shop) {
+    shop = await prisma.shop.findUnique({
+      where: { id: resolvedShopId },
+      select: {
+        id: true,
+        name: true,
+        subtitle: true,
+        currencySymbol: true,
+        lowStockThreshold: true,
+        bilingualMode: true,
+        showOtherExpenses: true,
+        printFormat: true,
+        status: true,
+        planExpiresAt: true,
+      },
+    });
+    if (shop) {
+      shopCache.set(resolvedShopId, {
+        shop,
+        expiresAt: nowMs + SHOP_CACHE_TTL_MS,
+      });
+    }
+  }
 
   if (!shop) {
     return {
@@ -87,14 +115,15 @@ export async function requireShopContext(
     };
   }
 
-  // Multi-tab protection: if another tab logged into a different shop, reject stale tab mutations/reads
+  // Multi-tab protection: if another tab logged into a different tenant, reject stale tab mutations/reads
   const headerList = await headers();
-  const expectedShopId = headerList.get('x-expected-shop-id');
-  if (expectedShopId && expectedShopId !== shop.id) {
+  const expectedTenantId =
+    headerList.get('x-expected-tenant-id') || headerList.get('x-expected-shop-id');
+  if (expectedTenantId && expectedTenantId !== shop.id) {
     return {
       errorResponse: NextResponse.json(
         {
-          error: 'Session switched to another shop. Reloading...',
+          error: 'Session switched to another tenant. Reloading...',
           code: 'TENANT_SESSION_MISMATCH',
         },
         { status: 409 }

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { ProductItem, RegisterResponse, ReportResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
+import { useShopText, type Lang } from './lang';
 
 function ModalShell({
   title,
@@ -31,19 +32,19 @@ function ModalShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-md flex items-center justify-center p-4 no-print">
       <div
-        className={`w-full ${maxWidth} bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col`}
+        className={`w-full ${maxWidth} bg-white/90 backdrop-blur-xl rounded-3xl shadow-[0_28px_70px_-15px_rgba(8,37,72,0.45)] border border-white/90 overflow-hidden max-h-[90vh] flex flex-col`}
       >
-        <div className="bg-gradient-to-r from-[#0C2D48] to-[#144272] text-white px-5 py-3.5 flex items-center justify-between">
+        <div className="glass-header text-white px-5 py-4 flex items-center justify-between">
           <div>
-            <h3 className="font-bold text-base sm:text-lg leading-tight">{title}</h3>
-            {subtitle && <p className="text-xs text-sky-100 mt-0.5">{subtitle}</p>}
+            <h3 className="font-bold text-base sm:text-lg leading-tight tracking-tight">{title}</h3>
+            {subtitle && <p className="text-xs text-sky-100/90 mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-xl glass-pill-btn flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -59,6 +60,7 @@ export function AddItemModal({
   date,
   currency,
   supportQuery,
+  lang = 'en',
   onClose,
   onSaved,
 }: {
@@ -66,9 +68,11 @@ export function AddItemModal({
   date: string;
   currency: string;
   supportQuery: string;
+  lang?: Lang;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const t = useShopText(lang);
   const [nameEn, setNameEn] = useState('');
   const [nameUr, setNameUr] = useState('');
   const [unit, setUnit] = useState('Pcs');
@@ -115,115 +119,182 @@ export function AddItemModal({
     }
   }
 
+  const pRateNum = Number(purchaseRate || 0);
+  const sRateNum = Number(sellingRate || 0);
+  const qtyNum = Number(purchaseQty || 0);
+  const totalPurchaseCost = pRateNum * qtyNum;
+  const unitProfit = sRateNum - pRateNum;
+  const marginPct = pRateNum > 0 ? (unitProfit / pRateNum) * 100 : 0;
+
   return (
     <ModalShell
-      title="Add Item • نیا سامان شامل کریں"
-      subtitle={`Date: ${date}`}
+      title={t.addItemTitle}
+      subtitle={`${t.date} ${date}`}
       onClose={onClose}
+      maxWidth="max-w-2xl"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} dir="ltr" className="space-y-4">
         {error && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-3 py-2 rounded-lg">
+          <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-4 py-2.5 rounded-xl font-medium">
             {error}
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Product Name (English) *
-            </label>
-            <input
-              type="text"
-              required
-              value={nameEn}
-              onChange={(e) => setNameEn(e.target.value)}
-              placeholder="e.g. Sugar"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Urdu Name (اردو نام)
-            </label>
-            <input
-              type="text"
-              value={nameUr}
-              onChange={(e) => setNameUr(e.target.value)}
-              placeholder="مثال: چینی"
-              dir="rtl"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-urdu"
-            />
-          </div>
-        </div>
-
+        {/* Live Calculation Strip */}
         <div className="grid grid-cols-3 gap-3">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Unit (اکائی)</label>
-            <select
-              value={unit}
-              onChange={(e) => setUnit(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-            >
-              <option value="Pcs">Pcs</option>
-              <option value="Pack">Pack</option>
-              <option value="kg">kg</option>
-              <option value="Bottle">Bottle</option>
-              <option value="Box">Box</option>
-              <option value="Litre">Litre</option>
-            </select>
+          <div className="rounded-2xl bg-gradient-to-br from-sky-50 to-blue-100/70 border border-sky-200/80 px-3 py-2.5 text-center">
+            <div className={`text-[11px] font-bold text-sky-800 ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
+              {t.thTotalCost}
+            </div>
+            <div className="text-lg font-extrabold text-[#0A53A8] mt-0.5">
+              {currency} {totalPurchaseCost.toLocaleString()}
+            </div>
           </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Purchase Rate ({currency}) *
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="any"
-              required
-              value={purchaseRate}
-              onChange={(e) => setPurchaseRate(e.target.value)}
-              placeholder="150"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
+          <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-green-100/70 border border-emerald-200/80 px-3 py-2.5 text-center">
+            <div className={`text-[11px] font-bold text-emerald-800 ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
+              {t.isUr ? 'فی یونٹ منافع' : 'Profit / Unit'}
+            </div>
+            <div className={`text-lg font-extrabold mt-0.5 ${unitProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+              {currency} {unitProfit.toLocaleString()}
+            </div>
           </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Selling Rate ({currency}) *
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="any"
-              required
-              value={sellingRate}
-              onChange={(e) => setSellingRate(e.target.value)}
-              placeholder="170"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
+          <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-yellow-100/70 border border-amber-200/80 px-3 py-2.5 text-center">
+            <div className={`text-[11px] font-bold text-amber-800 ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
+              {t.thMargin}
+            </div>
+            <div className="text-lg font-extrabold text-amber-700 mt-0.5">
+              {marginPct.toFixed(1)}%
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Purchased Qty *
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="any"
-              required
-              value={purchaseQty}
-              onChange={(e) => setPurchaseQty(e.target.value)}
-              placeholder="50"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
+        {/* Section 1: Product Info */}
+        <div className="rounded-2xl bg-white/80 border border-slate-200/90 p-4 space-y-3 shadow-xs">
+          <div className={`text-xs font-bold text-[#0F4C81] ${t.isUr ? 'font-urdu' : 'uppercase tracking-wider'}`}>
+            {t.isUr ? '1. سامان کی معلومات' : '1. Product Information'}
           </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Low Stock Alert (Optional)
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <div className="sm:col-span-2">
+              <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr ? 'انگریزی نام *' : 'Product Name (EN) *'}
+              </label>
+              <input
+                type="text"
+                required
+                value={nameEn}
+                onChange={(e) => setNameEn(e.target.value)}
+                placeholder="e.g. Sugar"
+                dir="ltr"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#134D85]/40"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr ? 'اردو نام' : 'Urdu Name'}
+              </label>
+              <input
+                type="text"
+                value={nameUr}
+                onChange={(e) => setNameUr(e.target.value)}
+                placeholder="مثال: چینی"
+                dir="rtl"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-urdu focus:outline-none focus:ring-2 focus:ring-[#134D85]/40"
+              />
+            </div>
+            <div>
+              <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr ? 'اکائی' : 'Unit'}
+              </label>
+              <select
+                value={unit}
+                onChange={(e) => setUnit(e.target.value)}
+                dir="ltr"
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#134D85]/40"
+              >
+                <option value="Pcs">{t.isUr ? 'عدد (Pcs)' : 'Pcs'}</option>
+                <option value="Dozen">{t.isUr ? 'درجن (Dozen)' : 'Dozen'}</option>
+                <option value="Half Dozen">{t.isUr ? 'آدھا درجن (Half Dozen)' : 'Half Dozen'}</option>
+                <option value="Pack">{t.isUr ? 'پیک (Pack)' : 'Pack'}</option>
+                <option value="Carton">{t.isUr ? 'کارٹن (Carton)' : 'Carton'}</option>
+                <option value="Tray">{t.isUr ? 'ٹرے (Tray)' : 'Tray'}</option>
+                <option value="Crate">{t.isUr ? 'کریٹ (Crate)' : 'Crate'}</option>
+                <option value="Box">{t.isUr ? 'ڈبہ (Box)' : 'Box'}</option>
+                <option value="kg">{t.isUr ? 'کلو (kg)' : 'kg'}</option>
+                <option value="Gram">{t.isUr ? 'گرام (Gram)' : 'Gram'}</option>
+                <option value="Bag">{t.isUr ? 'تھیلا / بوری (Bag)' : 'Bag'}</option>
+                <option value="Litre">{t.isUr ? 'لیٹر (Litre)' : 'Litre'}</option>
+                <option value="ML">{t.isUr ? 'ملی لیٹر (ML)' : 'ML'}</option>
+                <option value="Bottle">{t.isUr ? 'بوتل (Bottle)' : 'Bottle'}</option>
+                <option value="Can">{t.isUr ? 'کین (Can)' : 'Can'}</option>
+                <option value="Jar">{t.isUr ? 'جار (Jar)' : 'Jar'}</option>
+                <option value="Sachet">{t.isUr ? 'ساشے (Sachet)' : 'Sachet'}</option>
+                <option value="Strip">{t.isUr ? 'پتا (Strip)' : 'Strip'}</option>
+                <option value="Roll">{t.isUr ? 'رول (Roll)' : 'Roll'}</option>
+                <option value="Bundle">{t.isUr ? 'بنڈل (Bundle)' : 'Bundle'}</option>
+                <option value="Cup">{t.isUr ? 'کپ (Cup)' : 'Cup'}</option>
+                <option value="Set">{t.isUr ? 'سیٹ (Set)' : 'Set'}</option>
+                <option value="Pair">{t.isUr ? 'جوڑا (Pair)' : 'Pair'}</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2: Pricing & Quantity */}
+        <div className="rounded-2xl bg-white/80 border border-slate-200/90 p-4 space-y-3 shadow-xs">
+          <div className={`text-xs font-bold text-[#0F4C81] ${t.isUr ? 'font-urdu' : 'uppercase tracking-wider'}`}>
+            {t.isUr ? '2. ریٹ اور مقدار' : '2. Rates & Quantity'}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.thPurchaseRate} ({currency}) *
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                required
+                value={purchaseRate}
+                onChange={(e) => setPurchaseRate(e.target.value)}
+                placeholder="150"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#134D85]/40"
+              />
+            </div>
+            <div>
+              <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.thSellingRate} ({currency}) *
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                required
+                value={sellingRate}
+                onChange={(e) => setSellingRate(e.target.value)}
+                placeholder="170"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              />
+            </div>
+            <div>
+              <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr ? 'خریدی گئی مقدار *' : 'Purchased Qty *'}
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                required
+                value={purchaseQty}
+                onChange={(e) => setPurchaseQty(e.target.value)}
+                placeholder="50"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-sky-300 bg-sky-50/70 text-sm font-extrabold text-[#0A53A8] focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+              />
+            </div>
+          </div>
+
+          <div className="pt-1">
+            <label className={`block text-xs font-semibold text-slate-500 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+              {t.isUr ? 'کم اسٹاک الرٹ کی حد (اختیاری)' : 'Low Stock Alert Limit (Optional)'}
             </label>
             <input
               type="number"
@@ -231,27 +302,27 @@ export function AddItemModal({
               step="any"
               value={lowStockAlert}
               onChange={(e) => setLowStockAlert(e.target.value)}
-              placeholder="Default"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              placeholder={t.isUr ? 'مثال: 5' : 'e.g. 5 (Default)'}
+              className="w-full sm:w-56 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm"
             />
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-200/80">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 cursor-pointer"
+            className={`px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
           >
-            Cancel
+            {t.cancel}
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2 rounded-lg bg-[#0F4C81] hover:bg-[#0B3A63] text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className={`px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#0F4C81] to-[#1D74D8] hover:from-[#0B3A63] hover:to-[#1764BE] text-white text-sm font-bold shadow-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition ${t.isUr ? 'font-urdu' : ''}`}
           >
             <Plus className="w-4 h-4" />
-            <span>{saving ? 'Saving...' : 'Save Item'}</span>
+            <span>{saving ? t.saving : t.saveItem}</span>
           </button>
         </div>
       </form>
@@ -261,13 +332,16 @@ export function AddItemModal({
 
 export function EditProductModal({
   shopId,
+  date,
   product,
   currency,
   supportQuery,
+  lang = 'en',
   onClose,
   onSaved,
 }: {
   shopId: string;
+  date: string;
   product: {
     id: string;
     nameEn: string;
@@ -280,23 +354,47 @@ export function EditProductModal({
   };
   currency: string;
   supportQuery: string;
+  lang?: Lang;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: () => Promise<void> | void;
 }) {
+  const t = useShopText(lang);
   const [nameEn, setNameEn] = useState(product.nameEn);
   const [nameUr, setNameUr] = useState(product.nameUr || '');
   const [unit, setUnit] = useState(product.unit);
   const [purchaseRate, setPurchaseRate] = useState(String(product.purchaseRate));
   const [sellingRate, setSellingRate] = useState(String(product.sellingRate));
   const [currentStock, setCurrentStock] = useState(String(product.currentStock));
+  const [stockAction, setStockAction] = useState<'add' | 'minus'>('add');
+  const [stockChangeQty, setStockChangeQty] = useState('');
   const [lowStockAlert, setLowStockAlert] = useState(
     product.lowStockAlert !== null ? String(product.lowStockAlert) : ''
   );
+  const [showAlertField, setShowAlertField] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const baseStockNum = Number(currentStock || 0);
+  const changeQtyNum = Number(stockChangeQty || 0);
+  const pRateNum = Number(purchaseRate || 0);
+  const sRateNum = Number(sellingRate || 0);
+  const unitProfit = sRateNum - pRateNum;
+  const unitMarginPct = pRateNum > 0 ? (unitProfit / pRateNum) * 100 : 0;
+  const previewFinalStock =
+    stockAction === 'add' ? baseStockNum + changeQtyNum : baseStockNum - changeQtyNum;
+  const addedPurchaseCost =
+    stockAction === 'add' && changeQtyNum > 0 ? changeQtyNum * pRateNum : 0;
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (changeQtyNum < 0) {
+      setError('Stock adjustment quantity cannot be negative.');
+      return;
+    }
+    if (previewFinalStock < 0) {
+      setError(`Minus quantity (${changeQtyNum}) cannot exceed current stock (${baseStockNum}).`);
+      return;
+    }
     setError('');
     setSaving(true);
     try {
@@ -305,12 +403,15 @@ export function EditProductModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           tenantId: shopId,
+          date,
           nameEn,
           nameUr: nameUr || null,
           unit,
-          purchaseRate: Number(purchaseRate),
-          sellingRate: Number(sellingRate),
-          currentStock: Number(currentStock),
+          purchaseRate: pRateNum,
+          sellingRate: sRateNum,
+          currentStock: baseStockNum,
+          stockAction: changeQtyNum > 0 ? stockAction : null,
+          stockChangeQty: changeQtyNum > 0 ? changeQtyNum : 0,
           lowStockAlert: lowStockAlert === '' ? null : Number(lowStockAlert),
         }),
       });
@@ -319,7 +420,7 @@ export function EditProductModal({
         setError(data.error || 'Failed to update product');
         return;
       }
-      onSaved();
+      await onSaved();
       onClose();
     } catch {
       setError('Network error while updating.');
@@ -329,115 +430,304 @@ export function EditProductModal({
   }
 
   return (
-    <ModalShell title="Edit Product • سامان میں ترمیم" onClose={onClose}>
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <ModalShell
+      title={t.editProductTitle}
+      subtitle={`${t.date} ${date}`}
+      onClose={onClose}
+      maxWidth="max-w-2xl"
+    >
+      <form onSubmit={handleSubmit} dir="ltr" className="space-y-5">
         {error && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-3 py-2 rounded-lg">
+          <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-4 py-2.5 rounded-xl font-medium">
             {error}
           </div>
         )}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Product Name</label>
-            <input
-              type="text"
-              required
-              value={nameEn}
-              onChange={(e) => setNameEn(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
+
+        {/* Live Overview Summary Strip */}
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-2xl bg-gradient-to-br from-sky-50 to-blue-100/70 border border-sky-200/80 px-4 py-3 text-center">
+            <div className={`text-[11px] font-bold text-sky-800 ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
+              {t.thCurrentStock}
+            </div>
+            <div className="text-xl font-extrabold text-[#0A53A8] mt-0.5">
+              {baseStockNum} <span className="text-xs font-bold">{unit}</span>
+            </div>
           </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Urdu Name</label>
-            <input
-              type="text"
-              value={nameUr}
-              onChange={(e) => setNameUr(e.target.value)}
-              dir="rtl"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-urdu"
-            />
+
+          <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-green-100/70 border border-emerald-200/80 px-4 py-3 text-center">
+            <div className={`text-[11px] font-bold text-emerald-800 ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
+              {t.isUr ? 'فی یونٹ منافع' : 'Profit / Unit'}
+            </div>
+            <div className={`text-xl font-extrabold mt-0.5 ${unitProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+              {currency} {unitProfit.toLocaleString()}
+            </div>
           </div>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Unit</label>
-            <input
-              type="text"
-              required
-              value={unit}
-              onChange={(e) => setUnit(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Purchase ({currency})
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="any"
-              required
-              value={purchaseRate}
-              onChange={(e) => setPurchaseRate(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Selling ({currency})
-            </label>
-            <input
-              type="number"
-              min="0"
-              step="any"
-              required
-              value={sellingRate}
-              onChange={(e) => setSellingRate(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Current Stock</label>
-            <input
-              type="number"
-              min="0"
-              step="any"
-              required
-              value={currentStock}
-              onChange={(e) => setCurrentStock(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
+
+          <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-yellow-100/70 border border-amber-200/80 px-4 py-3 text-center">
+            <div className={`text-[11px] font-bold text-amber-800 ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
+              {t.thMargin}
+            </div>
+            <div className="text-xl font-extrabold text-amber-700 mt-0.5">
+              {unitMarginPct.toFixed(1)}%
+            </div>
           </div>
         </div>
+
+        {/* Section 1: Product Info */}
+        <div className="rounded-2xl bg-white/80 border border-slate-200/90 p-4 space-y-3 shadow-xs">
+          <div className={`text-xs font-bold text-[#0F4C81] ${t.isUr ? 'font-urdu' : 'uppercase tracking-wider'}`}>
+            {t.isUr ? 'سامان کی معلومات' : '1. Product Information'}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <div className="sm:col-span-2">
+              <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr ? 'انگریزی نام' : 'Product Name (EN)'}
+              </label>
+              <input
+                type="text"
+                required
+                value={nameEn}
+                onChange={(e) => setNameEn(e.target.value)}
+                dir="ltr"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#134D85]/40"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr ? 'اردو نام' : 'Urdu Name'}
+              </label>
+              <input
+                type="text"
+                value={nameUr}
+                onChange={(e) => setNameUr(e.target.value)}
+                dir="rtl"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-urdu focus:outline-none focus:ring-2 focus:ring-[#134D85]/40"
+              />
+            </div>
+            <div>
+              <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr ? 'اکائی' : 'Unit'}
+              </label>
+              <select
+                value={unit}
+                onChange={(e) => setUnit(e.target.value)}
+                dir="ltr"
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#134D85]/40"
+              >
+                {!['Pcs','Dozen','Half Dozen','Pack','Carton','Tray','Crate','Box','kg','Gram','Bag','Litre','ML','Bottle','Can','Jar','Sachet','Strip','Roll','Bundle','Cup','Set','Pair'].includes(unit) && (
+                  <option value={unit}>{unit}</option>
+                )}
+                <option value="Pcs">{t.isUr ? 'عدد (Pcs)' : 'Pcs'}</option>
+                <option value="Dozen">{t.isUr ? 'درجن (Dozen)' : 'Dozen'}</option>
+                <option value="Half Dozen">{t.isUr ? 'آدھا درجن (Half Dozen)' : 'Half Dozen'}</option>
+                <option value="Pack">{t.isUr ? 'پیک (Pack)' : 'Pack'}</option>
+                <option value="Carton">{t.isUr ? 'کارٹن (Carton)' : 'Carton'}</option>
+                <option value="Tray">{t.isUr ? 'ٹرے (Tray)' : 'Tray'}</option>
+                <option value="Crate">{t.isUr ? 'کریٹ (Crate)' : 'Crate'}</option>
+                <option value="Box">{t.isUr ? 'ڈبہ (Box)' : 'Box'}</option>
+                <option value="kg">{t.isUr ? 'کلو (kg)' : 'kg'}</option>
+                <option value="Gram">{t.isUr ? 'گرام (Gram)' : 'Gram'}</option>
+                <option value="Bag">{t.isUr ? 'تھیلا / بوری (Bag)' : 'Bag'}</option>
+                <option value="Litre">{t.isUr ? 'لیٹر (Litre)' : 'Litre'}</option>
+                <option value="ML">{t.isUr ? 'ملی لیٹر (ML)' : 'ML'}</option>
+                <option value="Bottle">{t.isUr ? 'بوتل (Bottle)' : 'Bottle'}</option>
+                <option value="Can">{t.isUr ? 'کین (Can)' : 'Can'}</option>
+                <option value="Jar">{t.isUr ? 'جار (Jar)' : 'Jar'}</option>
+                <option value="Sachet">{t.isUr ? 'ساشے (Sachet)' : 'Sachet'}</option>
+                <option value="Strip">{t.isUr ? 'پتا (Strip)' : 'Strip'}</option>
+                <option value="Roll">{t.isUr ? 'رول (Roll)' : 'Roll'}</option>
+                <option value="Bundle">{t.isUr ? 'بنڈل (Bundle)' : 'Bundle'}</option>
+                <option value="Cup">{t.isUr ? 'کپ (Cup)' : 'Cup'}</option>
+                <option value="Set">{t.isUr ? 'سیٹ (Set)' : 'Set'}</option>
+                <option value="Pair">{t.isUr ? 'جوڑا (Pair)' : 'Pair'}</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2: Pricing & Current Stock */}
+        <div className="rounded-2xl bg-white/80 border border-slate-200/90 p-4 space-y-3 shadow-xs">
+          <div className={`text-xs font-bold text-[#0F4C81] ${t.isUr ? 'font-urdu' : 'uppercase tracking-wider'}`}>
+            {t.isUr ? 'ریٹ اور موجودہ اسٹاک' : '2. Rates & Direct Stock'}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.thPurchaseRate} ({currency})
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                required
+                value={purchaseRate}
+                onChange={(e) => setPurchaseRate(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#134D85]/40"
+              />
+            </div>
+            <div>
+              <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.thSellingRate} ({currency})
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                required
+                value={sellingRate}
+                onChange={(e) => setSellingRate(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              />
+            </div>
+            <div>
+              <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.thCurrentStock} ({unit})
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                required
+                value={currentStock}
+                onChange={(e) => setCurrentStock(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-sky-300 bg-sky-50/70 text-sm font-extrabold text-[#0A53A8] focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 3: Add / Minus Stock — Crystal Clear */}
+        <div
+          className={`rounded-2xl border-2 p-4 space-y-3 transition-colors ${
+            stockAction === 'add'
+              ? 'bg-emerald-50/75 border-emerald-300'
+              : 'bg-rose-50/75 border-rose-300'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className={`text-xs font-extrabold ${stockAction === 'add' ? 'text-emerald-900' : 'text-rose-900'} ${t.isUr ? 'font-urdu' : 'uppercase tracking-wider'}`}>
+              {t.isUr ? '3. اسٹاک جمع یا کم کریں' : '3. Quick Stock Adjustment'}
+            </div>
+            <div className="inline-flex rounded-xl border border-slate-200 overflow-hidden bg-white shadow-xs p-0.5 gap-0.5">
+              <button
+                type="button"
+                onClick={() => setStockAction('add')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+                  stockAction === 'add'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {t.isUr ? '+ نیا اسٹاک جمع کریں' : '+ Add Purchase'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setStockAction('minus')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+                  stockAction === 'minus'
+                    ? 'bg-rose-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {t.isUr ? '- اسٹاک کم کریں' : '- Remove Stock'}
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+            <input
+              type="number"
+              min="0"
+              step="any"
+              value={stockChangeQty}
+              onChange={(e) => setStockChangeQty(e.target.value)}
+              placeholder={
+                stockAction === 'add'
+                  ? t.isUr
+                    ? `کتنا نیا مال خریدا؟ (${unit})`
+                    : `Enter quantity to add (${unit})`
+                  : t.isUr
+                    ? `کتنا اسٹاک کم کرنا ہے؟ (${unit})`
+                    : `Enter quantity to remove (${unit})`
+              }
+              className="w-full px-4 py-2.5 rounded-xl border border-white bg-white shadow-xs text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+            />
+
+            <div className="rounded-xl bg-white/90 border border-slate-200 px-4 py-2 flex items-center justify-center gap-2 text-sm font-bold shadow-xs">
+              <span className="text-slate-500">{baseStockNum}</span>
+              <span className={stockAction === 'add' ? 'text-emerald-600' : 'text-rose-600'}>
+                {stockAction === 'add' ? '+' : '−'} {changeQtyNum}
+              </span>
+              <span className="text-slate-400">=</span>
+              <span
+                className={`text-base font-extrabold ${
+                  previewFinalStock < 0 ? 'text-rose-600' : 'text-[#0A53A8]'
+                }`}
+              >
+                {previewFinalStock} {unit}
+              </span>
+            </div>
+          </div>
+
+          {addedPurchaseCost > 0 && (
+            <div className="text-xs font-semibold text-emerald-800 bg-white/70 border border-emerald-200 rounded-xl px-3 py-2">
+              {t.isUr
+                ? `نوٹ: ${changeQtyNum} ${unit} × ${currency} ${pRateNum.toLocaleString()} = ${currency} ${addedPurchaseCost.toLocaleString()} آج کی خریداری میں شامل ہو جائے گا۔`
+                : `Note: ${changeQtyNum} ${unit} × ${currency} ${pRateNum.toLocaleString()} = ${currency} ${addedPurchaseCost.toLocaleString()} will also be recorded in today's purchases.`}
+            </div>
+          )}
+        </div>
+
+        {/* Optional Low Stock Alert */}
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
-            Custom Low Stock Alert (optional)
-          </label>
-          <input
-            type="number"
-            min="0"
-            step="any"
-            value={lowStockAlert}
-            onChange={(e) => setLowStockAlert(e.target.value)}
-            placeholder="Leave empty for shop default"
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-          />
+          <button
+            type="button"
+            onClick={() => setShowAlertField((v) => !v)}
+            className={`text-xs font-semibold text-slate-500 hover:text-slate-800 underline cursor-pointer ${t.isUr ? 'font-urdu' : ''}`}
+          >
+            {showAlertField
+              ? t.isUr
+                ? 'کم اسٹاک الرٹ چھپائیں'
+                : 'Hide Low Stock Alert Limit'
+              : t.isUr
+                ? `کم اسٹاک الرٹ کی حد (اختیاری • موجودہ: ${lowStockAlert || 'ڈیفالٹ'})`
+                : `Low Stock Alert Limit (Optional • Current: ${lowStockAlert || 'Default'})`}
+          </button>
+          {showAlertField && (
+            <div className="mt-2 bg-amber-50 border border-amber-200 rounded-xl p-3">
+              <label className={`block text-xs font-bold text-amber-900 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr
+                  ? 'کم اسٹاک الرٹ کی حد (یہ اسٹاک مقدار نہیں ہے)'
+                  : 'Alert threshold (triggers warning when stock drops to this number)'}
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={lowStockAlert}
+                onChange={(e) => setLowStockAlert(e.target.value)}
+                placeholder="e.g. 5"
+                className="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white text-sm"
+              />
+            </div>
+          )}
         </div>
-        <div className="flex justify-end gap-2 pt-2">
+
+        {/* Footer Buttons */}
+        <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-200/80">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 cursor-pointer"
+            className={`px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
           >
-            Cancel
+            {t.cancel}
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2 rounded-lg bg-[#0F4C81] hover:bg-[#0B3A63] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+            className={`px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#0F4C81] to-[#1D74D8] hover:from-[#0B3A63] hover:to-[#1764BE] text-white text-sm font-bold shadow-lg cursor-pointer disabled:opacity-60 transition ${t.isUr ? 'font-urdu' : ''}`}
           >
-            {saving ? 'Updating...' : 'Update Product'}
+            {saving ? t.updating : t.updateProduct}
           </button>
         </div>
       </form>
@@ -453,6 +743,7 @@ export function QuickSaleModal({
   currency,
   supportQuery,
   preSelectedId,
+  lang = 'en',
   onClose,
   onSaved,
 }: {
@@ -463,9 +754,11 @@ export function QuickSaleModal({
   currency: string;
   supportQuery: string;
   preSelectedId?: string | null;
+  lang?: Lang;
   onClose: () => void;
   onSaved: () => Promise<void> | void;
 }) {
+  const t = useShopText(lang);
   const availableProducts = products.filter((p) => p.currentStock > 0);
   const todaySet = new Set(todayProductIds);
   const orderedProducts = [
@@ -557,145 +850,152 @@ export function QuickSaleModal({
 
   return (
     <ModalShell
-      title="Record Sale • آج کی فروخت درج کریں"
-      subtitle={`Date: ${date}`}
+      title={t.recordSaleTitle}
+      subtitle={`${t.date} ${date}`}
       onClose={onClose}
+      maxWidth="max-w-xl"
     >
       {availableProducts.length === 0 ? (
-        <p className="text-sm text-slate-600">
-          Koi stock available nahi hai. Pehle &ldquo;+ Add Item&rdquo; se item aur stock add karein.
+        <p className={`text-sm text-slate-600 text-center py-6 ${t.isUr ? 'font-urdu' : ''}`}>
+          {t.isUr
+            ? 'کوئی اسٹاک دستیاب نہیں ہے۔ پہلے نیا سامان شامل کریں۔'
+            : 'No stock available. Add an item with stock first.'}
         </p>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} dir="ltr" className="space-y-4">
           {error && (
-            <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-3 py-2 rounded-lg">
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-4 py-2.5 rounded-xl font-medium">
               {error}
             </div>
           )}
-          <div className="relative">
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Select Product (سامان منتخب کریں) *
+
+          <div className="rounded-2xl bg-white/80 border border-slate-200/90 p-4 space-y-3 shadow-xs relative">
+            <label className={`block text-xs font-bold text-[#0F4C81] ${t.isUr ? 'font-urdu' : 'uppercase tracking-wider'}`}>
+              {t.isUr ? '1. سامان منتخب کریں *' : '1. Select Product *'}
             </label>
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQ}
                 onChange={(e) => { setSearchQ(e.target.value); setProductId(''); setDropOpen(true); }}
                 onFocus={() => setDropOpen(true)}
                 onBlur={() => setTimeout(() => setDropOpen(false), 150)}
-                placeholder="Search or select product..."
-                className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 text-sm"
+                placeholder={t.searchPlaceholder}
+                className={`w-full py-2.5 pl-10 pr-3 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${t.isUr ? 'font-urdu' : ''}`}
                 autoComplete="off"
               />
             </div>
             {dropOpen && filteredForDrop.length > 0 && (
-              <ul className="absolute z-20 w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+              <ul className="absolute z-20 left-4 right-4 mt-1 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl max-h-48 overflow-y-auto divide-y divide-slate-100">
                 {filteredForDrop.map((p) => (
                   <li
                     key={p.id}
                     onMouseDown={() => selectProduct(p)}
-                    className="px-3 py-2 text-sm cursor-pointer hover:bg-sky-50 flex items-center justify-between gap-2"
+                    className="px-3.5 py-2.5 text-sm cursor-pointer hover:bg-sky-50 flex items-center justify-between gap-2"
                   >
-                    <span className="font-medium text-slate-900">
-                      {p.nameEn}{p.nameUr && <span className="font-urdu text-slate-500 ml-1">({p.nameUr})</span>}
+                    <span className={`font-semibold text-slate-900 ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr && p.nameUr ? p.nameUr : p.nameEn}
                     </span>
-                    <span className="text-xs text-slate-500 shrink-0">Stock: {p.currentStock} {p.unit}</span>
+                    <span className="text-xs font-bold text-[#0F4C81] bg-sky-50 px-2 py-0.5 rounded-lg shrink-0">
+                      {p.currentStock} {p.unit}
+                    </span>
                   </li>
                 ))}
               </ul>
             )}
             {dropOpen && searchQ && filteredForDrop.length === 0 && (
-              <div className="absolute z-20 w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg px-3 py-3 text-sm text-slate-500">
-                No product found.
+              <div className="absolute z-20 left-4 right-4 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg px-3 py-3 text-sm text-slate-500 text-center">
+                {t.isUr ? 'کوئی سامان نہیں ملا۔' : 'No product found.'}
               </div>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Quantity Sold ({selected?.unit || 'Unit'})
-              </label>
-              <input
-                ref={qtyRef}
-                type="number"
-                min="0.01"
-                max={selected ? selected.currentStock : undefined}
-                step="any"
-                required
-                disabled={!selected}
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(e as unknown as React.FormEvent); } }}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm disabled:bg-slate-100"
-              />
+          <div className="rounded-2xl bg-white/80 border border-slate-200/90 p-4 space-y-3 shadow-xs">
+            <div className={`text-xs font-bold text-[#0F4C81] ${t.isUr ? 'font-urdu' : 'uppercase tracking-wider'}`}>
+              {t.isUr ? '2. فروخت کی مقدار اور ریٹ' : '2. Quantity & Rate'}
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Selling Rate ({currency})
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                required
-                disabled={!selected}
-                value={sellingRate}
-                onChange={(e) => setSellingRate(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm disabled:bg-slate-100"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.isUr ? `مقدار (${selected?.unit || 'اکائی'}) *` : `Quantity Sold (${selected?.unit || 'Unit'}) *`}
+                </label>
+                <input
+                  ref={qtyRef}
+                  type="number"
+                  min="0.01"
+                  max={selected ? selected.currentStock : undefined}
+                  step="any"
+                  required
+                  disabled={!selected}
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(e as unknown as React.FormEvent); } }}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/50 text-base font-extrabold text-slate-900 disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                />
+              </div>
+              <div>
+                <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.thSellingRate} ({currency})
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  required
+                  disabled={!selected}
+                  value={sellingRate}
+                  onChange={(e) => setSellingRate(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-base font-bold text-emerald-700 disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                />
+              </div>
             </div>
           </div>
 
           {selected && (
-            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-1.5 text-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-slate-600">Total Bill: </span>
-                  <span className="font-bold text-slate-900">
-                    {currency} {totalSale.toLocaleString()}
-                  </span>
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="rounded-2xl bg-gradient-to-br from-sky-50 to-blue-100/70 border border-sky-200 px-3 py-2.5 text-center">
+                <div className={`text-[10.5px] font-bold text-sky-800 ${t.isUr ? 'font-urdu' : 'uppercase'}`}>
+                  {t.isUr ? 'کل بل' : 'Total Bill'}
                 </div>
-                <div>
-                  <span className="text-slate-600">Profit: </span>
-                  <span className="font-bold text-emerald-700">
-                    {currency} {estProfit.toLocaleString()}
-                  </span>
+                <div className="text-base sm:text-lg font-extrabold text-[#0A53A8]">
+                  {currency} {totalSale.toLocaleString()}
                 </div>
               </div>
-              <div className="flex items-center justify-between text-xs border-t border-emerald-200 pt-1.5">
-                <span className="text-slate-600">
-                  Current Stock: <strong>{selected.currentStock} {selected.unit}</strong>
-                </span>
-                <span
-                  className={
-                    remainingAfterSale < 0
-                      ? 'text-rose-600 font-bold'
-                      : 'text-emerald-800 font-bold'
-                  }
-                >
-                  Remaining After Sale: {remainingAfterSale} {selected.unit}
-                </span>
+              <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-green-100/70 border border-emerald-200 px-3 py-2.5 text-center">
+                <div className={`text-[10.5px] font-bold text-emerald-800 ${t.isUr ? 'font-urdu' : 'uppercase'}`}>
+                  {t.thProfit}
+                </div>
+                <div className="text-base sm:text-lg font-extrabold text-emerald-700">
+                  {currency} {estProfit.toLocaleString()}
+                </div>
+              </div>
+              <div className={`rounded-2xl border px-3 py-2.5 text-center ${remainingAfterSale < 0 ? 'bg-rose-50 border-rose-300' : 'bg-amber-50 border-amber-200'}`}>
+                <div className={`text-[10.5px] font-bold ${remainingAfterSale < 0 ? 'text-rose-800' : 'text-amber-800'} ${t.isUr ? 'font-urdu' : 'uppercase'}`}>
+                  {t.isUr ? 'باقی اسٹاک' : 'Remaining'}
+                </div>
+                <div className={`text-base sm:text-lg font-extrabold ${remainingAfterSale < 0 ? 'text-rose-600' : 'text-amber-800'}`}>
+                  {remainingAfterSale} {selected.unit}
+                </div>
               </div>
             </div>
           )}
 
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-200/80">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 cursor-pointer"
+              className={`px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
             >
-              Cancel
+              {t.cancel}
             </button>
             <button
               type="submit"
               disabled={saving || !selected}
-              className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              className={`px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white text-sm font-bold shadow-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition ${t.isUr ? 'font-urdu' : ''}`}
             >
               <ShoppingBag className="w-4 h-4" />
-              <span>{saving ? 'Saving...' : 'Save Sale'}</span>
+              <span>{saving ? t.saving : t.saveSale}</span>
             </button>
           </div>
         </form>
@@ -710,6 +1010,7 @@ export function ProductsInventoryModal({
   date,
   currency,
   supportQuery,
+  lang = 'en',
   onClose,
   onRefresh,
   onEditProduct,
@@ -719,10 +1020,12 @@ export function ProductsInventoryModal({
   date: string;
   currency: string;
   supportQuery: string;
+  lang?: Lang;
   onClose: () => void;
   onRefresh: () => void;
   onEditProduct: (p: ProductItem) => void;
 }) {
+  const t = useShopText(lang);
   const [search, setSearch] = useState('');
   const [restockId, setRestockId] = useState<string | null>(null);
   const [restockQty, setRestockQty] = useState('10');
@@ -741,6 +1044,7 @@ export function ProductsInventoryModal({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          tenantId: shopId,
           productId: p.id,
           quantity: Number(restockQty || 0),
           date,
@@ -773,8 +1077,8 @@ export function ProductsInventoryModal({
 
   return (
     <ModalShell
-      title="All Products • مکمل سامان کی فہرست"
-      subtitle={`Total ${products.length} products in this shop`}
+      title={t.allProductsTitle}
+      subtitle={t.productsCount(products.length)}
       onClose={onClose}
       maxWidth="max-w-3xl"
     >
@@ -890,6 +1194,7 @@ export function ExpensesModal({
   currency,
   expenses,
   supportQuery,
+  lang = 'en',
   onClose,
   onSaved,
 }: {
@@ -898,9 +1203,11 @@ export function ExpensesModal({
   currency: string;
   expenses: RegisterResponse['todayDetails']['expenses'];
   supportQuery: string;
+  lang?: Lang;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const t = useShopText(lang);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [saving, setSaving] = useState(false);
@@ -933,8 +1240,8 @@ export function ExpensesModal({
 
   return (
     <ModalShell
-      title="Other Expenses • دیگر اخراجات"
-      subtitle={`Date: ${date}`}
+      title={t.expensesTitle}
+      subtitle={`${t.date} ${date}`}
       onClose={onClose}
     >
       <div className="space-y-4">
@@ -1005,14 +1312,17 @@ export function ReportsModal({
   defaultDate,
   currency,
   supportQuery,
+  lang = 'en',
   onClose,
 }: {
   shopId: string;
   defaultDate: string;
   currency: string;
   supportQuery: string;
+  lang?: Lang;
   onClose: () => void;
 }) {
+  const t = useShopText(lang);
   const [from, setFrom] = useState(() => {
     const d = new Date(`${defaultDate}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() - 29);
@@ -1027,9 +1337,12 @@ export function ReportsModal({
     async function load() {
       setLoading(true);
       const sep = supportQuery ? '&' : '?';
+      const hasTenantInQuery = supportQuery.includes('tenantId=');
       const res = await shopFetch(
         shopId,
-        `/api/shop/reports${supportQuery}${sep}from=${from}&to=${to}&tenantId=${encodeURIComponent(shopId)}`
+        `/api/shop/reports${supportQuery}${sep}from=${from}&to=${to}${
+          hasTenantInQuery ? '' : `&tenantId=${encodeURIComponent(shopId)}`
+        }`
       );
       if (res.ok && !cancelled) {
         setReport(await res.json());
@@ -1059,8 +1372,12 @@ export function ReportsModal({
 
   return (
     <ModalShell
-      title="Reports • رپورٹس اور خلاصہ"
-      subtitle="Select date range for purchase, sales, and net profit"
+      title={t.reportsTitle}
+      subtitle={
+        t.isUr
+          ? 'خریداری، فروخت اور خالص منافع کے لیے تاریخ منتخب کریں'
+          : 'Select date range for purchase, sales, and net profit'
+      }
       onClose={onClose}
       maxWidth="max-w-3xl"
     >
@@ -1098,8 +1415,20 @@ export function ReportsModal({
         </div>
 
         {loading ? (
-          <div className="py-8 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
-            <BarChart3 className="w-4 h-4 animate-pulse" /> Loading report...
+          <div className="space-y-4 animate-pulse py-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="rounded-xl bg-slate-100 border border-slate-200 p-3 space-y-2">
+                  <div className="h-3 w-16 rounded bg-slate-200" />
+                  <div className="h-5 w-20 rounded bg-slate-300" />
+                </div>
+              ))}
+            </div>
+            <div className="border border-slate-200 rounded-xl p-3 space-y-2.5">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="h-7 w-full rounded-lg bg-slate-100" />
+              ))}
+            </div>
           </div>
         ) : (
           report && (
@@ -1176,17 +1505,99 @@ export function ReportsModal({
   );
 }
 
+export function ConfirmDeleteModal({
+  itemName,
+  dateLabel,
+  lang = 'en',
+  loading = false,
+  onCancel,
+  onConfirm,
+}: {
+  itemName: string;
+  dateLabel: string;
+  lang?: Lang;
+  loading?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const isUr = lang === 'ur';
+  return (
+    <div className="fixed inset-0 z-[70] bg-slate-950/50 backdrop-blur-md flex items-center justify-center p-4 no-print">
+      <div
+        dir="ltr"
+        className="w-full max-w-md bg-white/95 backdrop-blur-xl rounded-3xl shadow-[0_28px_70px_-15px_rgba(127,29,29,0.45)] border border-white overflow-hidden"
+      >
+        <div className="p-6 text-center space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-rose-100 to-red-200 border border-rose-200 flex items-center justify-center shadow-inner">
+            <Trash2 className="w-8 h-8 text-rose-600" />
+          </div>
+
+          <div className="space-y-1.5">
+            <h3 className={`text-xl font-extrabold text-slate-900 ${isUr ? 'font-urdu' : ''}`}>
+              {isUr ? 'اندراج حذف کریں؟' : 'Delete Entry?'}
+            </h3>
+            <p className={`text-sm text-slate-600 leading-relaxed ${isUr ? 'font-urdu' : ''}`}>
+              {isUr ? (
+                <>
+                  کیا آپ <strong className="text-slate-900">&ldquo;{itemName}&rdquo;</strong> کی{' '}
+                  <strong className="text-slate-900">{dateLabel}</strong> کی انٹری حذف کرنا چاہتے ہیں؟
+                  <br />
+                  <span className="text-xs text-slate-500">اسٹاک خود بخود ایڈجسٹ ہو جائے گا۔</span>
+                </>
+              ) : (
+                <>
+                  Remove <strong className="text-slate-900">&ldquo;{itemName}&rdquo;</strong> entries for{' '}
+                  <strong className="text-slate-900">{dateLabel}</strong>?
+                  <br />
+                  <span className="text-xs text-slate-500">Stock will be adjusted automatically.</span>
+                </>
+              )}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={onCancel}
+              className={`py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-slate-700 cursor-pointer transition disabled:opacity-60 ${isUr ? 'font-urdu' : ''}`}
+            >
+              {isUr ? 'منسوخ کریں' : 'Cancel'}
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={onConfirm}
+              className={`py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white text-sm font-bold shadow-lg cursor-pointer transition disabled:opacity-60 inline-flex items-center justify-center gap-1.5 ${isUr ? 'font-urdu' : ''}`}
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>
+                {loading
+                  ? isUr ? 'حذف ہو رہا ہے...' : 'Deleting...'
+                  : isUr ? 'ہاں، حذف کریں' : 'Yes, Delete'}
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ShopSettingsModal({
   shop,
   supportQuery,
+  lang = 'en',
   onClose,
   onSaved,
 }: {
   shop: RegisterResponse['shop'];
   supportQuery: string;
+  lang?: Lang;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const t = useShopText(lang);
   const [subtitle, setSubtitle] = useState(shop.subtitle);
   const [lowStockThreshold, setLowStockThreshold] = useState(String(shop.lowStockThreshold));
   const [currentPassword, setCurrentPassword] = useState('');
@@ -1201,15 +1612,20 @@ export function ShopSettingsModal({
     setMsg('');
     setSaving(true);
     try {
-      const res = await shopFetch(shop.id, `/api/shop/settings${supportQuery}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subtitle,
-          lowStockThreshold: Number(lowStockThreshold),
-          ...(currentPassword && newPassword ? { currentPassword, newPassword } : {}),
-        }),
-      });
+      const res = await shopFetch(
+        shop.id,
+        `/api/shop/settings${supportQuery}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tenantId: shop.id,
+            subtitle,
+            lowStockThreshold: Number(lowStockThreshold),
+            ...(currentPassword && newPassword ? { currentPassword, newPassword } : {}),
+          }),
+        }
+      );
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Failed to save settings');
@@ -1225,7 +1641,7 @@ export function ShopSettingsModal({
   }
 
   return (
-    <ModalShell title="Shop Settings • دکان کی سیٹنگز" onClose={onClose}>
+    <ModalShell title={t.settingsTitle} onClose={onClose}>
       <form onSubmit={handleSave} className="space-y-4">
         {error && (
           <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-3 py-2 rounded-lg">

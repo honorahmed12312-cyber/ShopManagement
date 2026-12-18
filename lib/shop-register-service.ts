@@ -2,6 +2,29 @@ import { prisma } from '@/lib/prisma';
 import { formatDateIso, parseEntryDate, type ShopContext } from '@/lib/shop-context';
 import type { RegisterResponse } from '@/components/shop/types';
 
+const ANNOUNCEMENT_CACHE_TTL_MS = 60_000;
+let announcementCache: {
+  value: RegisterResponse['announcement'];
+  expiresAt: number;
+} | null = null;
+
+async function getCachedAnnouncement(): Promise<RegisterResponse['announcement']> {
+  const now = Date.now();
+  if (announcementCache && announcementCache.expiresAt > now) {
+    return announcementCache.value;
+  }
+  const value = await prisma.announcement.findFirst({
+    where: {
+      isActive: true,
+      OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, title: true, message: true },
+  });
+  announcementCache = { value, expiresAt: now + ANNOUNCEMENT_CACHE_TTL_MS };
+  return value;
+}
+
 export async function getShopRegisterData(
   shop: ShopContext['shop'],
   dateParam?: string | null
@@ -13,68 +36,61 @@ export async function getShopRegisterData(
   const windowStart = new Date(targetDate);
   windowStart.setUTCDate(windowStart.getUTCDate() - 4);
 
-  const [products, dayPurchases, daySales, dayExpenses, weeklyPurchases, weeklySales, activeAnnouncement] =
+  // Reduced from 7 heavy JOIN queries to 4 lightweight parallel single-table queries + 60s cached announcement
+  const [products, weeklyPurchases, weeklySales, dayExpenses, activeAnnouncement] =
     await Promise.all([
       prisma.product.findMany({
         where: { shopId, isActive: true },
         orderBy: { createdAt: 'asc' },
       }),
       prisma.dailyPurchase.findMany({
-        where: { shopId, entryDate: targetDate },
-        include: { product: true },
+        where: {
+          shopId,
+          entryDate: { gte: windowStart, lte: targetDate },
+        },
         orderBy: { createdAt: 'asc' },
       }),
       prisma.dailySale.findMany({
-        where: { shopId, entryDate: targetDate },
-        include: { product: true },
+        where: {
+          shopId,
+          entryDate: { gte: windowStart, lte: targetDate },
+        },
         orderBy: { createdAt: 'asc' },
       }),
       prisma.dailyExpense.findMany({
         where: { shopId, entryDate: targetDate },
         orderBy: { createdAt: 'asc' },
       }),
-      prisma.dailyPurchase.findMany({
-        where: {
-          shopId,
-          entryDate: { gte: windowStart, lte: targetDate },
-        },
-      }),
-      prisma.dailySale.findMany({
-        where: {
-          shopId,
-          entryDate: { gte: windowStart, lte: targetDate },
-        },
-      }),
-      prisma.announcement.findFirst({
-        where: {
-          isActive: true,
-          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-        },
-        orderBy: { createdAt: 'desc' },
-        select: { id: true, title: true, message: true },
-      }),
+      getCachedAnnouncement(),
     ]);
 
-  const productRowMap = new Map<
-    string,
-    RegisterResponse['rows'][number]
-  >();
+  const productById = new Map(products.map((p) => [p.id, p]));
+  const dayPurchases = weeklyPurchases.filter(
+    (p) => formatDateIso(p.entryDate) === targetDateIso
+  );
+  const daySales = weeklySales.filter(
+    (s) => formatDateIso(s.entryDate) === targetDateIso
+  );
+
+  const productRowMap = new Map<string, RegisterResponse['rows'][number]>();
 
   for (const p of dayPurchases) {
+    const prod = productById.get(p.productId);
+    if (!prod) continue;
     const existing = productRowMap.get(p.productId);
     const qty = Number(p.quantity);
     const cost = Number(p.totalCost);
     const pRate = Number(p.purchaseRate);
-    const sRate = Number(p.product.sellingRate);
+    const sRate = Number(prod.sellingRate);
 
     if (!existing) {
       productRowMap.set(p.productId, {
         shopId,
         productId: p.productId,
         date: targetDateIso,
-        nameEn: p.product.nameEn,
-        nameUr: p.product.nameUr,
-        unit: p.product.unit,
+        nameEn: prod.nameEn,
+        nameUr: prod.nameUr,
+        unit: prod.unit,
         purchasedQty: qty,
         soldQty: 0,
         purchaseRate: pRate,
@@ -83,8 +99,8 @@ export async function getShopRegisterData(
         totalSelling: 0,
         profit: 0,
         marginPct: pRate > 0 ? ((sRate - pRate) / pRate) * 100 : 0,
-        currentStock: Number(p.product.currentStock),
-        lowStockAlert: p.product.lowStockAlert ? Number(p.product.lowStockAlert) : null,
+        currentStock: Number(prod.currentStock),
+        lowStockAlert: prod.lowStockAlert ? Number(prod.lowStockAlert) : null,
       });
     } else {
       existing.purchasedQty += qty;
@@ -94,6 +110,8 @@ export async function getShopRegisterData(
   }
 
   for (const s of daySales) {
+    const prod = productById.get(s.productId);
+    if (!prod) continue;
     const existing = productRowMap.get(s.productId);
     const qty = Number(s.quantity);
     const selling = Number(s.totalSelling);
@@ -107,9 +125,9 @@ export async function getShopRegisterData(
         shopId,
         productId: s.productId,
         date: targetDateIso,
-        nameEn: s.product.nameEn,
-        nameUr: s.product.nameUr,
-        unit: s.product.unit,
+        nameEn: prod.nameEn,
+        nameUr: prod.nameUr,
+        unit: prod.unit,
         purchasedQty: 0,
         soldQty: qty,
         purchaseRate: pRate,
@@ -118,8 +136,8 @@ export async function getShopRegisterData(
         totalSelling: selling,
         profit,
         marginPct: pRate > 0 ? ((sRate - pRate) / pRate) * 100 : 0,
-        currentStock: Number(s.product.currentStock),
-        lowStockAlert: s.product.lowStockAlert ? Number(s.product.lowStockAlert) : null,
+        currentStock: Number(prod.currentStock),
+        lowStockAlert: prod.lowStockAlert ? Number(prod.lowStockAlert) : null,
       });
     } else {
       existing.soldQty += qty;

@@ -44,8 +44,10 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathname.startsWith('/shop') && session.role === 'SUPER_ADMIN') {
-    const supportShopId = request.nextUrl.searchParams.get('supportShopId');
-    if (!supportShopId) {
+    const tenantId =
+      request.nextUrl.searchParams.get('tenantId') ||
+      request.nextUrl.searchParams.get('supportShopId');
+    if (!tenantId) {
       return withNoStore(NextResponse.redirect(new URL('/admin', request.url)));
     }
   }

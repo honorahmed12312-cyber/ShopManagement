@@ -1,16 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireShopContext } from '@/lib/shop-context';
+import { invalidateShopCache, requireShopContext } from '@/lib/shop-context';
 import { hashPassword, verifyPassword } from '@/lib/password';
 
 export async function PATCH(request: NextRequest) {
-  const supportShopId = request.nextUrl.searchParams.get('supportShopId');
+  const queryTenantId =
+    request.nextUrl.searchParams.get('tenantId') ||
+    request.nextUrl.searchParams.get('supportShopId');
 
   try {
     const body = await request.json();
     const { context, errorResponse } = await requireShopContext(
-      supportShopId,
-      body?.tenantId,
+      queryTenantId,
+      body?.tenantId || queryTenantId,
       true
     );
     if (errorResponse || !context) return errorResponse!;
@@ -34,6 +36,7 @@ export async function PATCH(request: NextRequest) {
             : {}),
         },
       });
+      invalidateShopCache(shopId);
     }
 
     if (body?.currentPassword && body?.newPassword) {

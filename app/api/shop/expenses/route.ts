@@ -3,13 +3,15 @@ import { prisma } from '@/lib/prisma';
 import { parseEntryDate, requireShopContext } from '@/lib/shop-context';
 
 export async function POST(request: NextRequest) {
-  const supportShopId = request.nextUrl.searchParams.get('supportShopId');
+  const queryTenantId =
+    request.nextUrl.searchParams.get('tenantId') ||
+    request.nextUrl.searchParams.get('supportShopId');
 
   try {
     const body = await request.json();
     const { context, errorResponse } = await requireShopContext(
-      supportShopId,
-      body?.tenantId,
+      queryTenantId,
+      body?.tenantId || queryTenantId,
       true
     );
     if (errorResponse || !context) return errorResponse!;

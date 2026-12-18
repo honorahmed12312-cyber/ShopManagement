@@ -1,10 +1,10 @@
 export async function shopFetch(
-  expectedShopId: string,
+  expectedTenantId: string,
   input: string,
   init: RequestInit = {}
 ): Promise<Response> {
   const headers = new Headers(init.headers);
-  headers.set('x-expected-shop-id', expectedShopId);
+  headers.set('x-expected-tenant-id', expectedTenantId);
 
   const response = await fetch(input, {
     ...init,
