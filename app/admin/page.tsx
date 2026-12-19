@@ -1,159 +1,267 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { ExternalLink, UserPlus } from 'lucide-react';
+import {
+  Activity,
+  AlertOctagon,
+  CheckCircle2,
+  Clock3,
+  ExternalLink,
+  Sparkles,
+  Store,
+  UserPlus,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { getSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { AdminSidebarLayout } from '@/components/admin/AdminSidebarLayout';
 import { AdminPageSkeleton } from '@/components/shop/ShopSkeleton';
+
+function actionBadgeStyle(action: string): string {
+  if (action.includes('REGISTER')) {
+    return 'bg-amber-500/15 border-amber-400/30 text-amber-200';
+  }
+  if (action.includes('DELETE')) {
+    return 'bg-rose-500/15 border-rose-400/30 text-rose-200';
+  }
+  if (action.includes('CREATE') || action.includes('LOGIN')) {
+    return 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200';
+  }
+  return 'bg-indigo-500/15 border-indigo-400/30 text-indigo-200';
+}
 
 async function SuperAdminContent() {
   const session = await getSession();
   if (!session) redirect('/login');
   if (session.role !== 'SUPER_ADMIN') redirect('/shop');
 
-  const [totalShops, activeShops, trialShops, suspendedShops, paymentsAgg, shops, recentLogs] =
-    await Promise.all([
-      prisma.shop.count(),
-      prisma.shop.count({ where: { status: 'ACTIVE' } }),
-      prisma.shop.count({ where: { status: 'TRIAL' } }),
-      prisma.shop.count({ where: { status: 'SUSPENDED' } }),
-      prisma.subscriptionPayment.aggregate({
-        where: { status: 'PAID' },
-        _sum: { amount: true },
-      }),
-      prisma.shop.findMany({
-        include: {
-          plan: { select: { name: true, price: true } },
-          _count: { select: { products: true, sales: true } },
-        },
-        orderBy: { createdAt: 'desc' },
-      }),
-      prisma.auditLog.findMany({
-        include: {
-          shop: { select: { name: true } },
-          actorUser: { select: { username: true } },
-        },
-        orderBy: { createdAt: 'desc' },
-        take: 8,
-      }),
-    ]);
+  const [
+    totalShops,
+    activeShops,
+    trialShops,
+    suspendedShops,
+    pendingUsers,
+    paymentsAgg,
+    shops,
+    recentLogs,
+  ] = await Promise.all([
+    prisma.shop.count(),
+    prisma.shop.count({ where: { status: 'ACTIVE' } }),
+    prisma.shop.count({ where: { status: 'TRIAL' } }),
+    prisma.shop.count({ where: { status: 'SUSPENDED' } }),
+    prisma.user.count({ where: { isActive: false } }),
+    prisma.subscriptionPayment.aggregate({
+      where: { status: 'PAID' },
+      _sum: { amount: true },
+    }),
+    prisma.shop.findMany({
+      include: {
+        plan: { select: { name: true, price: true } },
+        _count: { select: { products: true, sales: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    }),
+    prisma.auditLog.findMany({
+      include: {
+        shop: { select: { name: true } },
+        actorUser: { select: { username: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 8,
+    }),
+  ]);
 
   const totalCollectedRevenue = Number(paymentsAgg._sum.amount ?? 0);
 
   return (
     <AdminSidebarLayout activePath="/admin" adminName={session.fullName}>
-      <div className="max-w-6xl mx-auto space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">
-              Super Admin Control Center
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Hero Header */}
+        <div className="admin-glass rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 relative overflow-hidden">
+          <div className="pointer-events-none absolute -top-20 right-10 w-64 h-64 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="relative z-10 space-y-1">
+            <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Control Center</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              Welcome back,{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-300 to-indigo-200">
+                {session.fullName}
+              </span>
             </h1>
-            <p className="text-sm text-slate-600">
-              Live Neon PostgreSQL Multi-Tenant Overview
+            <p className="text-xs sm:text-sm text-slate-300/80">
+              Multi-tenant shop monitoring, approvals, and live PostgreSQL telemetry
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+
+          <div className="relative z-10 flex flex-wrap items-center gap-2.5">
+            {pendingUsers > 0 && (
+              <Link
+                href="/admin/users"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-xs font-bold transition"
+              >
+                <Clock3 className="w-3.5 h-3.5" />
+                <span>{pendingUsers} Pending Approval</span>
+              </Link>
+            )}
+            <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/12 border border-emerald-400/25 text-emerald-300">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Neon DB Live</span>
+            </span>
             <Link
               href="/admin/users"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm transition"
+              className="login-cta inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[#091220] text-xs sm:text-sm font-extrabold"
             >
               <UserPlus className="w-4 h-4" />
               <span>Manage / Add Users</span>
             </Link>
-            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              Neon DB Live Connected
-            </span>
           </div>
         </div>
 
-        {/* Live KPIs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-            <div className="text-xs font-semibold uppercase text-slate-500">Total Shops</div>
-            <div className="text-3xl font-bold text-slate-900 mt-1">{totalShops}</div>
+        {/* 5 Luminous Glass KPI Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3.5 sm:gap-4">
+          <div className="admin-glass admin-glass-hover rounded-2xl p-4 sm:p-5 relative overflow-hidden">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300/85">
+                Total Shops
+              </span>
+              <div className="w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center">
+                <Store className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-3xl font-extrabold text-white tracking-tight">
+              {totalShops}
+            </div>
           </div>
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-            <div className="text-xs font-semibold uppercase text-emerald-600">Active</div>
-            <div className="text-3xl font-bold text-emerald-700 mt-1">{activeShops}</div>
+
+          <div className="admin-glass admin-glass-hover rounded-2xl p-4 sm:p-5 relative overflow-hidden">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300/90">
+                Active
+              </span>
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 flex items-center justify-center">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-3xl font-extrabold text-emerald-300 tracking-tight">
+              {activeShops}
+            </div>
           </div>
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-            <div className="text-xs font-semibold uppercase text-sky-600">Trial</div>
-            <div className="text-3xl font-bold text-sky-700 mt-1">{trialShops}</div>
+
+          <div className="admin-glass admin-glass-hover rounded-2xl p-4 sm:p-5 relative overflow-hidden">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300/90">
+                Trial
+              </span>
+              <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 flex items-center justify-center">
+                <Clock3 className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-3xl font-extrabold text-cyan-300 tracking-tight">
+              {trialShops}
+            </div>
           </div>
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-            <div className="text-xs font-semibold uppercase text-rose-600">Suspended</div>
-            <div className="text-3xl font-bold text-rose-700 mt-1">{suspendedShops}</div>
+
+          <div className="admin-glass admin-glass-hover rounded-2xl p-4 sm:p-5 relative overflow-hidden">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-rose-300/90">
+                Suspended
+              </span>
+              <div className="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-400/30 text-rose-300 flex items-center justify-center">
+                <AlertOctagon className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-3xl font-extrabold text-rose-300 tracking-tight">
+              {suspendedShops}
+            </div>
           </div>
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-            <div className="text-xs font-semibold uppercase text-amber-600">Revenue Collected</div>
-            <div className="text-2xl font-bold text-amber-700 mt-1">
+
+          <div className="admin-glass admin-glass-hover rounded-2xl p-4 sm:p-5 col-span-2 sm:col-span-1 relative overflow-hidden">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300/90">
+                Revenue
+              </span>
+              <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-300 flex items-center justify-center">
+                <Wallet className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl sm:text-[1.7rem] font-extrabold text-amber-300 tracking-tight truncate">
               Rs. {totalCollectedRevenue.toLocaleString('en-PK')}
             </div>
           </div>
         </div>
 
-        {/* Live Registered Shops Table */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-900">
-              Registered Shops (Tenants)
-            </h2>
-            <span className="text-xs text-slate-500 font-semibold">
-              {shops.length} Shops in Database
+        {/* Registered Shops Glass Table */}
+        <div className="admin-glass rounded-3xl overflow-hidden">
+          <div className="px-5 sm:px-6 py-4 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center">
+                <Store className="w-4 h-4" />
+              </div>
+              <h2 className="text-base sm:text-lg font-bold text-white">
+                Registered Shops (Tenants)
+              </h2>
+            </div>
+            <span className="text-xs font-semibold text-slate-300 bg-white/[0.06] border border-white/10 px-3 py-1 rounded-full">
+              {shops.length} {shops.length === 1 ? 'Shop' : 'Shops'}
             </span>
           </div>
+
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-slate-600 text-xs uppercase">
-                <tr>
-                  <th className="px-4 py-3 text-left">Shop Name</th>
+            <table className="w-full text-sm min-w-[700px]">
+              <thead>
+                <tr className="bg-white/[0.035] text-slate-400 text-[11px] font-bold uppercase tracking-wider border-b border-white/[0.08]">
+                  <th className="px-5 py-3 text-left">Shop Name</th>
                   <th className="px-4 py-3 text-left">Owner / Phone</th>
                   <th className="px-4 py-3 text-left">Plan</th>
                   <th className="px-4 py-3 text-center">Products</th>
                   <th className="px-4 py-3 text-center">Status</th>
-                  <th className="px-4 py-3 text-right">Support View</th>
+                  <th className="px-5 py-3 text-right">Support View</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-white/[0.07]">
                 {shops.map((shop) => (
-                  <tr key={shop.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-bold text-slate-900">
-                      <div>{shop.name}</div>
-                      <div className="text-xs font-normal text-slate-500">
-                        {shop.city || shop.category} • ID: {shop.id.slice(0, 8)}...
+                  <tr key={shop.id} className="hover:bg-white/[0.04] transition">
+                    <td className="px-5 py-3.5">
+                      <div className="font-bold text-white">{shop.name}</div>
+                      <div className="text-[11.5px] text-slate-400 mt-0.5">
+                        {shop.city || shop.category} •{' '}
+                        <span className="font-mono text-slate-500">{shop.id.slice(0, 8)}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
-                      <div className="font-medium">{shop.ownerName}</div>
-                      <div className="text-xs text-slate-500">{shop.phone}</div>
+                    <td className="px-4 py-3.5">
+                      <div className="font-medium text-slate-200">{shop.ownerName}</div>
+                      <div className="text-xs text-slate-400 font-mono">{shop.phone}</div>
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
-                      {shop.plan?.name || 'Custom'}
+                    <td className="px-4 py-3.5">
+                      <span className="inline-flex px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-xs font-semibold text-slate-200">
+                        {shop.plan?.name || 'Custom'}
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-center font-semibold">
+                    <td className="px-4 py-3.5 text-center font-bold text-white">
                       {shop._count.products}
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="px-4 py-3.5 text-center">
                       <span
-                        className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                        className={`inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                           shop.status === 'ACTIVE'
-                            ? 'bg-emerald-100 text-emerald-800'
+                            ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300'
                             : shop.status === 'TRIAL'
-                            ? 'bg-sky-100 text-sky-800'
-                            : 'bg-rose-100 text-rose-800'
+                            ? 'bg-cyan-500/15 border-cyan-400/30 text-cyan-300'
+                            : 'bg-rose-500/15 border-rose-400/30 text-rose-300'
                         }`}
                       >
                         {shop.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-5 py-3.5 text-right">
                       <Link
                         href={`/shop?tenantId=${shop.id}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F4C81] hover:bg-[#0B3A63] text-white text-xs font-semibold"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/35 text-indigo-200 hover:text-white text-xs font-bold transition"
                       >
-                        <span>Open as Shop</span>
+                        <span>Open Shop</span>
                         <ExternalLink className="w-3.5 h-3.5" />
                       </Link>
                     </td>
@@ -161,8 +269,23 @@ async function SuperAdminContent() {
                 ))}
                 {shops.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                      No shops registered in database yet.
+                    <td colSpan={6} className="px-5 py-12 text-center">
+                      <div className="w-12 h-12 mx-auto rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-slate-400 mb-3">
+                        <Store className="w-6 h-6" />
+                      </div>
+                      <div className="text-sm font-bold text-slate-200">
+                        No shops registered yet
+                      </div>
+                      <p className="text-xs text-slate-400 mt-1 mb-4">
+                        Add your first shopkeeper account or wait for new self-registrations.
+                      </p>
+                      <Link
+                        href="/admin/users"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/35 text-indigo-100 text-xs font-bold transition"
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        <span>Go to Users &amp; Tenants</span>
+                      </Link>
                     </td>
                   </tr>
                 )}
@@ -171,26 +294,42 @@ async function SuperAdminContent() {
           </div>
         </div>
 
-        {/* Recent Live Audit Activity */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200">
-            <h2 className="text-lg font-bold text-slate-900">Recent Activity Logs</h2>
+        {/* Recent Activity Logs Timeline */}
+        <div className="admin-glass rounded-3xl overflow-hidden">
+          <div className="px-5 sm:px-6 py-4 border-b border-white/[0.08] flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-violet-500/20 border border-violet-400/30 text-violet-300 flex items-center justify-center">
+              <Activity className="w-4 h-4" />
+            </div>
+            <h2 className="text-base sm:text-lg font-bold text-white">
+              Recent Activity Logs
+            </h2>
           </div>
-          <div className="divide-y divide-slate-200 text-sm">
+
+          <div className="divide-y divide-white/[0.06] text-xs sm:text-sm">
             {recentLogs.map((log) => (
-              <div key={log.id} className="px-6 py-3 flex items-center justify-between gap-4">
-                <div>
-                  <span className="font-bold text-slate-800">{log.action}</span>
+              <div
+                key={log.id}
+                className="px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 hover:bg-white/[0.03] transition"
+              >
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <span
+                    className={`px-2 py-0.5 rounded-md border text-[10.5px] font-bold tracking-wide shrink-0 ${actionBadgeStyle(log.action)}`}
+                  >
+                    {log.action}
+                  </span>
                   {log.details && (
-                    <span className="text-slate-600"> — {log.details}</span>
+                    <span className="text-slate-200/90 break-words">{log.details}</span>
                   )}
                   {log.shop && (
-                    <span className="text-xs text-teal-700 font-semibold ml-2">
-                      [{log.shop.name}]
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-cyan-500/12 border border-cyan-400/25 text-cyan-300">
+                      {log.shop.name}
                     </span>
                   )}
                 </div>
-                <span className="text-xs text-slate-500 shrink-0">
+                <span
+                  className="text-[11px] text-slate-400 font-mono shrink-0"
+                  suppressHydrationWarning
+                >
                   {log.createdAt.toLocaleString('en-PK', {
                     timeZone: 'Asia/Karachi',
                   })}
@@ -198,8 +337,8 @@ async function SuperAdminContent() {
               </div>
             ))}
             {recentLogs.length === 0 && (
-              <div className="px-6 py-6 text-center text-slate-500">
-                No activity logs yet.
+              <div className="px-6 py-10 text-center text-slate-400 text-sm">
+                No activity logs recorded yet.
               </div>
             )}
           </div>

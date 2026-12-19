@@ -99,26 +99,26 @@ export function ShopPageSkeleton() {
 
 export function AdminPageSkeleton() {
   return (
-    <div className="min-h-screen bg-slate-100 flex animate-pulse">
-      <div className="hidden md:flex w-64 bg-slate-900 p-4 flex-col gap-3 shrink-0">
-        <div className="h-12 w-full rounded-xl bg-slate-800 mb-3" />
+    <div className="min-h-screen admin-aurora-bg flex animate-pulse">
+      <div className="hidden lg:flex w-[260px] admin-sidebar-glass border-r p-4 flex-col gap-3 shrink-0">
+        <div className="h-12 w-full rounded-2xl bg-white/[0.08] mb-3" />
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-10 w-full rounded-xl bg-slate-800/80" />
+          <div key={i} className="h-10 w-full rounded-2xl bg-white/[0.05]" />
         ))}
       </div>
-      <div className="flex-1 p-6 sm:p-8 space-y-6">
-        <div className="h-8 w-64 rounded-lg bg-slate-200" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
-              <div className="h-3 w-20 rounded bg-slate-200" />
-              <div className="h-8 w-16 rounded-lg bg-slate-300" />
+      <div className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6">
+        <div className="admin-glass rounded-3xl h-28 w-full" />
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="admin-glass rounded-2xl p-5 space-y-3">
+              <div className="h-3 w-20 rounded bg-white/[0.08]" />
+              <div className="h-8 w-14 rounded-lg bg-white/[0.12]" />
             </div>
           ))}
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+        <div className="admin-glass rounded-3xl p-5 space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="h-10 w-full rounded-xl bg-slate-100" />
+            <div key={i} className="h-10 w-full rounded-xl bg-white/[0.05]" />
           ))}
         </div>
       </div>

@@ -14,6 +14,9 @@ import {
   Check,
   X,
   Pencil,
+  Clock3,
+  Mail,
+  Sparkles,
 } from 'lucide-react';
 
 export interface AdminUserRow {
@@ -72,7 +75,7 @@ export function UsersClient({
   const [users, setUsers] = useState<AdminUserRow[]>(initialUsers);
   const [shops, setShops] = useState<ShopOption[]>(initialShops);
   const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState<'ALL' | 'SHOP_OWNER' | 'SUPER_ADMIN'>('ALL');
+  const [roleFilter, setRoleFilter] = useState<'ALL' | 'PENDING' | 'SHOP_OWNER' | 'SUPER_ADMIN'>('ALL');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingUser, setEditingUser] = useState<AdminUserRow | null>(null);
   const [createdCredentials, setCreatedCredentials] = useState<{
@@ -113,12 +116,20 @@ export function UsersClient({
     }
   }
 
+  const pendingCount = users.filter((u) => !u.isActive).length;
+
   const filtered = users.filter((u) => {
-    const matchesRole = roleFilter === 'ALL' || u.role === roleFilter;
+    const matchesRole =
+      roleFilter === 'ALL'
+        ? true
+        : roleFilter === 'PENDING'
+        ? !u.isActive
+        : u.role === roleFilter;
     const q = search.toLowerCase();
     const matchesSearch =
       u.username.toLowerCase().includes(q) ||
       u.fullName.toLowerCase().includes(q) ||
+      (u.email?.toLowerCase().includes(q) ?? false) ||
       (u.shop?.name.toLowerCase().includes(q) ?? false);
     return matchesRole && matchesSearch;
   });
@@ -138,19 +149,27 @@ export function UsersClient({
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Users &amp; Tenants</h1>
-          <p className="text-sm text-slate-600">
-            Create Super Admins or Isolated Shopkeepers (Dokandars) — each tenant only sees their own shop data.
+    <div className="max-w-7xl mx-auto space-y-6">
+      {/* Header Glass Banner */}
+      <div className="admin-glass rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative overflow-hidden">
+        <div className="pointer-events-none absolute -top-16 right-8 w-56 h-56 rounded-full bg-violet-500/20 blur-3xl" />
+        <div className="relative z-10 space-y-1">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Access &amp; Tenants</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            Users &amp; Tenants
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-300/80">
+            Approve new registrations, manage Super Admins, and isolate every shopkeeper&apos;s data
           </p>
         </div>
+
         <button
           type="button"
           onClick={() => setShowCreateModal(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm cursor-pointer transition"
+          className="relative z-10 login-cta inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-[#091220] text-sm font-extrabold cursor-pointer shrink-0"
         >
           <UserPlus className="w-4 h-4" />
           <span>Add New User / Shop</span>
@@ -159,24 +178,26 @@ export function UsersClient({
 
       {/* Created Credential Copy Banner */}
       {createdCredentials && (
-        <div className="bg-emerald-50 border border-emerald-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="text-sm text-emerald-950 space-y-0.5">
-            <div className="font-bold">
+        <div className="rounded-2xl bg-emerald-500/15 backdrop-blur-xl border border-emerald-400/35 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="text-sm text-emerald-100 space-y-0.5">
+            <div className="font-bold text-white">
               User Created Successfully!{' '}
-              {createdCredentials.shopName
-                ? `(Isolated Shop: ${createdCredentials.shopName})`
-                : '(Super Admin)'}
+              <span className="text-emerald-300">
+                {createdCredentials.shopName
+                  ? `(Shop: ${createdCredentials.shopName})`
+                  : '(Super Admin)'}
+              </span>
             </div>
-            <div className="font-mono text-xs sm:text-sm">
-              Username: <strong>{createdCredentials.username}</strong> | Password:{' '}
-              <strong>{createdCredentials.password}</strong>
+            <div className="font-mono text-xs sm:text-sm text-emerald-200">
+              Username: <strong className="text-white">{createdCredentials.username}</strong> | Password:{' '}
+              <strong className="text-amber-300">{createdCredentials.password}</strong>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={copyCredentials}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#05140e] text-xs font-extrabold cursor-pointer transition"
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copied ? 'Copied!' : 'Copy for WhatsApp'}</span>
@@ -184,7 +205,7 @@ export function UsersClient({
             <button
               type="button"
               onClick={() => setCreatedCredentials(null)}
-              className="p-1.5 text-emerald-800 hover:bg-emerald-100 rounded-lg cursor-pointer"
+              className="p-1.5 text-emerald-200 hover:bg-white/10 rounded-lg cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -192,107 +213,155 @@ export function UsersClient({
         </div>
       )}
 
-      {/* Search & Filter */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      {/* Search & Filter Glass Bar */}
+      <div className="admin-glass rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="relative flex-1 min-w-[220px] max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search username, name, or shop..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+            placeholder="Search name, email, username, or shop..."
+            className="admin-input w-full pl-10 pr-4 py-2 rounded-xl text-sm"
           />
         </div>
 
-        <div className="flex items-center gap-2">
-          {(['ALL', 'SHOP_OWNER', 'SUPER_ADMIN'] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setRoleFilter(tab)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                roleFilter === tab
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {tab === 'ALL'
-                ? `All (${users.length})`
-                : tab === 'SHOP_OWNER'
-                ? 'Dokandars (Tenants)'
-                : 'Super Admins'}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setRoleFilter('ALL')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+              roleFilter === 'ALL'
+                ? 'admin-nav-active text-white'
+                : 'bg-white/[0.05] border-white/10 text-slate-300 hover:bg-white/[0.1] hover:text-white'
+            }`}
+          >
+            All ({users.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRoleFilter('PENDING')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+              roleFilter === 'PENDING'
+                ? 'bg-amber-500 border-amber-300 text-[#091220] shadow-lg'
+                : pendingCount > 0
+                ? 'bg-amber-500/15 border-amber-400/35 text-amber-200 hover:bg-amber-500/25'
+                : 'bg-white/[0.05] border-white/10 text-slate-300 hover:bg-white/[0.1]'
+            }`}
+          >
+            <Clock3 className="w-3.5 h-3.5" />
+            <span>Inactive ({pendingCount})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRoleFilter('SHOP_OWNER')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+              roleFilter === 'SHOP_OWNER'
+                ? 'admin-nav-active text-white'
+                : 'bg-white/[0.05] border-white/10 text-slate-300 hover:bg-white/[0.1] hover:text-white'
+            }`}
+          >
+            Dokandars
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRoleFilter('SUPER_ADMIN')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+              roleFilter === 'SUPER_ADMIN'
+                ? 'admin-nav-active text-white'
+                : 'bg-white/[0.05] border-white/10 text-slate-300 hover:bg-white/[0.1] hover:text-white'
+            }`}
+          >
+            Super Admins
+          </button>
         </div>
       </div>
 
-      {/* Users Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      {/* Users Glass Table */}
+      <div className="admin-glass rounded-3xl overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
-              <tr>
-                <th className="px-4 py-3 text-left">User &amp; Login ID</th>
-                <th className="px-4 py-3 text-left">Role</th>
-                <th className="px-4 py-3 text-left">Assigned Isolated Shop</th>
-                <th className="px-4 py-3 text-center">Status</th>
-                <th className="px-4 py-3 text-left">Last Login</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+          <table className="w-full text-sm min-w-[760px]">
+            <thead>
+              <tr className="bg-white/[0.035] text-slate-400 text-[11px] font-bold uppercase tracking-wider border-b border-white/[0.08]">
+                <th className="px-5 py-3.5 text-left">User &amp; Login</th>
+                <th className="px-4 py-3.5 text-left">Role</th>
+                <th className="px-4 py-3.5 text-left">Assigned Shop</th>
+                <th className="px-4 py-3.5 text-center">Status</th>
+                <th className="px-4 py-3.5 text-left">Last Login</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-white/[0.07]">
               {filtered.map((u) => (
-                <tr key={u.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3">
-                    <div className="font-bold text-slate-900">{u.fullName}</div>
-                    {u.email && (
-                      <div className="text-xs font-medium text-[#0F4C81]">{u.email}</div>
-                    )}
-                    <div className="text-xs font-mono text-slate-500">
-                      ID: {u.username}
-                      {u.phone && u.phone !== u.username ? ` • ${u.phone}` : ''}
+                <tr key={u.id} className="hover:bg-white/[0.04] transition">
+                  <td className="px-5 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 ${
+                          u.role === 'SUPER_ADMIN'
+                            ? 'bg-gradient-to-br from-violet-500/80 to-indigo-600/80 text-white'
+                            : 'bg-gradient-to-br from-emerald-500/35 to-cyan-500/35 border border-emerald-400/25 text-emerald-200'
+                        }`}
+                      >
+                        {u.fullName.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-white truncate">{u.fullName}</div>
+                        {u.email && (
+                          <div className="inline-flex items-center gap-1 text-xs font-medium text-amber-300/95">
+                            <Mail className="w-3 h-3" />
+                            <span className="truncate">{u.email}</span>
+                          </div>
+                        )}
+                        <div className="text-[11px] font-mono text-slate-400">
+                          ID: {u.username}
+                          {u.phone && u.phone !== u.username ? ` • ${u.phone}` : ''}
+                        </div>
+                      </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     {u.role === 'SUPER_ADMIN' ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-violet-500/20 border border-violet-400/30 text-violet-200">
                         <ShieldCheck className="w-3.5 h-3.5" />
                         <span>SUPER_ADMIN</span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-teal-100 text-teal-800">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-cyan-500/15 border border-cyan-400/30 text-cyan-200">
                         <Store className="w-3.5 h-3.5" />
                         <span>SHOP_OWNER</span>
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     {u.role === 'SUPER_ADMIN' ? (
-                      <span className="text-xs text-slate-500 italic">
+                      <span className="text-xs text-slate-400 italic">
                         Full Platform Access
                       </span>
                     ) : u.shop ? (
                       <div className="flex items-center gap-2">
                         <div>
-                          <div className="font-semibold text-slate-900">{u.shop.name}</div>
-                          <div className="text-[11px] text-slate-500 font-mono">
-                            Tenant: {u.shop.id.slice(0, 10)}...
+                          <div className="font-semibold text-white">{u.shop.name}</div>
+                          <div className="text-[11px] text-slate-400 font-mono">
+                            {u.shop.city || 'Shop'} • {u.shop.id.slice(0, 8)}
                           </div>
                         </div>
                         <Link
                           href={`/shop?tenantId=${u.shop.id}`}
                           title="Open as Shop"
-                          className="p-1 text-[#0F4C81] hover:bg-sky-50 rounded"
+                          className="p-1.5 text-indigo-300 hover:text-white hover:bg-indigo-500/25 rounded-lg transition"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                         </Link>
                       </div>
                     ) : (
-                      <span className="text-xs text-rose-600 font-semibold">Unassigned</span>
+                      <span className="text-xs text-rose-300 font-semibold">Unassigned</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-center">
+                  <td className="px-4 py-3.5 text-center">
                     <button
                       type="button"
                       disabled={u.id === currentUserId}
@@ -300,31 +369,39 @@ export function UsersClient({
                       title={
                         u.id === currentUserId
                           ? 'Cannot disable your own active admin account'
-                          : 'Click to toggle Active / Blocked'
+                          : 'Click to toggle Active / Inactive'
                       }
-                      className={`px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer disabled:cursor-not-allowed ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer disabled:cursor-not-allowed ${
                         u.isActive
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-amber-100 text-amber-800'
+                          ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 hover:bg-emerald-500/25'
+                          : 'bg-amber-500/15 border-amber-400/40 text-amber-200 hover:bg-amber-500/30'
                       }`}
                     >
-                      {u.isActive ? 'Active' : 'Inactive'}
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          u.isActive ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
+                        }`}
+                      />
+                      <span>{u.isActive ? 'Active' : 'Inactive'}</span>
                     </button>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-500" suppressHydrationWarning>
+                  <td
+                    className="px-4 py-3.5 text-xs text-slate-400 font-mono whitespace-nowrap"
+                    suppressHydrationWarning
+                  >
                     {u.lastLoginAt
                       ? new Date(u.lastLoginAt).toLocaleString('en-PK', {
                           timeZone: 'Asia/Karachi',
                         })
                       : 'Never'}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-5 py-3.5 text-right">
                     <div className="inline-flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setEditingUser(u)}
                         title="Edit / Reset Password"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-slate-200 hover:text-white text-xs font-semibold cursor-pointer transition"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                         <span>Edit</span>
@@ -334,7 +411,7 @@ export function UsersClient({
                           type="button"
                           onClick={() => handleDelete(u)}
                           title="Delete User"
-                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          className="p-1.5 rounded-xl text-rose-300 hover:text-white hover:bg-rose-500/25 border border-transparent hover:border-rose-400/30 cursor-pointer transition"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -345,7 +422,7 @@ export function UsersClient({
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
                     No matching users found.
                   </td>
                 </tr>
@@ -355,7 +432,7 @@ export function UsersClient({
         </div>
       </div>
 
-      {/* Create User / Tenant Modal */}
+      {/* Create User Modal */}
       {showCreateModal && (
         <CreateUserModal
           shops={shops}
@@ -363,14 +440,14 @@ export function UsersClient({
           templates={templates}
           onClose={() => setShowCreateModal(false)}
           onCreated={(creds) => {
-            setCreatedCredentials(creds);
             setShowCreateModal(false);
+            setCreatedCredentials(creds);
             refreshUsers();
           }}
         />
       )}
 
-      {/* Edit / Reset Password Modal */}
+      {/* Edit User Modal */}
       {editingUser && (
         <EditUserModal
           user={editingUser}
@@ -464,19 +541,19 @@ function CreateUserModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+      <div className="w-full max-w-xl admin-modal-glass rounded-3xl overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-white/[0.03]">
           <div>
-            <h3 className="font-bold text-lg">Add New User / Tenant</h3>
-            <p className="text-xs text-slate-300">
-              Dokandar gets an isolated /shop register; Super Admin gets full /admin access.
+            <h3 className="font-extrabold text-lg text-white">Create User / Tenant Account</h3>
+            <p className="text-xs text-slate-400">
+              Assign a Super Admin or an isolated Shopkeeper register
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
+            className="p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-slate-300 cursor-pointer transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -484,31 +561,31 @@ function CreateUserModal({
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
           {error && (
-            <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-3.5 py-2.5 rounded-xl">
+            <div className="bg-rose-500/15 border border-rose-400/35 text-rose-100 text-sm px-3.5 py-2.5 rounded-xl">
               {error}
             </div>
           )}
 
           {/* Role Toggle */}
           <div>
-            <label className="block text-xs font-bold uppercase text-slate-600 mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">
               User Role *
             </label>
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setRole('SHOP_OWNER')}
-                className={`p-3 rounded-xl border-2 text-left transition cursor-pointer ${
+                className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
                   role === 'SHOP_OWNER'
-                    ? 'border-teal-600 bg-teal-50'
-                    : 'border-slate-200 hover:border-slate-300'
+                    ? 'bg-cyan-500/15 border-cyan-400/60 shadow-[0_0_25px_-8px_rgba(6,182,212,0.5)]'
+                    : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07]'
                 }`}
               >
-                <div className="font-bold text-sm text-slate-900 flex items-center gap-2">
-                  <Store className="w-4 h-4 text-teal-600" />
+                <div className="font-bold text-sm text-white flex items-center gap-2">
+                  <Store className="w-4 h-4 text-cyan-300" />
                   <span>Dokandar (Tenant)</span>
                 </div>
-                <div className="text-xs text-slate-500 mt-0.5">
+                <div className="text-[11px] text-slate-400 mt-0.5">
                   Isolated /shop register only
                 </div>
               </button>
@@ -516,17 +593,17 @@ function CreateUserModal({
               <button
                 type="button"
                 onClick={() => setRole('SUPER_ADMIN')}
-                className={`p-3 rounded-xl border-2 text-left transition cursor-pointer ${
+                className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
                   role === 'SUPER_ADMIN'
-                    ? 'border-purple-600 bg-purple-50'
-                    : 'border-slate-200 hover:border-slate-300'
+                    ? 'bg-violet-500/20 border-violet-400/60 shadow-[0_0_25px_-8px_rgba(139,92,246,0.55)]'
+                    : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07]'
                 }`}
               >
-                <div className="font-bold text-sm text-slate-900 flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-purple-600" />
+                <div className="font-bold text-sm text-white flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-violet-300" />
                   <span>Super Admin</span>
                 </div>
-                <div className="text-xs text-slate-500 mt-0.5">
+                <div className="text-[11px] text-slate-400 mt-0.5">
                   Full /admin SaaS panel
                 </div>
               </button>
@@ -535,7 +612,7 @@ function CreateUserModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
                 Full Name *
               </label>
               <input
@@ -544,11 +621,11 @@ function CreateUserModal({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="e.g. Bilal Ahmed"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                className="admin-input w-full px-3.5 py-2.5 rounded-xl text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
                 Phone / Login Username *
               </label>
               <input
@@ -557,14 +634,14 @@ function CreateUserModal({
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="e.g. 03211234567"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                className="admin-input w-full px-3.5 py-2.5 rounded-xl text-sm"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
                 Email Address (Login Email)
               </label>
               <input
@@ -572,12 +649,12 @@ function CreateUserModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                className="admin-input w-full px-3.5 py-2.5 rounded-xl text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Login Password * (min 6 characters)
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Login Password * (min 6 chars)
               </label>
               <input
                 type="text"
@@ -585,26 +662,26 @@ function CreateUserModal({
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono"
+                className="admin-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono"
               />
             </div>
           </div>
 
           {/* Shop Setup for SHOP_OWNER */}
           {role === 'SHOP_OWNER' && (
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase text-slate-700">
+            <div className="bg-white/[0.04] border border-white/10 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
                   Tenant Shop Isolation
                 </span>
                 <div className="flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => setShopMode('new')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
                       shopMode === 'new'
-                        ? 'bg-teal-600 text-white'
-                        : 'bg-white border border-slate-300 text-slate-600'
+                        ? 'bg-indigo-500 text-white'
+                        : 'bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-white/[0.12]'
                     }`}
                   >
                     + Create New Shop
@@ -612,10 +689,10 @@ function CreateUserModal({
                   <button
                     type="button"
                     onClick={() => setShopMode('existing')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
                       shopMode === 'existing'
-                        ? 'bg-teal-600 text-white'
-                        : 'bg-white border border-slate-300 text-slate-600'
+                        ? 'bg-indigo-500 text-white'
+                        : 'bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-white/[0.12]'
                     }`}
                   >
                     Existing Shop
@@ -626,7 +703,7 @@ function CreateUserModal({
               {shopMode === 'new' ? (
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
                       New Shop Name *
                     </label>
                     <input
@@ -635,12 +712,12 @@ function CreateUserModal({
                       value={newShopName}
                       onChange={(e) => setNewShopName(e.target.value)}
                       placeholder="e.g. Bilal Tuck Shop"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                      className="admin-input w-full px-3 py-2 rounded-xl text-sm"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
                         City
                       </label>
                       <input
@@ -648,30 +725,30 @@ function CreateUserModal({
                         value={city}
                         onChange={(e) => setCity(e.target.value)}
                         placeholder="e.g. Islamabad"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                        className="admin-input w-full px-3 py-2 rounded-xl text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
                         Category
                       </label>
                       <input
                         type="text"
                         value={category}
                         onChange={(e) => setCategory(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                        className="admin-input w-full px-3 py-2 rounded-xl text-sm"
                       />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
                         Subscription Plan
                       </label>
                       <select
                         value={planId}
                         onChange={(e) => setPlanId(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                        className="admin-input w-full px-3 py-2 rounded-xl text-sm"
                       >
                         {plans.map((p) => (
                           <option key={p.id} value={p.id}>
@@ -681,13 +758,13 @@ function CreateUserModal({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
                         Starter Product Pack (Optional)
                       </label>
                       <select
                         value={templateId}
                         onChange={(e) => setTemplateId(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                        className="admin-input w-full px-3 py-2 rounded-xl text-sm"
                       >
                         <option value="">Empty Shop (0 items)</option>
                         {templates.map((t) => (
@@ -701,13 +778,13 @@ function CreateUserModal({
                 </div>
               ) : (
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
                     Select Existing Shop
                   </label>
                   <select
                     value={existingShopId}
                     onChange={(e) => setExistingShopId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                    className="admin-input w-full px-3 py-2 rounded-xl text-sm"
                   >
                     {shops.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -720,18 +797,18 @@ function CreateUserModal({
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2.5 pt-2 border-t border-white/10">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-sm font-semibold text-slate-200 cursor-pointer transition"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              className="login-cta px-5 py-2 rounded-xl text-[#091220] text-sm font-extrabold cursor-pointer disabled:opacity-60"
             >
               {saving ? 'Creating...' : 'Create User'}
             </button>
@@ -797,97 +874,99 @@ function EditUserModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-        <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+      <div className="w-full max-w-md admin-modal-glass rounded-3xl overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-white/[0.03]">
           <div>
-            <h3 className="font-bold text-lg">Edit User ({user.username})</h3>
-            <p className="text-xs text-slate-300">Update role, shop assignment, or reset password</p>
+            <h3 className="font-extrabold text-lg text-white">Edit User ({user.username})</h3>
+            <p className="text-xs text-slate-400">Update email, status, role, or reset password</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
+            className="p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-slate-300 cursor-pointer transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 space-y-3.5 overflow-y-auto">
           {error && (
-            <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-3 py-2 rounded-xl">
+            <div className="bg-rose-500/15 border border-rose-400/35 text-rose-100 text-sm px-3 py-2 rounded-xl">
               {error}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Full Name</label>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">Full Name</label>
             <input
               type="text"
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              className="admin-input w-full px-3.5 py-2.5 rounded-xl text-sm"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Email Address (Login)</label>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">
+              Email Address (Login)
+            </label>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              className="admin-input w-full px-3.5 py-2.5 rounded-xl text-sm"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Phone</label>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">Phone</label>
             <input
               type="text"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              className="admin-input w-full px-3.5 py-2.5 rounded-xl text-sm"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Role</label>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">Role</label>
               <select
                 value={role}
                 disabled={isSelf}
                 onChange={(e) => setRole(e.target.value as 'SUPER_ADMIN' | 'SHOP_OWNER')}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white disabled:bg-slate-100"
+                className="admin-input w-full px-3 py-2.5 rounded-xl text-sm disabled:opacity-60"
               >
-                <option value="SHOP_OWNER">SHOP_OWNER (Dokandar)</option>
+                <option value="SHOP_OWNER">SHOP_OWNER</option>
                 <option value="SUPER_ADMIN">SUPER_ADMIN</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Status</label>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">Status</label>
               <select
-                value={isActive ? 'active' : 'blocked'}
+                value={isActive ? 'active' : 'inactive'}
                 disabled={isSelf}
                 onChange={(e) => setIsActive(e.target.value === 'active')}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white disabled:bg-slate-100"
+                className="admin-input w-full px-3 py-2.5 rounded-xl text-sm disabled:opacity-60"
               >
                 <option value="active">Active</option>
-                <option value="blocked">Blocked</option>
+                <option value="inactive">Inactive</option>
               </select>
             </div>
           </div>
 
           {role === 'SHOP_OWNER' && (
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Assigned Isolated Shop
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Assigned Shop
               </label>
               <select
                 value={shopId}
                 onChange={(e) => setShopId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                className="admin-input w-full px-3 py-2.5 rounded-xl text-sm"
               >
                 {shops.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -898,9 +977,9 @@ function EditUserModal({
             </div>
           )}
 
-          <div className="border-t border-slate-200 pt-3">
-            <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 mb-1">
-              <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+          <div className="border-t border-white/10 pt-3">
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 mb-1">
+              <KeyRound className="w-3.5 h-3.5 text-amber-300" />
               <span>Reset Password (Optional)</span>
             </label>
             <input
@@ -908,22 +987,22 @@ function EditUserModal({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Leave blank to keep existing password"
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono"
+              className="admin-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono"
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2.5 pt-2 border-t border-white/10">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-sm font-semibold text-slate-200 cursor-pointer transition"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 rounded-xl bg-[#0F4C81] hover:bg-[#0B3A63] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              className="login-cta px-5 py-2 rounded-xl text-[#091220] text-sm font-extrabold cursor-pointer disabled:opacity-60"
             >
               {saving ? 'Saving...' : 'Save Changes'}
             </button>
