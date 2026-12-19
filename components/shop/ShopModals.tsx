@@ -13,6 +13,8 @@ import {
   Settings as SettingsIcon,
   BarChart3,
   Search,
+  Package,
+  Banknote,
 } from 'lucide-react';
 import type { ProductItem, RegisterResponse, ReportResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
@@ -24,33 +26,35 @@ function ModalShell({
   subtitle,
   onClose,
   maxWidth = 'max-w-lg',
+  compact = false,
   children,
 }: {
   title: string;
   subtitle?: string;
   onClose: () => void;
   maxWidth?: string;
+  compact?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-md flex items-center justify-center p-4 no-print">
+    <div className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 no-print">
       <div
-        className={`w-full ${maxWidth} bg-white/90 backdrop-blur-xl rounded-3xl shadow-[0_28px_70px_-15px_rgba(8,37,72,0.45)] border border-white/90 overflow-hidden max-h-[90vh] flex flex-col`}
+        className={`w-full ${maxWidth} bg-white/95 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-[0_28px_70px_-15px_rgba(8,37,72,0.45)] border border-white/90 overflow-hidden ${compact ? 'max-h-[96vh]' : 'max-h-[90vh]'} flex flex-col`}
       >
-        <div className="glass-header text-white px-5 py-4 flex items-center justify-between">
-          <div>
-            <h3 className="font-bold text-base sm:text-lg leading-tight tracking-tight">{title}</h3>
-            {subtitle && <p className="text-xs text-sky-100/90 mt-0.5">{subtitle}</p>}
+        <div className={`glass-header text-white flex items-center justify-between ${compact ? 'px-4 py-2.5' : 'px-5 py-4'}`}>
+          <div className="flex items-baseline gap-2.5 flex-wrap">
+            <h3 className={`font-bold leading-tight tracking-tight ${compact ? 'text-base' : 'text-base sm:text-lg'}`}>{title}</h3>
+            {subtitle && <p className="text-[11px] sm:text-xs text-sky-100/90">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-xl glass-pill-btn flex items-center justify-center cursor-pointer"
+            className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl glass-pill-btn flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-5 overflow-y-auto">{children}</div>
+        <div className={compact ? 'p-3 sm:p-3.5 overflow-y-auto' : 'p-5 overflow-y-auto'}>{children}</div>
       </div>
     </div>
   );
@@ -772,7 +776,9 @@ export function QuickSaleModal({
   const [productId, setProductId] = useState(preSelected?.id ?? '');
   const selected = availableProducts.find((p) => p.id === productId);
   const [saleMode, setSaleMode] = useState<'qty' | 'amount'>('qty');
-  const [quantity, setQuantity] = useState('');
+  const [quantity, setQuantity] = useState(
+    preSelected && preSelected.currentStock >= 1 ? '1' : ''
+  );
   const [amount, setAmount] = useState('');
   const [sellingRate, setSellingRate] = useState(preSelected ? String(preSelected.sellingRate) : '');
   const [saving, setSaving] = useState(false);
@@ -790,6 +796,7 @@ export function QuickSaleModal({
         amountRef.current?.focus();
       } else {
         qtyRef.current?.focus();
+        qtyRef.current?.select();
       }
     }
   }, [preSelectedId, saleMode]);
@@ -805,6 +812,9 @@ export function QuickSaleModal({
     setSearchQ(p.nameEn + (p.nameUr ? ` (${p.nameUr})` : ''));
     setDropOpen(false);
     setError('');
+    if (saleMode === 'qty' && !quantity && p.currentStock >= 1) {
+      setQuantity('1');
+    }
   }
 
   useEffect(() => {
@@ -901,7 +911,8 @@ export function QuickSaleModal({
       title={t.recordSaleTitle}
       subtitle={`${t.date} ${date}`}
       onClose={onClose}
-      maxWidth="max-w-xl"
+      maxWidth="max-w-2xl"
+      compact
     >
       {availableProducts.length === 0 ? (
         <p className={`text-sm text-slate-600 text-center py-6 ${t.isUr ? 'font-urdu' : ''}`}>
@@ -910,19 +921,32 @@ export function QuickSaleModal({
             : 'No stock available. Add an item with stock first.'}
         </p>
       ) : (
-        <form onSubmit={handleSubmit} dir="ltr" className="space-y-4">
+        <form onSubmit={handleSubmit} dir="ltr" className="space-y-2.5">
           {error && (
-            <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-4 py-2.5 rounded-xl font-medium">
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm px-3.5 py-2 rounded-xl font-semibold">
               {error}
             </div>
           )}
 
-          <div className="rounded-2xl bg-white/80 border border-slate-200/90 p-4 space-y-3 shadow-xs relative">
-            <label className={`block text-xs font-bold text-[#0F4C81] ${t.isUr ? 'font-urdu' : 'uppercase tracking-wider'}`}>
-              {t.isUr ? '1. سامان منتخب کریں *' : '1. Select Product *'}
-            </label>
+          {/* Section 1: Product Selection */}
+          <div className="rounded-xl bg-white/90 border border-slate-200/90 p-2.5 sm:p-3 space-y-1.5 shadow-xs relative">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <label className={`block text-[11px] font-bold text-[#0F4C81] ${t.isUr ? 'font-urdu' : 'uppercase tracking-wider'}`}>
+                {t.isUr ? '1. سامان منتخب کریں *' : '1. Select Product *'}
+              </label>
+              {selected && (
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-[#0F4C81]">
+                    {t.isUr ? 'اسٹاک:' : 'Stock:'} {formatQty(selected.currentStock)} {selected.unit}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700">
+                    {currency} {formatNum(selected.sellingRate)}/{selected.unit}
+                  </span>
+                </div>
+              )}
+            </div>
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQ}
@@ -930,143 +954,184 @@ export function QuickSaleModal({
                 onFocus={() => setDropOpen(true)}
                 onBlur={() => setTimeout(() => setDropOpen(false), 150)}
                 placeholder={t.searchPlaceholder}
-                className={`w-full py-2.5 pl-10 pr-3 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${t.isUr ? 'font-urdu' : ''}`}
+                className={`w-full py-2 pl-9 pr-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#134D85]/35 ${t.isUr ? 'font-urdu' : ''}`}
                 autoComplete="off"
               />
             </div>
             {dropOpen && filteredForDrop.length > 0 && (
-              <ul className="absolute z-20 left-4 right-4 mt-1 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl max-h-48 overflow-y-auto divide-y divide-slate-100">
+              <ul className="absolute z-20 left-3 right-3 mt-1 bg-white/98 backdrop-blur-xl border border-slate-200 rounded-xl shadow-2xl max-h-44 overflow-y-auto divide-y divide-slate-100">
                 {filteredForDrop.map((p) => (
                   <li
                     key={p.id}
                     onMouseDown={() => selectProduct(p)}
-                    className="px-3.5 py-2.5 text-sm cursor-pointer hover:bg-sky-50 flex items-center justify-between gap-2"
+                    className="px-3 py-2 text-sm cursor-pointer hover:bg-sky-50 flex items-center justify-between gap-2"
                   >
-                    <span className={`font-semibold text-slate-900 ${t.isUr ? 'font-urdu' : ''}`}>
+                    <span className={`font-semibold text-slate-900 truncate ${t.isUr ? 'font-urdu' : ''}`}>
                       {t.isUr && p.nameUr ? p.nameUr : p.nameEn}
                     </span>
-                    <span className="text-xs font-bold text-[#0F4C81] bg-sky-50 px-2 py-0.5 rounded-lg shrink-0">
-                      {formatQty(p.currentStock)} {p.unit}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs font-semibold text-emerald-700">
+                        {currency} {formatNum(p.sellingRate)}
+                      </span>
+                      <span className="text-xs font-bold text-[#0F4C81] bg-sky-50 border border-sky-100 px-2 py-0.5 rounded-md">
+                        {formatQty(p.currentStock)} {p.unit}
+                      </span>
+                    </div>
                   </li>
                 ))}
               </ul>
             )}
             {dropOpen && searchQ && filteredForDrop.length === 0 && (
-              <div className="absolute z-20 left-4 right-4 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg px-3 py-3 text-sm text-slate-500 text-center">
+              <div className="absolute z-20 left-3 right-3 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg px-3 py-2.5 text-sm text-slate-500 text-center">
                 {t.isUr ? 'کوئی سامان نہیں ملا۔' : 'No product found.'}
               </div>
             )}
           </div>
 
-          <div className="rounded-2xl bg-white/80 border border-slate-200/90 p-4 space-y-3 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className={`text-xs font-bold text-[#0F4C81] ${t.isUr ? 'font-urdu' : 'uppercase tracking-wider'}`}>
-                {saleMode === 'amount'
-                  ? t.isUr
-                    ? '2. رقم اور ریٹ درج کریں'
-                    : '2. Amount & Rate'
-                  : t.isUr
-                    ? '2. فروخت کی مقدار اور ریٹ'
-                    : '2. Quantity & Rate'}
-              </div>
-              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => { setSaleMode('qty'); setError(''); }}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
-                    saleMode === 'qty'
-                      ? 'bg-white text-[#0F4C81] shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  } ${t.isUr ? 'font-urdu' : ''}`}
-                >
-                  {t.isUr ? 'مقدار سے' : 'By Quantity'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setSaleMode('amount'); setError(''); }}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
-                    saleMode === 'amount'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  } ${t.isUr ? 'font-urdu' : ''}`}
-                >
-                  {t.isUr ? `رقم سے (${currency})` : `By Amount (${currency})`}
-                </button>
-              </div>
+          {/* Section 2: Big Clear Mode Tabs + Inputs */}
+          <div className="rounded-xl bg-white/90 border border-slate-200/90 p-2.5 sm:p-3 space-y-2.5 shadow-xs">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSaleMode('qty');
+                  setError('');
+                  if (selected && selected.currentStock >= 1 && !quantity) {
+                    setQuantity('1');
+                  }
+                }}
+                className={`flex items-center justify-center gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl border-2 cursor-pointer transition-all ${
+                  saleMode === 'qty'
+                    ? 'bg-gradient-to-r from-[#0F4C81] to-[#1D74D8] border-[#0F4C81] text-white shadow-md'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-sky-300 hover:bg-sky-50/60'
+                }`}
+              >
+                <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 ${saleMode === 'qty' ? 'bg-white/20 text-white' : 'bg-white text-[#0F4C81] border border-slate-200'}`}>
+                  <Package className="w-4 h-4" />
+                </div>
+                <div className="text-left leading-tight min-w-0">
+                  <div className={`text-xs sm:text-sm font-extrabold truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? 'مقدار سے' : 'By Quantity'}
+                  </div>
+                  <div className={`hidden sm:block text-[10.5px] font-medium ${saleMode === 'qty' ? 'text-sky-100' : 'text-slate-500'} ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? 'عدد / کلو / لیٹر' : 'Pcs, kg, Litre'}
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSaleMode('amount');
+                  setAmount('');
+                  setError('');
+                }}
+                className={`flex items-center justify-center gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl border-2 cursor-pointer transition-all ${
+                  saleMode === 'amount'
+                    ? 'bg-gradient-to-r from-emerald-600 to-green-600 border-emerald-600 text-white shadow-md'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60'
+                }`}
+              >
+                <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 ${saleMode === 'amount' ? 'bg-white/20 text-white' : 'bg-white text-emerald-600 border border-slate-200'}`}>
+                  <Banknote className="w-4 h-4" />
+                </div>
+                <div className="text-left leading-tight min-w-0">
+                  <div className={`text-xs sm:text-sm font-extrabold truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? `رقم سے (${currency})` : `By Amount (${currency})`}
+                  </div>
+                  <div className={`hidden sm:block text-[10.5px] font-medium ${saleMode === 'amount' ? 'text-emerald-100' : 'text-slate-500'} ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? 'گاہک کی رقم درج کریں' : 'e.g. Rs. 200 worth'}
+                  </div>
+                </div>
+              </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               {saleMode === 'amount' ? (
                 <div>
-                  <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
-                    {t.isUr ? `رقم (${currency}) *` : `Customer Amount (${currency}) *`}
+                  <label className={`block text-[11px] font-bold text-slate-700 mb-1 truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? `گاہک کی رقم (${currency}) *` : `Amount (${currency}) *`}
                   </label>
-                  <input
-                    ref={amountRef}
-                    type="number"
-                    min="0.01"
-                    step="any"
-                    required
-                    disabled={!selected}
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(e as unknown as React.FormEvent); } }}
-                    placeholder="e.g. 200"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/50 text-base font-extrabold text-slate-900 disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                  />
+                  <div className="relative">
+                    <input
+                      ref={amountRef}
+                      type="number"
+                      min="0.01"
+                      step="any"
+                      required
+                      disabled={!selected}
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(e as unknown as React.FormEvent); } }}
+                      placeholder="e.g. 200"
+                      className="w-full px-3 py-2 pr-12 rounded-xl border-2 border-emerald-400 bg-emerald-50/40 text-base font-extrabold text-slate-900 placeholder:text-slate-400 placeholder:font-medium disabled:bg-slate-100 disabled:border-slate-200 focus:outline-none focus:ring-3 focus:ring-emerald-500/15"
+                    />
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10.5px] font-extrabold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded pointer-events-none">
+                      {currency}
+                    </span>
+                  </div>
                 </div>
               ) : (
                 <div>
-                  <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
-                    {t.isUr ? `مقدار (${selected?.unit || 'اکائی'}) *` : `Quantity Sold (${selected?.unit || 'Unit'}) *`}
+                  <label className={`block text-[11px] font-bold text-slate-700 mb-1 truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? `مقدار (${selected?.unit || 'اکائی'}) *` : `Quantity (${selected?.unit || 'Unit'}) *`}
                   </label>
-                  <input
-                    ref={qtyRef}
-                    type="number"
-                    min="0.001"
-                    max={selected ? selected.currentStock : undefined}
-                    step="any"
-                    required
-                    disabled={!selected}
-                    value={quantity}
-                    onChange={(e) => setQuantity(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(e as unknown as React.FormEvent); } }}
-                    placeholder={selected?.unit === 'kg' ? 'e.g. 0.2 or 1' : 'e.g. 1'}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/50 text-base font-extrabold text-slate-900 disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                  />
+                  <div className="relative">
+                    <input
+                      ref={qtyRef}
+                      type="number"
+                      min="0.001"
+                      max={selected ? selected.currentStock : undefined}
+                      step="any"
+                      required
+                      disabled={!selected}
+                      value={quantity}
+                      onChange={(e) => setQuantity(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(e as unknown as React.FormEvent); } }}
+                      placeholder={selected?.unit === 'kg' ? 'e.g. 0.2' : '1'}
+                      className="w-full px-3 py-2 pr-14 rounded-xl border-2 border-sky-400 bg-sky-50/40 text-base font-extrabold text-slate-900 placeholder:text-slate-400 placeholder:font-medium disabled:bg-slate-100 disabled:border-slate-200 focus:outline-none focus:ring-3 focus:ring-sky-500/15"
+                    />
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10.5px] font-extrabold text-[#0F4C81] bg-sky-100 px-1.5 py-0.5 rounded pointer-events-none">
+                      {selected?.unit || 'Unit'}
+                    </span>
+                  </div>
                 </div>
               )}
               <div>
-                <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                <label className={`block text-[11px] font-bold text-slate-700 mb-1 truncate ${t.isUr ? 'font-urdu' : ''}`}>
                   {t.thSellingRate} ({currency}{selected?.unit === 'kg' ? '/kg' : selected?.unit === 'Litre' ? '/L' : ''})
                 </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  required
-                  disabled={!selected}
-                  value={sellingRate}
-                  onChange={(e) => setSellingRate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-base font-bold text-emerald-700 disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                />
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    required
+                    disabled={!selected}
+                    value={sellingRate}
+                    onChange={(e) => setSellingRate(e.target.value)}
+                    className="w-full px-3 py-2 pr-12 rounded-xl border-2 border-slate-200 bg-white text-base font-extrabold text-emerald-700 disabled:bg-slate-100 focus:outline-none focus:border-emerald-400 focus:ring-3 focus:ring-emerald-500/15"
+                  />
+                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10.5px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded pointer-events-none">
+                    {currency}
+                  </span>
+                </div>
               </div>
             </div>
 
             {saleMode === 'amount' && selected && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                <span className={`text-[11px] font-semibold text-slate-500 mr-1 ${t.isUr ? 'font-urdu' : ''}`}>
-                  {t.isUr ? 'فوری رقم:' : 'Quick:'}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className={`text-[11px] font-bold text-slate-500 ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.isUr ? 'فوری:' : 'Quick:'}
                 </span>
                 {[50, 100, 200, 500, 1000].map((preset) => (
                   <button
                     key={preset}
                     type="button"
                     onClick={() => { setAmount(String(preset)); setError(''); }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer transition ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer transition ${
                       Number(amount) === preset
-                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
                         : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400 hover:bg-emerald-50'
                     }`}
                   >
@@ -1078,54 +1143,41 @@ export function QuickSaleModal({
           </div>
 
           {selected && (
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="rounded-2xl bg-gradient-to-br from-sky-50 to-blue-100/70 border border-sky-200 px-3 py-2.5 text-center">
-                <div className={`text-[10.5px] font-bold text-sky-800 ${t.isUr ? 'font-urdu' : 'uppercase'}`}>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-xl bg-gradient-to-br from-sky-50 to-blue-100/80 border border-sky-200 px-2.5 py-2 text-center">
+                <div className={`text-[10px] font-bold text-sky-800 ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
                   {saleMode === 'amount'
                     ? t.isUr
                       ? 'کل مقدار'
-                      : 'Calculated Qty'
+                      : 'Qty'
                     : t.isUr
                       ? 'کل بل'
                       : 'Total Bill'}
                 </div>
-                {saleMode === 'amount' ? (
-                  <>
-                    <div className="text-base sm:text-lg font-extrabold text-[#0A53A8]">
-                      {formatQty(qtyNum)} {selected.unit}
-                    </div>
-                    {qtySubUnit && (
-                      <div className="text-[11px] font-bold text-sky-700">
-                        ({qtySubUnit})
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <div className="text-base sm:text-lg font-extrabold text-[#0A53A8]">
-                      {currency} {formatNum(totalSale)}
-                    </div>
-                    {qtySubUnit && (
-                      <div className="text-[11px] font-bold text-sky-700">
-                        ({qtySubUnit})
-                      </div>
-                    )}
-                  </>
-                )}
+                <div className="text-sm sm:text-base font-extrabold text-[#0A53A8] leading-tight mt-0.5 truncate">
+                  {saleMode === 'amount'
+                    ? `${formatQty(qtyNum)} ${selected.unit}`
+                    : `${currency} ${formatNum(totalSale)}`}
+                  {qtySubUnit && (
+                    <span className="text-[10.5px] font-bold text-sky-700 ml-1">
+                      ({qtySubUnit})
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-green-100/70 border border-emerald-200 px-3 py-2.5 text-center">
-                <div className={`text-[10.5px] font-bold text-emerald-800 ${t.isUr ? 'font-urdu' : 'uppercase'}`}>
+              <div className="rounded-xl bg-gradient-to-br from-emerald-50 to-green-100/80 border border-emerald-200 px-2.5 py-2 text-center">
+                <div className={`text-[10px] font-bold text-emerald-800 ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
                   {t.thProfit}
                 </div>
-                <div className="text-base sm:text-lg font-extrabold text-emerald-700">
+                <div className="text-sm sm:text-base font-extrabold text-emerald-700 leading-tight mt-0.5 truncate">
                   {currency} {formatNum(estProfit)}
                 </div>
               </div>
-              <div className={`rounded-2xl border px-3 py-2.5 text-center ${remainingAfterSale < 0 ? 'bg-rose-50 border-rose-300' : 'bg-amber-50 border-amber-200'}`}>
-                <div className={`text-[10.5px] font-bold ${remainingAfterSale < 0 ? 'text-rose-800' : 'text-amber-800'} ${t.isUr ? 'font-urdu' : 'uppercase'}`}>
+              <div className={`rounded-xl border px-2.5 py-2 text-center ${remainingAfterSale < 0 ? 'bg-rose-50 border-rose-300' : 'bg-gradient-to-br from-amber-50 to-yellow-100/80 border-amber-200'}`}>
+                <div className={`text-[10px] font-bold ${remainingAfterSale < 0 ? 'text-rose-800' : 'text-amber-800'} ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
                   {t.isUr ? 'باقی اسٹاک' : 'Remaining'}
                 </div>
-                <div className={`text-base sm:text-lg font-extrabold ${remainingAfterSale < 0 ? 'text-rose-600' : 'text-amber-800'}`}>
+                <div className={`text-sm sm:text-base font-extrabold leading-tight mt-0.5 truncate ${remainingAfterSale < 0 ? 'text-rose-600' : 'text-amber-800'}`}>
                   {formatQty(remainingAfterSale)} {selected.unit}
                 </div>
               </div>
@@ -1136,14 +1188,14 @@ export function QuickSaleModal({
             <button
               type="button"
               onClick={onClose}
-              className={`px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+              className={`px-5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-slate-700 cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
             >
               {t.cancel}
             </button>
             <button
               type="submit"
               disabled={saving || !selected}
-              className={`px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white text-sm font-bold shadow-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition ${t.isUr ? 'font-urdu' : ''}`}
+              className={`px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white text-sm font-bold shadow-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition ${t.isUr ? 'font-urdu' : ''}`}
             >
               <ShoppingBag className="w-4 h-4" />
               <span>{saving ? t.saving : t.saveSale}</span>
@@ -1181,6 +1233,7 @@ export function ProductsInventoryModal({
   const [restockId, setRestockId] = useState<string | null>(null);
   const [restockQty, setRestockQty] = useState('10');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState('');
 
   const filtered = products.filter(
     (p) =>
@@ -1211,7 +1264,12 @@ export function ProductsInventoryModal({
   }
 
   async function handleDeleteProduct(p: ProductItem) {
-    if (!confirm(`Delete "${p.nameEn}" and its history from your shop?`)) return;
+    setError('');
+    if (p.hasPastHistory) {
+      setError(`"${p.nameEn}" has past records and cannot be deleted. Only today's data can be deleted.`);
+      return;
+    }
+    if (!confirm(`Delete "${p.nameEn}" along with its stock and today's purchase/sale?`)) return;
     setBusyId(p.id);
     try {
       const sep = supportQuery ? '&' : '?';
@@ -1220,7 +1278,12 @@ export function ProductsInventoryModal({
         `/api/shop/items/${p.id}${supportQuery}${sep}scope=product`,
         { method: 'DELETE' }
       );
-      if (res.ok) onRefresh();
+      if (res.ok) {
+        onRefresh();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || 'Failed to delete product.');
+      }
     } finally {
       setBusyId(null);
     }
@@ -1234,6 +1297,11 @@ export function ProductsInventoryModal({
       maxWidth="max-w-3xl"
     >
       <div className="space-y-4">
+        {error && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm px-3.5 py-2.5 rounded-xl font-semibold">
+            {error}
+          </div>
+        )}
         <input
           type="text"
           value={search}
@@ -1313,10 +1381,18 @@ export function ProductsInventoryModal({
                       </button>
                       <button
                         type="button"
-                        disabled={busyId === p.id}
+                        disabled={busyId === p.id || Boolean(p.hasPastHistory)}
                         onClick={() => handleDeleteProduct(p)}
-                        className="p-1.5 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
-                        title="Delete Product"
+                        className={`p-1.5 rounded ${
+                          p.hasPastHistory
+                            ? 'text-slate-300 cursor-not-allowed'
+                            : 'text-rose-600 hover:bg-rose-50 cursor-pointer'
+                        }`}
+                        title={
+                          p.hasPastHistory
+                            ? 'Past records exist — protected from delete'
+                            : 'Delete Product'
+                        }
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1659,6 +1735,8 @@ export function ReportsModal({
 export function ConfirmDeleteModal({
   itemName,
   dateLabel,
+  hasTodayEntries = false,
+  hasPastHistory = false,
   lang = 'en',
   loading = false,
   onCancel,
@@ -1666,12 +1744,15 @@ export function ConfirmDeleteModal({
 }: {
   itemName: string;
   dateLabel: string;
+  hasTodayEntries?: boolean;
+  hasPastHistory?: boolean;
   lang?: Lang;
   loading?: boolean;
   onCancel: () => void;
-  onConfirm: () => void;
+  onConfirm: (scope: 'day' | 'product') => void;
 }) {
   const isUr = lang === 'ur';
+  const showEntryOnlyMode = hasPastHistory && hasTodayEntries;
   return (
     <div className="fixed inset-0 z-[70] bg-slate-950/50 backdrop-blur-md flex items-center justify-center p-4 no-print">
       <div
@@ -1685,22 +1766,46 @@ export function ConfirmDeleteModal({
 
           <div className="space-y-1.5">
             <h3 className={`text-xl font-extrabold text-slate-900 ${isUr ? 'font-urdu' : ''}`}>
-              {isUr ? 'اندراج حذف کریں؟' : 'Delete Entry?'}
+              {showEntryOnlyMode
+                ? isUr ? 'آج کی انٹری حذف کریں؟' : "Delete Today's Entry?"
+                : isUr ? 'سامان حذف کریں؟' : 'Delete Product?'}
             </h3>
             <p className={`text-sm text-slate-600 leading-relaxed ${isUr ? 'font-urdu' : ''}`}>
-              {isUr ? (
+              {showEntryOnlyMode ? (
+                isUr ? (
+                  <>
+                    <strong className="text-slate-900">&ldquo;{itemName}&rdquo;</strong> کی{' '}
+                    <strong className="text-slate-900">{dateLabel}</strong> کی انٹری حذف کریں؟
+                    <br />
+                    <span className="text-xs text-slate-500">
+                      پرانی تاریخ کا ریکارڈ محفوظ رہے گا اور اسٹاک خود بخود ایڈجسٹ ہو جائے گا۔
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    Remove <strong className="text-slate-900">&ldquo;{itemName}&rdquo;</strong> entries for{' '}
+                    <strong className="text-slate-900">{dateLabel}</strong>?
+                    <br />
+                    <span className="text-xs text-slate-500">
+                      Past records stay protected and stock will be adjusted automatically.
+                    </span>
+                  </>
+                )
+              ) : isUr ? (
                 <>
-                  کیا آپ <strong className="text-slate-900">&ldquo;{itemName}&rdquo;</strong> کی{' '}
-                  <strong className="text-slate-900">{dateLabel}</strong> کی انٹری حذف کرنا چاہتے ہیں؟
+                  کیا آپ <strong className="text-slate-900">&ldquo;{itemName}&rdquo;</strong> کو مکمل حذف کرنا چاہتے ہیں؟
                   <br />
-                  <span className="text-xs text-slate-500">اسٹاک خود بخود ایڈجسٹ ہو جائے گا۔</span>
+                  <span className="text-xs text-slate-500">
+                    اس کا اسٹاک، قیمت اور آج کی خریداری/فروخت سب مائنس ہو جائیں گے۔
+                  </span>
                 </>
               ) : (
                 <>
-                  Remove <strong className="text-slate-900">&ldquo;{itemName}&rdquo;</strong> entries for{' '}
-                  <strong className="text-slate-900">{dateLabel}</strong>?
+                  Delete <strong className="text-slate-900">&ldquo;{itemName}&rdquo;</strong> completely?
                   <br />
-                  <span className="text-xs text-slate-500">Stock will be adjusted automatically.</span>
+                  <span className="text-xs text-slate-500">
+                    Its stock, price, and today&apos;s purchase/sale will all be subtracted.
+                  </span>
                 </>
               )}
             </p>
@@ -1718,14 +1823,16 @@ export function ConfirmDeleteModal({
             <button
               type="button"
               disabled={loading}
-              onClick={onConfirm}
+              onClick={() => onConfirm(showEntryOnlyMode ? 'day' : 'product')}
               className={`py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white text-sm font-bold shadow-lg cursor-pointer transition disabled:opacity-60 inline-flex items-center justify-center gap-1.5 ${isUr ? 'font-urdu' : ''}`}
             >
               <Trash2 className="w-4 h-4" />
               <span>
                 {loading
                   ? isUr ? 'حذف ہو رہا ہے...' : 'Deleting...'
-                  : isUr ? 'ہاں، حذف کریں' : 'Yes, Delete'}
+                  : showEntryOnlyMode
+                    ? isUr ? 'آج کی انٹری ہٹائیں' : "Delete Today's Entry"
+                    : isUr ? 'ہاں، حذف کریں' : 'Yes, Delete'}
               </span>
             </button>
           </div>

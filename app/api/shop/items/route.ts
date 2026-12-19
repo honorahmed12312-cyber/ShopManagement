@@ -43,9 +43,10 @@ export async function POST(request: NextRequest) {
         where: { shopId_nameEn: { shopId, nameEn } },
       });
 
-      const currentStockBase = existing
-        ? Number(existing.currentStock)
-        : Math.max(0, openingStock);
+      const currentStockBase =
+        existing && existing.isActive
+          ? Number(existing.currentStock)
+          : Math.max(0, openingStock);
 
       const newStock = currentStockBase + purchaseQty - soldQty;
       if (newStock < 0) {

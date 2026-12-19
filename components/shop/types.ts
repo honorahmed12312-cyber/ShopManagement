@@ -26,6 +26,7 @@ export interface RegisterRow {
   marginPct: number;
   currentStock: number;
   lowStockAlert: number | null;
+  hasPastHistory?: boolean;
 }
 
 export interface ProductItem {
@@ -38,6 +39,7 @@ export interface ProductItem {
   sellingRate: number;
   currentStock: number;
   lowStockAlert: number | null;
+  hasPastHistory?: boolean;
 }
 
 export interface RegisterResponse {

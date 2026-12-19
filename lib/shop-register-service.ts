@@ -33,13 +33,21 @@ export async function getShopRegisterData(
   const shopId = shop.id;
   const targetDate = parseEntryDate(dateParam);
   const targetDateIso = formatDateIso(targetDate);
+  const todayDate = parseEntryDate();
 
   const windowStart = new Date(targetDate);
   windowStart.setUTCDate(windowStart.getUTCDate() - 4);
 
-  // Reduced from 7 heavy JOIN queries to 4 lightweight parallel single-table queries + 60s cached announcement
-  const [products, weeklyPurchases, weeklySales, dayExpenses, activeAnnouncement] =
-    await Promise.all([
+  // Reduced from 7 heavy JOIN queries to lightweight parallel single-table queries + 60s cached announcement
+  const [
+    products,
+    weeklyPurchases,
+    weeklySales,
+    dayExpenses,
+    activeAnnouncement,
+    pastPurchaseProducts,
+    pastSaleProducts,
+  ] = await Promise.all([
       prisma.product.findMany({
         where: { shopId, isActive: true },
         orderBy: { createdAt: 'asc' },
@@ -63,7 +71,22 @@ export async function getShopRegisterData(
         orderBy: { createdAt: 'asc' },
       }),
       getCachedAnnouncement(),
+      prisma.dailyPurchase.findMany({
+        where: { shopId, entryDate: { not: todayDate } },
+        select: { productId: true },
+        distinct: ['productId'],
+      }),
+      prisma.dailySale.findMany({
+        where: { shopId, entryDate: { not: todayDate } },
+        select: { productId: true },
+        distinct: ['productId'],
+      }),
     ]);
+
+  const pastProductIds = new Set<string>([
+    ...pastPurchaseProducts.map((p) => p.productId),
+    ...pastSaleProducts.map((s) => s.productId),
+  ]);
 
   const productById = new Map(products.map((p) => [p.id, p]));
   const dayPurchases = weeklyPurchases.filter(
@@ -180,7 +203,10 @@ export async function getShopRegisterData(
     }
   }
 
-  const rows = Array.from(productRowMap.values());
+  const rows = Array.from(productRowMap.values()).map((r) => ({
+    ...r,
+    hasPastHistory: pastProductIds.has(r.productId),
+  }));
 
   const todayPurchase = round2(
     dayPurchases.reduce((sum, p) => sum + Number(p.totalCost), 0)
@@ -326,6 +352,7 @@ export async function getShopRegisterData(
       sellingRate: round2(Number(p.sellingRate)),
       currentStock: round2(Number(p.currentStock)),
       lowStockAlert: p.lowStockAlert ? round2(Number(p.lowStockAlert)) : null,
+      hasPastHistory: pastProductIds.has(p.id),
     })),
     announcement: activeAnnouncement,
   };

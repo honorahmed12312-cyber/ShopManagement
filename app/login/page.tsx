@@ -1,13 +1,42 @@
 'use client';
 
-import { useState } from 'react';
-import { Lock, Store, User, ArrowRight, AlertCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowRight,
+  BarChart3,
+  Eye,
+  EyeOff,
+  Lock,
+  ShieldCheck,
+  Store,
+  User,
+  Zap,
+} from 'lucide-react';
+
+type Lang = 'en' | 'ur';
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [lang, setLang] = useState<Lang>('en');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem('shop_lang');
+    if (saved === 'en' || saved === 'ur') {
+      setLang(saved);
+    }
+  }, []);
+
+  function switchLang(next: Lang) {
+    setLang(next);
+    window.localStorage.setItem('shop_lang', next);
+  }
+
+  const isUr = lang === 'ur';
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -37,86 +66,272 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
-        {/* Top Header */}
-        <div className="bg-gradient-to-r from-[#0F4C81] to-[#1D6FA5] px-6 py-7 text-white text-center">
-          <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/20">
-            <Store className="w-8 h-8 text-amber-300" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Hisab &amp; Shop Portal
-          </h1>
-          <p className="text-sm text-sky-100 mt-1">
-            Daily Hisab - Stock &amp; Sales Register • روزانہ حساب کتاب
-          </p>
-        </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-5">
-          {error && (
-            <div className="flex items-start gap-2.5 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
-              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div>
-            <label
-              htmlFor="username"
-              className="block text-sm font-semibold text-slate-700 mb-1.5"
-            >
-              Username / Phone Number <span className="text-slate-400 font-normal">• یوزر نیم یا فون</span>
-            </label>
-            <div className="relative">
-              <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                id="username"
-                type="text"
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. 03001234567 or admin"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1D6FA5] focus:border-transparent"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="password"
-              className="block text-sm font-semibold text-slate-700 mb-1.5"
-            >
-              Password <span className="text-slate-400 font-normal">• پاسورڈ</span>
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1D6FA5] focus:border-transparent"
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 px-4 rounded-xl bg-[#0F4C81] hover:bg-[#0B3A63] text-white font-semibold flex items-center justify-center gap-2 shadow-md transition cursor-pointer disabled:opacity-60"
-          >
-            <span>{loading ? 'Signing in...' : 'Login • لاگ ان کریں'}</span>
-            {!loading && <ArrowRight className="w-4 h-4" />}
-          </button>
-
-          <p className="text-center text-xs text-slate-500 pt-1">
-            Shopkeepers open directly to their Shop Register. Super Admins open to the Control Panel.
-          </p>
-        </form>
+    <main className="relative min-h-screen lg:h-screen w-full overflow-hidden bg-[#050a14] text-white flex items-center justify-center">
+      {/* Full-bleed Cinematic Real-World Backdrop with Slow Ken Burns Motion */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <img
+          src="/login-hero.jpg"
+          alt="Modern retail store counter at dusk"
+          className="h-full w-full object-cover object-left lg:object-center login-ken-burns"
+        />
+        {/* Layered atmospheric cinema grading */}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#040914]/55 via-[#060d1c]/55 to-[#040812]/92" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#030710]/90 via-transparent to-[#040914]/45" />
+        {/* Warm pendant rim glow & cool twilight aura */}
+        <div className="absolute -top-24 left-[18%] h-80 w-80 rounded-full bg-amber-400/15 blur-[110px]" />
+        <div className="absolute -bottom-32 right-[12%] h-96 w-96 rounded-full bg-emerald-500/12 blur-[120px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_40%,rgba(2,6,14,0.65)_100%)]" />
       </div>
-    </div>
+
+      {/* Main Content Grid — Single Viewport, Zero Scroll on Desktop */}
+      <div className="relative z-10 w-full max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-12 py-6 lg:py-0 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        {/* Left Editorial Hero Column */}
+        <section className="hidden lg:flex lg:col-span-7 flex-col justify-between h-[560px] pr-6">
+          {/* Brand Pill */}
+          <div className="login-reveal flex items-center gap-3 w-fit rounded-full bg-white/[0.08] backdrop-blur-xl border border-white/15 px-4 py-2 shadow-lg">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 flex items-center justify-center shadow-[0_0_20px_rgba(251,191,36,0.45)]">
+              <Store className="w-4 h-4 text-[#0a1220]" />
+            </div>
+            <div className="leading-tight">
+              <span className="text-xs font-bold tracking-[0.18em] uppercase text-white/95">
+                Hisab Portal
+              </span>
+            </div>
+            <span className="h-3.5 w-px bg-white/20" />
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              Live Register
+            </span>
+          </div>
+
+          {/* Center Editorial Statement */}
+          <div className="space-y-5 max-w-xl login-reveal-delay-1">
+            <p className={`text-amber-300/95 font-semibold tracking-wide ${isUr ? 'font-urdu text-lg' : 'text-xs uppercase tracking-[0.24em]'}`}>
+              {isUr ? 'روزانہ حساب • اسٹاک اور فروخت' : 'Next-Gen Retail Control'}
+            </p>
+            <h1
+              className={`font-extrabold leading-[1.06] tracking-tight text-white drop-shadow-[0_12px_35px_rgba(0,0,0,0.65)] ${
+                isUr ? 'font-urdu text-5xl leading-[1.35]' : 'text-5xl xl:text-[3.5rem]'
+              }`}
+            >
+              {isUr ? (
+                <>
+                  اپنی دکان کا ہر حساب،{' '}
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-300 to-yellow-400">
+                    شاندار وضاحت
+                  </span>{' '}
+                  کے ساتھ۔
+                </>
+              ) : (
+                <>
+                  Run every shop with{' '}
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-300 to-yellow-400">
+                    clarity
+                  </span>
+                  .
+                </>
+              )}
+            </h1>
+            <p className={`text-slate-200/85 leading-relaxed max-w-md ${isUr ? 'font-urdu text-base' : 'text-sm sm:text-base'}`}>
+              {isUr
+                ? 'مقدار یا رقم سے فوری فروخت، لائیو اسٹاک، خودکار منافع اور محفوظ ملٹی شاپ کنٹرول — ایک ہی اسکرین پر۔'
+                : 'Instant sales by quantity or amount, live inventory deduction, real-time profit margins, and multi-shop control — crafted for today.'}
+            </p>
+          </div>
+
+          {/* Minimal Bottom Glass Highlights */}
+          <div className="login-reveal-delay-2 grid grid-cols-3 gap-3 max-w-xl">
+            <div className="rounded-2xl bg-[#07101f]/55 backdrop-blur-xl border border-white/12 px-3.5 py-3">
+              <Zap className="w-4 h-4 text-amber-300 mb-1.5" />
+              <div className={`text-xs font-bold text-white ${isUr ? 'font-urdu' : ''}`}>
+                {isUr ? 'فوری فروخت' : 'Instant Sales'}
+              </div>
+              <div className={`text-[11px] text-slate-300/80 mt-0.5 ${isUr ? 'font-urdu' : ''}`}>
+                {isUr ? 'مقدار یا رقم سے' : 'By Qty or Rs.'}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-[#07101f]/55 backdrop-blur-xl border border-white/12 px-3.5 py-3">
+              <BarChart3 className="w-4 h-4 text-emerald-300 mb-1.5" />
+              <div className={`text-xs font-bold text-white ${isUr ? 'font-urdu' : ''}`}>
+                {isUr ? 'لائیو منافع' : 'Live Margins'}
+              </div>
+              <div className={`text-[11px] text-slate-300/80 mt-0.5 ${isUr ? 'font-urdu' : ''}`}>
+                {isUr ? 'خودکار حساب' : 'Auto Profit Calc'}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-[#07101f]/55 backdrop-blur-xl border border-white/12 px-3.5 py-3">
+              <ShieldCheck className="w-4 h-4 text-sky-300 mb-1.5" />
+              <div className={`text-xs font-bold text-white ${isUr ? 'font-urdu' : ''}`}>
+                {isUr ? 'محفوظ ریکارڈ' : 'Tenant Safe'}
+              </div>
+              <div className={`text-[11px] text-slate-300/80 mt-0.5 ${isUr ? 'font-urdu' : ''}`}>
+                {isUr ? 'پچھلا ڈیٹا محفوظ' : 'Role Isolated'}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Right Floating Smoked-Glass Login Panel */}
+        <section className="lg:col-span-5 flex justify-center lg:justify-end">
+          <div className="login-reveal login-glass-panel w-full max-w-[430px] rounded-[28px] p-6 sm:p-8 relative overflow-hidden">
+            {/* Subtle specular corner highlight */}
+            <div className="pointer-events-none absolute -top-20 -right-20 w-52 h-52 rounded-full bg-amber-300/12 blur-3xl" />
+
+            <div className="relative z-10">
+              {/* Top Row: Mobile Brand + Language Toggle */}
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 flex items-center justify-center shadow-[0_8px_24px_-6px_rgba(245,158,11,0.55)]">
+                    <Store className="w-5 h-5 text-[#0a1220]" />
+                  </div>
+                  <div className="lg:hidden leading-tight">
+                    <div className="text-sm font-extrabold tracking-tight text-white">
+                      Hisab Portal
+                    </div>
+                    <div className="text-[10.5px] text-amber-200/85 font-medium">
+                      Daily Register
+                    </div>
+                  </div>
+                </div>
+
+                {/* Compact Language Switch */}
+                <div className="inline-flex items-center rounded-xl bg-white/[0.07] border border-white/12 p-0.5 gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => switchLang('en')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition ${
+                      lang === 'en'
+                        ? 'bg-white text-[#0a1220] shadow-sm'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    EN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchLang('ur')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold font-urdu cursor-pointer transition ${
+                      lang === 'ur'
+                        ? 'bg-white text-[#0a1220] shadow-sm'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    اردو
+                  </button>
+                </div>
+              </div>
+
+              {/* Heading */}
+              <div className="mb-6" dir={isUr ? 'rtl' : 'ltr'}>
+                <h2 className={`text-2xl sm:text-[1.75rem] font-extrabold tracking-tight text-white ${isUr ? 'font-urdu' : ''}`}>
+                  {isUr ? 'خوش آمدید' : 'Welcome back'}
+                </h2>
+                <p className={`text-xs sm:text-sm text-slate-300/80 mt-1 ${isUr ? 'font-urdu' : ''}`}>
+                  {isUr
+                    ? 'اپنے شاپ رجسٹر یا ایڈمن پینل میں لاگ ان کریں'
+                    : 'Sign in to access your daily register or control panel'}
+                </p>
+              </div>
+
+              {/* Form */}
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {error && (
+                  <div className="flex items-start gap-2.5 rounded-2xl bg-rose-500/15 border border-rose-400/35 px-4 py-3 text-xs sm:text-sm text-rose-100 backdrop-blur">
+                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-rose-300" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="username"
+                    dir={isUr ? 'rtl' : 'ltr'}
+                    className={`block text-xs font-semibold text-slate-200 mb-1.5 ${isUr ? 'font-urdu text-right' : 'uppercase tracking-wider'}`}
+                  >
+                    {isUr ? 'یوزر نیم یا فون نمبر' : 'Username / Phone'}
+                  </label>
+                  <div className="relative group">
+                    <User className="w-4 h-4 text-slate-400 group-focus-within:text-amber-300 absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors pointer-events-none" />
+                    <input
+                      id="username"
+                      type="text"
+                      required
+                      autoComplete="username"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="03001234567 or admin"
+                      className="login-input w-full pl-11 pr-4 py-3 rounded-2xl text-sm font-medium text-white placeholder:text-slate-400/75 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="password"
+                    dir={isUr ? 'rtl' : 'ltr'}
+                    className={`block text-xs font-semibold text-slate-200 mb-1.5 ${isUr ? 'font-urdu text-right' : 'uppercase tracking-wider'}`}
+                  >
+                    {isUr ? 'پاسورڈ' : 'Password'}
+                  </label>
+                  <div className="relative group">
+                    <Lock className="w-4 h-4 text-slate-400 group-focus-within:text-amber-300 absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors pointer-events-none" />
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className="login-input w-full pl-11 pr-11 py-3 rounded-2xl text-sm font-medium text-white placeholder:text-slate-400/75 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className={`login-cta w-full mt-2 py-3.5 px-5 rounded-2xl text-[#091220] text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${isUr ? 'font-urdu text-base' : 'tracking-wide'}`}
+                >
+                  <span>
+                    {loading
+                      ? isUr
+                        ? 'لاگ ان ہو رہا ہے...'
+                        : 'Signing in...'
+                      : isUr
+                        ? 'لاگ ان کریں'
+                        : 'Sign in to Portal'}
+                  </span>
+                  {!loading && <ArrowRight className="w-4 h-4" />}
+                </button>
+              </form>
+
+              {/* Footer Trust Bar */}
+              <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Encrypted Session</span>
+                </span>
+                <span className={isUr ? 'font-urdu' : ''}>
+                  {isUr ? 'شاپ اور ایڈمن لاگ ان' : 'Shop & Super Admin'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
   );
 }

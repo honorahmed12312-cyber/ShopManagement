@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { parseEntryDate, requireShopContext } from '@/lib/shop-context';
+import { formatDateIso, parseEntryDate, requireShopContext } from '@/lib/shop-context';
 
 export async function PATCH(
   request: NextRequest,
@@ -176,6 +176,8 @@ export async function DELETE(
   const { productId } = await params;
   const scope = request.nextUrl.searchParams.get('scope') || 'day';
   const entryDate = parseEntryDate(request.nextUrl.searchParams.get('date'));
+  const todayDate = parseEntryDate();
+  const todayIso = formatDateIso(todayDate);
 
   try {
     const product = await prisma.product.findFirst({
@@ -187,24 +189,60 @@ export async function DELETE(
     }
 
     if (scope === 'product') {
+      const [pastPurchases, pastSales] = await Promise.all([
+        prisma.dailyPurchase.count({
+          where: { shopId, productId, entryDate: { not: todayDate } },
+        }),
+        prisma.dailySale.count({
+          where: { shopId, productId, entryDate: { not: todayDate } },
+        }),
+      ]);
+
+      if (pastPurchases > 0 || pastSales > 0) {
+        return NextResponse.json(
+          {
+            error:
+              'Purani date ka record delete nahi ho sakta. Is product par purani entries maujood hain — sirf aaj ka data delete kiya ja sakta hai.',
+          },
+          { status: 403 }
+        );
+      }
+
+      // Hard delete: cascades to today's DailyPurchase & DailySale so stock, price & KPIs are all removed
       await prisma.product.deleteMany({
         where: { id: productId, shopId },
       });
       return NextResponse.json({ ok: true, tenantId: shopId, deletedScope: 'product' });
     }
 
+    if (formatDateIso(entryDate) !== todayIso) {
+      return NextResponse.json(
+        {
+          error:
+            'Sirf aaj (current day) ka data delete kiya ja sakta hai. Purani date ka data delete nahi ho sakta.',
+        },
+        { status: 403 }
+      );
+    }
+
+    let deletedScope: 'day' | 'product' = 'day';
+
     await prisma.$transaction(async (tx) => {
       const [purchases, sales] = await Promise.all([
-        tx.dailyPurchase.findMany({ where: { shopId, productId, entryDate } }),
-        tx.dailySale.findMany({ where: { shopId, productId, entryDate } }),
+        tx.dailyPurchase.findMany({ where: { shopId, productId, entryDate: todayDate } }),
+        tx.dailySale.findMany({ where: { shopId, productId, entryDate: todayDate } }),
       ]);
+
+      if (purchases.length === 0 && sales.length === 0) {
+        throw new Error('NO_TODAY_ENTRIES');
+      }
 
       const purchasedQty = purchases.reduce((s, p) => s + Number(p.quantity), 0);
       const soldQty = sales.reduce((s, x) => s + Number(x.quantity), 0);
 
       await Promise.all([
-        tx.dailyPurchase.deleteMany({ where: { shopId, productId, entryDate } }),
-        tx.dailySale.deleteMany({ where: { shopId, productId, entryDate } }),
+        tx.dailyPurchase.deleteMany({ where: { shopId, productId, entryDate: todayDate } }),
+        tx.dailySale.deleteMany({ where: { shopId, productId, entryDate: todayDate } }),
       ]);
 
       const [remainingPurchases, remainingSales] = await Promise.all([
@@ -216,6 +254,7 @@ export async function DELETE(
         await tx.product.deleteMany({
           where: { id: productId, shopId },
         });
+        deletedScope = 'product';
       } else {
         const adjustedStock = Math.max(
           0,
@@ -229,8 +268,14 @@ export async function DELETE(
       }
     });
 
-    return NextResponse.json({ ok: true, tenantId: shopId, deletedScope: 'day' });
+    return NextResponse.json({ ok: true, tenantId: shopId, deletedScope });
   } catch (error) {
+    if (error instanceof Error && error.message === 'NO_TODAY_ENTRIES') {
+      return NextResponse.json(
+        { error: 'Aaj ki koi entry delete karne ke liye nahi hai.' },
+        { status: 400 }
+      );
+    }
     console.error('Delete item error:', error);
     return NextResponse.json({ error: 'Failed to delete entry.' }, { status: 500 });
   }

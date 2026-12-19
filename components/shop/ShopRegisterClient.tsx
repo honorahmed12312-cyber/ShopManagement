@@ -119,7 +119,12 @@ export function ShopRegisterClient({
   const [showExpensesModal, setShowExpensesModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ productId: string; name: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    productId: string;
+    name: string;
+    hasTodayEntries: boolean;
+    hasPastHistory: boolean;
+  } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [dismissedAnnouncementId, setDismissedAnnouncementId] = useState<string | null>(null);
 
@@ -158,25 +163,60 @@ export function ShopRegisterClient({
     setTimeout(() => setNotify(null), 3000);
   }
 
-  function handleDeleteRow(productId: string, nameEn: string) {
-    setDeleteTarget({ productId, name: nameEn });
+  const isViewingToday = selectedDate === todayIso;
+
+  function handleDeleteRow(
+    productId: string,
+    nameEn: string,
+    hasTodayEntries: boolean,
+    hasPastHistory: boolean
+  ) {
+    if (!isViewingToday) {
+      showNotify(
+        lang === 'ur'
+          ? 'پرانی تاریخ کا ڈیٹا حذف نہیں ہو سکتا۔ صرف آج کا ڈیٹا حذف کیا جا سکتا ہے۔'
+          : 'Past date records cannot be deleted. Only today\'s data can be deleted.',
+        'error'
+      );
+      return;
+    }
+    if (hasPastHistory && !hasTodayEntries) {
+      showNotify(
+        lang === 'ur'
+          ? 'اس سامان کا پرانا ریکارڈ موجود ہے، اس لیے حذف نہیں ہو سکتا۔'
+          : 'This product has past records and cannot be deleted.',
+        'error'
+      );
+      return;
+    }
+    setDeleteTarget({ productId, name: nameEn, hasTodayEntries, hasPastHistory });
   }
 
-  async function confirmDeleteRow() {
+  async function confirmDeleteRow(scope: 'day' | 'product') {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
+      const qs =
+        scope === 'product'
+          ? `${tenantQuery}&scope=product`
+          : `${tenantQuery}&scope=day&date=${selectedDate}`;
       const res = await shopFetch(
         tenantId,
-        `/api/shop/items/${deleteTarget.productId}${tenantQuery}&scope=day&date=${selectedDate}`,
+        `/api/shop/items/${deleteTarget.productId}${qs}`,
         { method: 'DELETE' }
       );
       if (res.ok) {
-        showNotify(`"${deleteTarget.name}" entry removed successfully.`);
+        const result = await res.json().catch(() => ({}));
+        showNotify(
+          result.deletedScope === 'product'
+            ? `"${deleteTarget.name}" removed from table & inventory.`
+            : `"${deleteTarget.name}" entry for ${formatTableDate(selectedDate)} removed.`
+        );
         setDeleteTarget(null);
         fetchRegister(selectedDate);
       } else {
-        showNotify('Failed to delete entry.', 'error');
+        const err = await res.json().catch(() => ({}));
+        showNotify(err.error || 'Failed to delete.', 'error');
       }
     } finally {
       setDeleting(false);
@@ -618,9 +658,36 @@ export function ShopRegisterClient({
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleDeleteRow(row.productId, row.nameEn)}
-                              title="Delete Today's Entry"
-                              className="text-rose-600 hover:bg-rose-100 p-1 rounded cursor-pointer"
+                              onClick={() =>
+                                handleDeleteRow(
+                                  row.productId,
+                                  row.nameEn,
+                                  row.purchasedQty > 0 || row.soldQty > 0,
+                                  Boolean(row.hasPastHistory)
+                                )
+                              }
+                              disabled={
+                                !isViewingToday ||
+                                (Boolean(row.hasPastHistory) &&
+                                  !(row.purchasedQty > 0 || row.soldQty > 0))
+                              }
+                              title={
+                                !isViewingToday
+                                  ? 'Past date data cannot be deleted'
+                                  : row.hasPastHistory &&
+                                      !(row.purchasedQty > 0 || row.soldQty > 0)
+                                    ? 'Past records exist — protected from delete'
+                                    : row.hasPastHistory
+                                      ? "Delete Today's Entry Only"
+                                      : 'Delete Product & Today\'s Data'
+                              }
+                              className={`p-1 rounded ${
+                                !isViewingToday ||
+                                (Boolean(row.hasPastHistory) &&
+                                  !(row.purchasedQty > 0 || row.soldQty > 0))
+                                  ? 'text-slate-300 cursor-not-allowed'
+                                  : 'text-rose-600 hover:bg-rose-100 cursor-pointer'
+                              }`}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1037,6 +1104,8 @@ export function ShopRegisterClient({
         <ConfirmDeleteModal
           itemName={deleteTarget.name}
           dateLabel={formatTableDate(selectedDate)}
+          hasTodayEntries={deleteTarget.hasTodayEntries}
+          hasPastHistory={deleteTarget.hasPastHistory}
           lang={lang}
           loading={deleting}
           onCancel={() => !deleting && setDeleteTarget(null)}

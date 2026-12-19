@@ -96,6 +96,104 @@ body {
   background: rgba(15, 76, 129, 0.55);
 }
 
+@keyframes loginKenBurns {
+  0% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.08) translate3d(-1.2%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes loginRevealUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes loginFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.login-ken-burns {
+  animation: loginKenBurns 26s ease-in-out infinite;
+  will-change: transform;
+}
+
+.login-reveal {
+  animation: loginRevealUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.login-reveal-delay-1 {
+  animation: loginRevealUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.login-reveal-delay-2 {
+  animation: loginRevealUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.login-glass-panel {
+  background: linear-gradient(
+    155deg,
+    rgba(13, 23, 40, 0.72) 0%,
+    rgba(9, 17, 30, 0.8) 100%
+  );
+  backdrop-filter: blur(26px) saturate(150%);
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 35px 90px -22px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.login-input {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: all 0.2s ease;
+}
+
+.login-input:hover {
+  background: rgba(255, 255, 255, 0.085);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.login-input:focus {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(251, 191, 36, 0.75);
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.14);
+}
+
+.login-cta {
+  background: linear-gradient(120deg, #f59e0b 0%, #fbbf24 50%, #f59e0b 100%);
+  background-size: 200% auto;
+  box-shadow:
+    0 14px 34px -10px rgba(245, 158, 11, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: all 0.25s ease;
+}
+
+.login-cta:hover:not(:disabled) {
+  background-position: right center;
+  transform: translateY(-1px);
+  box-shadow:
+    0 18px 40px -10px rgba(245, 158, 11, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
 @media print {
   body {
     background: #ffffff !important;
