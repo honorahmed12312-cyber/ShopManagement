@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { parseEntryDate, requireShopContext } from '@/lib/shop-context';
+import { formatQty, formatSubUnit, round2 } from '@/lib/format';
 
 export async function POST(request: NextRequest) {
   const queryTenantId =
@@ -18,14 +19,36 @@ export async function POST(request: NextRequest) {
 
     const { shopId } = context;
     const productId = String(body?.productId ?? '').trim();
-    const quantity = Number(body?.quantity ?? 0);
+    const rawQtyInput =
+      body?.quantity !== undefined && body?.quantity !== '' && body?.quantity !== null
+        ? Number(body.quantity)
+        : null;
+    const rawAmountInput =
+      body?.amount !== undefined && body?.amount !== '' && body?.amount !== null
+        ? Number(body.amount)
+        : null;
+    const isAmountMode = rawAmountInput !== null;
     const customSellingRate =
-      body?.sellingRate !== undefined && body?.sellingRate !== ''
+      body?.sellingRate !== undefined && body?.sellingRate !== '' && body?.sellingRate !== null
         ? Number(body.sellingRate)
         : null;
     const entryDate = parseEntryDate(body?.date);
 
-    if (!productId || Number.isNaN(quantity) || quantity <= 0) {
+    if (!productId) {
+      return NextResponse.json(
+        { error: 'Please select a product.' },
+        { status: 400 }
+      );
+    }
+
+    if (isAmountMode) {
+      if (Number.isNaN(rawAmountInput) || rawAmountInput <= 0) {
+        return NextResponse.json(
+          { error: 'Enter a valid sale amount greater than 0.' },
+          { status: 400 }
+        );
+      }
+    } else if (rawQtyInput === null || Number.isNaN(rawQtyInput) || rawQtyInput <= 0) {
       return NextResponse.json(
         { error: 'Select a product and enter a valid quantity greater than 0.' },
         { status: 400 }
@@ -51,22 +74,48 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const purchaseRateAtSale = Number(product.purchaseRate);
+    const sellingRate =
+      customSellingRate !== null ? customSellingRate : Number(product.sellingRate);
+
+    if (isAmountMode && sellingRate <= 0) {
+      return NextResponse.json(
+        { error: 'Selling rate must be greater than 0 to sell by amount.' },
+        { status: 400 }
+      );
+    }
+
+    const exactQty = isAmountMode
+      ? rawAmountInput / sellingRate
+      : rawQtyInput!;
+    const quantity = Math.round((exactQty + Number.EPSILON) * 1000) / 1000;
+
+    if (quantity <= 0) {
+      return NextResponse.json(
+        { error: 'Amount is too small for this selling rate.' },
+        { status: 400 }
+      );
+    }
+
     const currentStock = Number(product.currentStock);
     if (currentStock < quantity) {
+      const sub = formatSubUnit(quantity, product.unit);
+      const reqLabel = sub
+        ? `${formatQty(quantity)} ${product.unit} (${sub})`
+        : `${formatQty(quantity)} ${product.unit}`;
       return NextResponse.json(
         {
-          error: `Not enough stock! Available: ${currentStock} ${product.unit}, Requested: ${quantity} ${product.unit}.`,
+          error: `Not enough stock! Available: ${formatQty(currentStock)} ${product.unit}, Requested: ${reqLabel}.`,
         },
         { status: 400 }
       );
     }
 
-    const purchaseRateAtSale = Number(product.purchaseRate);
-    const sellingRate =
-      customSellingRate !== null ? customSellingRate : Number(product.sellingRate);
-    const totalCost = quantity * purchaseRateAtSale;
-    const totalSelling = quantity * sellingRate;
-    const profit = totalSelling - totalCost;
+    const totalCost = round2(exactQty * purchaseRateAtSale);
+    const totalSelling = isAmountMode
+      ? round2(rawAmountInput)
+      : round2(exactQty * sellingRate);
+    const profit = round2(totalSelling - totalCost);
 
     const sale = await prisma.$transaction(
       async (tx) => {

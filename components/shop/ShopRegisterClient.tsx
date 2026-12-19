@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import type { ProductItem, RegisterResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
+import { formatNum, formatQty } from '@/lib/format';
 import { pickName, useShopText, type Lang } from './lang';
 import { TableRowsSkeleton } from './ShopSkeleton';
 import {
@@ -40,15 +41,11 @@ import {
   ShopSettingsModal,
 } from './ShopModals';
 
-function formatNum(val: number): string {
-  return Math.round(val).toLocaleString('en-PK');
-}
-
 function formatCompactK(val: number): string {
   if (Math.abs(val) >= 1000) {
     return `${(val / 1000).toFixed(2)}K`;
   }
-  return `${Math.round(val)}`;
+  return formatNum(val);
 }
 
 function formatBarK(val: number): string {
@@ -558,8 +555,8 @@ export function ShopRegisterClient({
                     const isLowStock = row.currentStock <= threshold;
                     const qtyDisplay =
                       row.purchasedQty > 0
-                        ? `${row.purchasedQty} ${row.unit}`
-                        : `${row.soldQty} ${row.unit}`;
+                        ? `${formatQty(row.purchasedQty)} ${row.unit}`
+                        : `${formatQty(row.soldQty)} ${row.unit}`;
                     return (
                       <tr
                         key={row.productId}
@@ -582,7 +579,7 @@ export function ShopRegisterClient({
                           <div>{qtyDisplay}</div>
                           {row.purchasedQty > 0 && row.soldQty > 0 && (
                             <div className="text-[10.5px] font-semibold text-emerald-700">
-                              {t.soldLabel}: {row.soldQty} {row.unit}
+                              {t.soldLabel}: {formatQty(row.soldQty)} {row.unit}
                             </div>
                           )}
                         </td>
@@ -607,7 +604,7 @@ export function ShopRegisterClient({
                           {row.marginPct.toFixed(2)}%
                         </td>
                         <td className={`py-1.5 px-2.5 text-center font-bold border-r border-slate-200 ${isLowStock ? 'text-rose-600 bg-rose-50' : 'text-slate-800'}`}>
-                          {row.currentStock} {row.unit}
+                          {formatQty(row.currentStock)} {row.unit}
                         </td>
                         <td className="py-1.5 px-2.5 text-center no-print" onClick={(e) => e.stopPropagation()}>
                           <div className="inline-flex items-center gap-2">
@@ -906,7 +903,7 @@ export function ShopRegisterClient({
                           {pickName(lang, item.nameEn, item.nameUr)}
                         </span>
                         <span className="font-extrabold text-rose-600">
-                          {item.currentStock} {item.unit}
+                          {formatQty(item.currentStock)} {item.unit}
                         </span>
                       </div>
                     ))}

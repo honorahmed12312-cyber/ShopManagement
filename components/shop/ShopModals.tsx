@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { ProductItem, RegisterResponse, ReportResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
+import { formatNum, formatQty, formatSubUnit, round2 } from '@/lib/format';
 import { useShopText, type Lang } from './lang';
 
 function ModalShell({
@@ -147,7 +148,7 @@ export function AddItemModal({
               {t.thTotalCost}
             </div>
             <div className="text-lg font-extrabold text-[#0A53A8] mt-0.5">
-              {currency} {totalPurchaseCost.toLocaleString()}
+              {currency} {formatNum(totalPurchaseCost)}
             </div>
           </div>
           <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-green-100/70 border border-emerald-200/80 px-3 py-2.5 text-center">
@@ -155,7 +156,7 @@ export function AddItemModal({
               {t.isUr ? 'فی یونٹ منافع' : 'Profit / Unit'}
             </div>
             <div className={`text-lg font-extrabold mt-0.5 ${unitProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-              {currency} {unitProfit.toLocaleString()}
+              {currency} {formatNum(unitProfit)}
             </div>
           </div>
           <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-yellow-100/70 border border-amber-200/80 px-3 py-2.5 text-center">
@@ -450,7 +451,7 @@ export function EditProductModal({
               {t.thCurrentStock}
             </div>
             <div className="text-xl font-extrabold text-[#0A53A8] mt-0.5">
-              {baseStockNum} <span className="text-xs font-bold">{unit}</span>
+              {formatQty(baseStockNum)} <span className="text-xs font-bold">{unit}</span>
             </div>
           </div>
 
@@ -459,7 +460,7 @@ export function EditProductModal({
               {t.isUr ? 'فی یونٹ منافع' : 'Profit / Unit'}
             </div>
             <div className={`text-xl font-extrabold mt-0.5 ${unitProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-              {currency} {unitProfit.toLocaleString()}
+              {currency} {formatNum(unitProfit)}
             </div>
           </div>
 
@@ -654,9 +655,9 @@ export function EditProductModal({
             />
 
             <div className="rounded-xl bg-white/90 border border-slate-200 px-4 py-2 flex items-center justify-center gap-2 text-sm font-bold shadow-xs">
-              <span className="text-slate-500">{baseStockNum}</span>
+              <span className="text-slate-500">{formatQty(baseStockNum)}</span>
               <span className={stockAction === 'add' ? 'text-emerald-600' : 'text-rose-600'}>
-                {stockAction === 'add' ? '+' : '−'} {changeQtyNum}
+                {stockAction === 'add' ? '+' : '−'} {formatQty(changeQtyNum)}
               </span>
               <span className="text-slate-400">=</span>
               <span
@@ -664,7 +665,7 @@ export function EditProductModal({
                   previewFinalStock < 0 ? 'text-rose-600' : 'text-[#0A53A8]'
                 }`}
               >
-                {previewFinalStock} {unit}
+                {formatQty(previewFinalStock)} {unit}
               </span>
             </div>
           </div>
@@ -672,8 +673,8 @@ export function EditProductModal({
           {addedPurchaseCost > 0 && (
             <div className="text-xs font-semibold text-emerald-800 bg-white/70 border border-emerald-200 rounded-xl px-3 py-2">
               {t.isUr
-                ? `نوٹ: ${changeQtyNum} ${unit} × ${currency} ${pRateNum.toLocaleString()} = ${currency} ${addedPurchaseCost.toLocaleString()} آج کی خریداری میں شامل ہو جائے گا۔`
-                : `Note: ${changeQtyNum} ${unit} × ${currency} ${pRateNum.toLocaleString()} = ${currency} ${addedPurchaseCost.toLocaleString()} will also be recorded in today's purchases.`}
+                ? `نوٹ: ${formatQty(changeQtyNum)} ${unit} × ${currency} ${formatNum(pRateNum)} = ${currency} ${formatNum(addedPurchaseCost)} آج کی خریداری میں شامل ہو جائے گا۔`
+                : `Note: ${formatQty(changeQtyNum)} ${unit} × ${currency} ${formatNum(pRateNum)} = ${currency} ${formatNum(addedPurchaseCost)} will also be recorded in today's purchases.`}
             </div>
           )}
         </div>
@@ -770,7 +771,9 @@ export function QuickSaleModal({
 
   const [productId, setProductId] = useState(preSelected?.id ?? '');
   const selected = availableProducts.find((p) => p.id === productId);
+  const [saleMode, setSaleMode] = useState<'qty' | 'amount'>('qty');
   const [quantity, setQuantity] = useState('');
+  const [amount, setAmount] = useState('');
   const [sellingRate, setSellingRate] = useState(preSelected ? String(preSelected.sellingRate) : '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -779,10 +782,17 @@ export function QuickSaleModal({
   );
   const [dropOpen, setDropOpen] = useState(false);
   const qtyRef = useRef<HTMLInputElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (preSelectedId) qtyRef.current?.focus();
-  }, [preSelectedId]);
+    if (preSelectedId) {
+      if (saleMode === 'amount') {
+        amountRef.current?.focus();
+      } else {
+        qtyRef.current?.focus();
+      }
+    }
+  }, [preSelectedId, saleMode]);
 
   const filteredForDrop = orderedProducts.filter(
     (p) =>
@@ -794,6 +804,7 @@ export function QuickSaleModal({
     setProductId(p.id);
     setSearchQ(p.nameEn + (p.nameUr ? ` (${p.nameUr})` : ''));
     setDropOpen(false);
+    setError('');
   }
 
   useEffect(() => {
@@ -804,11 +815,23 @@ export function QuickSaleModal({
     }
   }, [productId, selected]);
 
-  const qtyNum = Number(quantity || 0);
   const rateNum = Number(sellingRate || 0);
-  const totalSale = qtyNum * rateNum;
-  const estProfit = selected ? qtyNum * (rateNum - selected.purchaseRate) : 0;
+  const amountNum = Number(amount || 0);
+  const rawQtyNum =
+    saleMode === 'amount'
+      ? rateNum > 0
+        ? amountNum / rateNum
+        : 0
+      : Number(quantity || 0);
+  const qtyNum = Math.round((rawQtyNum + Number.EPSILON) * 1000) / 1000;
+  const totalSale =
+    saleMode === 'amount' ? round2(amountNum) : round2(rawQtyNum * rateNum);
+  const estProfit = selected
+    ? round2(totalSale - rawQtyNum * selected.purchaseRate)
+    : 0;
   const remainingAfterSale = selected ? selected.currentStock - qtyNum : 0;
+  const qtySubUnit = selected ? formatSubUnit(qtyNum, selected.unit) : '';
+  const maxSaleAmount = selected ? round2(selected.currentStock * rateNum) : 0;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -816,23 +839,48 @@ export function QuickSaleModal({
       setError('Please select a product first.');
       return;
     }
-    if (qtyNum <= 0 || qtyNum > selected.currentStock) {
-      setError(`Quantity must be between 0.01 and ${selected.currentStock} ${selected.unit}.`);
+    if (saleMode === 'amount') {
+      if (rateNum <= 0) {
+        setError('Selling rate must be greater than 0 to sell by amount.');
+        return;
+      }
+      if (amountNum <= 0 || qtyNum <= 0) {
+        setError('Enter a valid amount greater than 0.');
+        return;
+      }
+      if (qtyNum > selected.currentStock) {
+        setError(
+          `Not enough stock! Max amount for ${formatQty(selected.currentStock)} ${selected.unit} is ${currency} ${formatNum(maxSaleAmount)}.`
+        );
+        return;
+      }
+    } else if (qtyNum <= 0 || qtyNum > selected.currentStock) {
+      setError(`Quantity must be between 0.001 and ${formatQty(selected.currentStock)} ${selected.unit}.`);
       return;
     }
     setError('');
     setSaving(true);
     try {
+      const payload =
+        saleMode === 'amount'
+          ? {
+              tenantId: shopId,
+              productId,
+              amount: round2(amountNum),
+              sellingRate: rateNum,
+              date,
+            }
+          : {
+              tenantId: shopId,
+              productId,
+              quantity: qtyNum,
+              sellingRate: rateNum,
+              date,
+            };
       const res = await shopFetch(shopId, `/api/shop/sales${supportQuery}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tenantId: shopId,
-          productId,
-          quantity: qtyNum,
-          sellingRate: rateNum,
-          date,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -898,7 +946,7 @@ export function QuickSaleModal({
                       {t.isUr && p.nameUr ? p.nameUr : p.nameEn}
                     </span>
                     <span className="text-xs font-bold text-[#0F4C81] bg-sky-50 px-2 py-0.5 rounded-lg shrink-0">
-                      {p.currentStock} {p.unit}
+                      {formatQty(p.currentStock)} {p.unit}
                     </span>
                   </li>
                 ))}
@@ -912,31 +960,86 @@ export function QuickSaleModal({
           </div>
 
           <div className="rounded-2xl bg-white/80 border border-slate-200/90 p-4 space-y-3 shadow-xs">
-            <div className={`text-xs font-bold text-[#0F4C81] ${t.isUr ? 'font-urdu' : 'uppercase tracking-wider'}`}>
-              {t.isUr ? '2. فروخت کی مقدار اور ریٹ' : '2. Quantity & Rate'}
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
-                  {t.isUr ? `مقدار (${selected?.unit || 'اکائی'}) *` : `Quantity Sold (${selected?.unit || 'Unit'}) *`}
-                </label>
-                <input
-                  ref={qtyRef}
-                  type="number"
-                  min="0.01"
-                  max={selected ? selected.currentStock : undefined}
-                  step="any"
-                  required
-                  disabled={!selected}
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(e as unknown as React.FormEvent); } }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/50 text-base font-extrabold text-slate-900 disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className={`text-xs font-bold text-[#0F4C81] ${t.isUr ? 'font-urdu' : 'uppercase tracking-wider'}`}>
+                {saleMode === 'amount'
+                  ? t.isUr
+                    ? '2. رقم اور ریٹ درج کریں'
+                    : '2. Amount & Rate'
+                  : t.isUr
+                    ? '2. فروخت کی مقدار اور ریٹ'
+                    : '2. Quantity & Rate'}
               </div>
+              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => { setSaleMode('qty'); setError(''); }}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
+                    saleMode === 'qty'
+                      ? 'bg-white text-[#0F4C81] shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  } ${t.isUr ? 'font-urdu' : ''}`}
+                >
+                  {t.isUr ? 'مقدار سے' : 'By Quantity'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setSaleMode('amount'); setError(''); }}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
+                    saleMode === 'amount'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  } ${t.isUr ? 'font-urdu' : ''}`}
+                >
+                  {t.isUr ? `رقم سے (${currency})` : `By Amount (${currency})`}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              {saleMode === 'amount' ? (
+                <div>
+                  <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? `رقم (${currency}) *` : `Customer Amount (${currency}) *`}
+                  </label>
+                  <input
+                    ref={amountRef}
+                    type="number"
+                    min="0.01"
+                    step="any"
+                    required
+                    disabled={!selected}
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(e as unknown as React.FormEvent); } }}
+                    placeholder="e.g. 200"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/50 text-base font-extrabold text-slate-900 disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? `مقدار (${selected?.unit || 'اکائی'}) *` : `Quantity Sold (${selected?.unit || 'Unit'}) *`}
+                  </label>
+                  <input
+                    ref={qtyRef}
+                    type="number"
+                    min="0.001"
+                    max={selected ? selected.currentStock : undefined}
+                    step="any"
+                    required
+                    disabled={!selected}
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(e as unknown as React.FormEvent); } }}
+                    placeholder={selected?.unit === 'kg' ? 'e.g. 0.2 or 1' : 'e.g. 1'}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/50 text-base font-extrabold text-slate-900 disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                  />
+                </div>
+              )}
               <div>
                 <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
-                  {t.thSellingRate} ({currency})
+                  {t.thSellingRate} ({currency}{selected?.unit === 'kg' ? '/kg' : selected?.unit === 'Litre' ? '/L' : ''})
                 </label>
                 <input
                   type="number"
@@ -950,24 +1053,72 @@ export function QuickSaleModal({
                 />
               </div>
             </div>
+
+            {saleMode === 'amount' && selected && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className={`text-[11px] font-semibold text-slate-500 mr-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.isUr ? 'فوری رقم:' : 'Quick:'}
+                </span>
+                {[50, 100, 200, 500, 1000].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => { setAmount(String(preset)); setError(''); }}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer transition ${
+                      Number(amount) === preset
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400 hover:bg-emerald-50'
+                    }`}
+                  >
+                    {currency} {preset}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {selected && (
             <div className="grid grid-cols-3 gap-2.5">
               <div className="rounded-2xl bg-gradient-to-br from-sky-50 to-blue-100/70 border border-sky-200 px-3 py-2.5 text-center">
                 <div className={`text-[10.5px] font-bold text-sky-800 ${t.isUr ? 'font-urdu' : 'uppercase'}`}>
-                  {t.isUr ? 'کل بل' : 'Total Bill'}
+                  {saleMode === 'amount'
+                    ? t.isUr
+                      ? 'کل مقدار'
+                      : 'Calculated Qty'
+                    : t.isUr
+                      ? 'کل بل'
+                      : 'Total Bill'}
                 </div>
-                <div className="text-base sm:text-lg font-extrabold text-[#0A53A8]">
-                  {currency} {totalSale.toLocaleString()}
-                </div>
+                {saleMode === 'amount' ? (
+                  <>
+                    <div className="text-base sm:text-lg font-extrabold text-[#0A53A8]">
+                      {formatQty(qtyNum)} {selected.unit}
+                    </div>
+                    {qtySubUnit && (
+                      <div className="text-[11px] font-bold text-sky-700">
+                        ({qtySubUnit})
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="text-base sm:text-lg font-extrabold text-[#0A53A8]">
+                      {currency} {formatNum(totalSale)}
+                    </div>
+                    {qtySubUnit && (
+                      <div className="text-[11px] font-bold text-sky-700">
+                        ({qtySubUnit})
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
               <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-green-100/70 border border-emerald-200 px-3 py-2.5 text-center">
                 <div className={`text-[10.5px] font-bold text-emerald-800 ${t.isUr ? 'font-urdu' : 'uppercase'}`}>
                   {t.thProfit}
                 </div>
                 <div className="text-base sm:text-lg font-extrabold text-emerald-700">
-                  {currency} {estProfit.toLocaleString()}
+                  {currency} {formatNum(estProfit)}
                 </div>
               </div>
               <div className={`rounded-2xl border px-3 py-2.5 text-center ${remainingAfterSale < 0 ? 'bg-rose-50 border-rose-300' : 'bg-amber-50 border-amber-200'}`}>
@@ -975,7 +1126,7 @@ export function QuickSaleModal({
                   {t.isUr ? 'باقی اسٹاک' : 'Remaining'}
                 </div>
                 <div className={`text-base sm:text-lg font-extrabold ${remainingAfterSale < 0 ? 'text-rose-600' : 'text-amber-800'}`}>
-                  {remainingAfterSale} {selected.unit}
+                  {formatQty(remainingAfterSale)} {selected.unit}
                 </div>
               </div>
             </div>
@@ -1110,13 +1261,13 @@ export function ProductsInventoryModal({
                     {p.nameUr && <span className="text-slate-600 font-urdu">({p.nameUr})</span>}
                   </td>
                   <td className="px-3 py-2 text-right">
-                    {currency} {p.purchaseRate.toLocaleString()}
+                    {currency} {formatNum(p.purchaseRate)}
                   </td>
                   <td className="px-3 py-2 text-right">
-                    {currency} {p.sellingRate.toLocaleString()}
+                    {currency} {formatNum(p.sellingRate)}
                   </td>
                   <td className="px-3 py-2 text-right font-semibold">
-                    {p.currentStock} {p.unit}
+                    {formatQty(p.currentStock)} {p.unit}
                   </td>
                   <td className="px-3 py-2">
                     <div className="flex items-center justify-center gap-1.5">
@@ -1284,7 +1435,7 @@ export function ExpensesModal({
               </div>
               <div className="flex items-center gap-3">
                 <span className="font-bold text-slate-900">
-                  {currency} {ex.amount.toLocaleString()}
+                  {currency} {formatNum(ex.amount)}
                 </span>
                 <button
                   type="button"
@@ -1437,25 +1588,25 @@ export function ReportsModal({
                 <div className="bg-sky-50 border border-sky-200 rounded-xl p-3">
                   <div className="text-xs text-sky-800 font-semibold">Total Purchase</div>
                   <div className="text-lg font-bold text-sky-950">
-                    {currency} {report.totals.purchase.toLocaleString()}
+                    {currency} {formatNum(report.totals.purchase)}
                   </div>
                 </div>
                 <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
                   <div className="text-xs text-emerald-800 font-semibold">Total Sale</div>
                   <div className="text-lg font-bold text-emerald-950">
-                    {currency} {report.totals.sale.toLocaleString()}
+                    {currency} {formatNum(report.totals.sale)}
                   </div>
                 </div>
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
                   <div className="text-xs text-amber-800 font-semibold">Expenses</div>
                   <div className="text-lg font-bold text-amber-950">
-                    {currency} {report.totals.expenses.toLocaleString()}
+                    {currency} {formatNum(report.totals.expenses)}
                   </div>
                 </div>
                 <div className="bg-green-100 border border-green-300 rounded-xl p-3">
                   <div className="text-xs text-green-800 font-semibold">Net Profit</div>
                   <div className="text-lg font-bold text-green-950">
-                    {currency} {report.totals.netProfit.toLocaleString()}
+                    {currency} {formatNum(report.totals.netProfit)}
                   </div>
                 </div>
               </div>
@@ -1476,14 +1627,14 @@ export function ReportsModal({
                     {report.dailyRows.map((r) => (
                       <tr key={r.date}>
                         <td className="px-3 py-2 font-medium">{r.date}</td>
-                        <td className="px-3 py-2 text-right">{currency} {r.purchase.toLocaleString()}</td>
-                        <td className="px-3 py-2 text-right">{currency} {r.sale.toLocaleString()}</td>
+                        <td className="px-3 py-2 text-right">{currency} {formatNum(r.purchase)}</td>
+                        <td className="px-3 py-2 text-right">{currency} {formatNum(r.sale)}</td>
                         <td className="px-3 py-2 text-right text-emerald-700 font-semibold">
-                          {currency} {r.grossProfit.toLocaleString()}
+                          {currency} {formatNum(r.grossProfit)}
                         </td>
-                        <td className="px-3 py-2 text-right">{currency} {r.expenses.toLocaleString()}</td>
+                        <td className="px-3 py-2 text-right">{currency} {formatNum(r.expenses)}</td>
                         <td className="px-3 py-2 text-right font-bold text-green-800">
-                          {currency} {r.netProfit.toLocaleString()}
+                          {currency} {formatNum(r.netProfit)}
                         </td>
                       </tr>
                     ))}

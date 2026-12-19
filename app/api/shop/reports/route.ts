@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { formatDateIso, parseEntryDate, requireShopContext } from '@/lib/shop-context';
+import { round2 } from '@/lib/format';
 
 export async function GET(request: NextRequest) {
   const tenantId =
@@ -63,10 +64,17 @@ export async function GET(request: NextRequest) {
   }
 
   const dailyRows = Array.from(byDate.values())
-    .map((d) => ({ ...d, netProfit: d.grossProfit - d.expenses }))
+    .map((d) => ({
+      date: d.date,
+      purchase: round2(d.purchase),
+      sale: round2(d.sale),
+      grossProfit: round2(d.grossProfit),
+      expenses: round2(d.expenses),
+      netProfit: round2(d.grossProfit - d.expenses),
+    }))
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  const totals = dailyRows.reduce(
+  const rawTotals = dailyRows.reduce(
     (acc, r) => ({
       purchase: acc.purchase + r.purchase,
       sale: acc.sale + r.sale,
@@ -76,6 +84,14 @@ export async function GET(request: NextRequest) {
     }),
     { purchase: 0, sale: 0, grossProfit: 0, expenses: 0, netProfit: 0 }
   );
+
+  const totals = {
+    purchase: round2(rawTotals.purchase),
+    sale: round2(rawTotals.sale),
+    grossProfit: round2(rawTotals.grossProfit),
+    expenses: round2(rawTotals.expenses),
+    netProfit: round2(rawTotals.netProfit),
+  };
 
   return NextResponse.json({
     tenantId: shopId,

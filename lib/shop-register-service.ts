@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { formatDateIso, parseEntryDate, type ShopContext } from '@/lib/shop-context';
+import { round2 } from '@/lib/format';
 import type { RegisterResponse } from '@/components/shop/types';
 
 const ANNOUNCEMENT_CACHE_TTL_MS = 60_000;
@@ -91,21 +92,21 @@ export async function getShopRegisterData(
         nameEn: prod.nameEn,
         nameUr: prod.nameUr,
         unit: prod.unit,
-        purchasedQty: qty,
+        purchasedQty: round2(qty),
         soldQty: 0,
-        purchaseRate: pRate,
-        sellingRate: sRate,
-        totalCost: cost,
+        purchaseRate: round2(pRate),
+        sellingRate: round2(sRate),
+        totalCost: round2(cost),
         totalSelling: 0,
         profit: 0,
-        marginPct: pRate > 0 ? ((sRate - pRate) / pRate) * 100 : 0,
-        currentStock: Number(prod.currentStock),
-        lowStockAlert: prod.lowStockAlert ? Number(prod.lowStockAlert) : null,
+        marginPct: pRate > 0 ? round2(((sRate - pRate) / pRate) * 100) : 0,
+        currentStock: round2(Number(prod.currentStock)),
+        lowStockAlert: prod.lowStockAlert ? round2(Number(prod.lowStockAlert)) : null,
       });
     } else {
-      existing.purchasedQty += qty;
-      existing.totalCost += cost;
-      existing.purchaseRate = pRate;
+      existing.purchasedQty = round2(existing.purchasedQty + qty);
+      existing.totalCost = round2(existing.totalCost + cost);
+      existing.purchaseRate = round2(pRate);
     }
   }
 
@@ -129,24 +130,26 @@ export async function getShopRegisterData(
         nameUr: prod.nameUr,
         unit: prod.unit,
         purchasedQty: 0,
-        soldQty: qty,
-        purchaseRate: pRate,
-        sellingRate: sRate,
-        totalCost: saleCost,
-        totalSelling: selling,
-        profit,
-        marginPct: pRate > 0 ? ((sRate - pRate) / pRate) * 100 : 0,
-        currentStock: Number(prod.currentStock),
-        lowStockAlert: prod.lowStockAlert ? Number(prod.lowStockAlert) : null,
+        soldQty: round2(qty),
+        purchaseRate: round2(pRate),
+        sellingRate: round2(sRate),
+        totalCost: round2(saleCost),
+        totalSelling: round2(selling),
+        profit: round2(profit),
+        marginPct: pRate > 0 ? round2(((sRate - pRate) / pRate) * 100) : 0,
+        currentStock: round2(Number(prod.currentStock)),
+        lowStockAlert: prod.lowStockAlert ? round2(Number(prod.lowStockAlert)) : null,
       });
     } else {
-      existing.soldQty += qty;
-      existing.totalSelling += selling;
-      existing.profit += profit;
-      existing.sellingRate = sRate;
+      existing.soldQty = round2(existing.soldQty + qty);
+      existing.totalSelling = round2(existing.totalSelling + selling);
+      existing.profit = round2(existing.profit + profit);
+      existing.sellingRate = round2(sRate);
       existing.marginPct =
         existing.purchaseRate > 0
-          ? ((existing.sellingRate - existing.purchaseRate) / existing.purchaseRate) * 100
+          ? round2(
+              ((existing.sellingRate - existing.purchaseRate) / existing.purchaseRate) * 100
+            )
           : 0;
     }
   }
@@ -165,42 +168,58 @@ export async function getShopRegisterData(
         unit: p.unit,
         purchasedQty: 0,
         soldQty: 0,
-        purchaseRate: pRate,
-        sellingRate: sRate,
+        purchaseRate: round2(pRate),
+        sellingRate: round2(sRate),
         totalCost: 0,
         totalSelling: 0,
         profit: 0,
-        marginPct: pRate > 0 ? ((sRate - pRate) / pRate) * 100 : 0,
-        currentStock: Number(p.currentStock),
-        lowStockAlert: p.lowStockAlert ? Number(p.lowStockAlert) : null,
+        marginPct: pRate > 0 ? round2(((sRate - pRate) / pRate) * 100) : 0,
+        currentStock: round2(Number(p.currentStock)),
+        lowStockAlert: p.lowStockAlert ? round2(Number(p.lowStockAlert)) : null,
       });
     }
   }
 
   const rows = Array.from(productRowMap.values());
 
-  const todayPurchase = dayPurchases.reduce((sum, p) => sum + Number(p.totalCost), 0);
-  const todaySale = daySales.reduce((sum, s) => sum + Number(s.totalSelling), 0);
-  const todaySaleCost = daySales.reduce((sum, s) => sum + Number(s.totalCost), 0);
-  const todayProfit = daySales.reduce((sum, s) => sum + Number(s.profit), 0);
-  const todayMarginPct = todaySale > 0 ? (todayProfit / todaySale) * 100 : 0;
+  const todayPurchase = round2(
+    dayPurchases.reduce((sum, p) => sum + Number(p.totalCost), 0)
+  );
+  const todaySale = round2(
+    daySales.reduce((sum, s) => sum + Number(s.totalSelling), 0)
+  );
+  const todaySaleCost = round2(
+    daySales.reduce((sum, s) => sum + Number(s.totalCost), 0)
+  );
+  const todayProfit = round2(
+    daySales.reduce((sum, s) => sum + Number(s.profit), 0)
+  );
+  const todayMarginPct = todaySale > 0 ? round2((todayProfit / todaySale) * 100) : 0;
 
-  const totalStockPurchaseValue = products.reduce(
-    (sum, p) => sum + Number(p.currentStock) * Number(p.purchaseRate),
-    0
+  const totalStockPurchaseValue = round2(
+    products.reduce(
+      (sum, p) => sum + Number(p.currentStock) * Number(p.purchaseRate),
+      0
+    )
   );
-  const totalStockSellingValue = products.reduce(
-    (sum, p) => sum + Number(p.currentStock) * Number(p.sellingRate),
-    0
+  const totalStockSellingValue = round2(
+    products.reduce(
+      (sum, p) => sum + Number(p.currentStock) * Number(p.sellingRate),
+      0
+    )
   );
-  const potentialStockProfit = totalStockSellingValue - totalStockPurchaseValue;
+  const potentialStockProfit = round2(
+    totalStockSellingValue - totalStockPurchaseValue
+  );
   const potentialStockMargin =
     totalStockPurchaseValue > 0
-      ? (potentialStockProfit / totalStockPurchaseValue) * 100
+      ? round2((potentialStockProfit / totalStockPurchaseValue) * 100)
       : 0;
 
-  const otherExpenses = dayExpenses.reduce((sum, e) => sum + Number(e.amount), 0);
-  const netProfit = todayProfit - otherExpenses;
+  const otherExpenses = round2(
+    dayExpenses.reduce((sum, e) => sum + Number(e.amount), 0)
+  );
+  const netProfit = round2(todayProfit - otherExpenses);
 
   const lowStockAlerts = products
     .filter((p) => {
@@ -214,9 +233,11 @@ export async function getShopRegisterData(
       nameEn: p.nameEn,
       nameUr: p.nameUr,
       unit: p.unit,
-      currentStock: Number(p.currentStock),
+      currentStock: round2(Number(p.currentStock)),
       threshold:
-        p.lowStockAlert !== null ? Number(p.lowStockAlert) : shop.lowStockThreshold,
+        p.lowStockAlert !== null
+          ? round2(Number(p.lowStockAlert))
+          : shop.lowStockThreshold,
     }));
 
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -227,12 +248,16 @@ export async function getShopRegisterData(
     d.setUTCDate(windowStart.getUTCDate() + i);
     const iso = formatDateIso(d);
     const dayLabel = dayNames[d.getUTCDay()];
-    const purchaseSum = weeklyPurchases
-      .filter((p) => formatDateIso(p.entryDate) === iso)
-      .reduce((acc, p) => acc + Number(p.totalCost), 0);
-    const saleSum = weeklySales
-      .filter((s) => formatDateIso(s.entryDate) === iso)
-      .reduce((acc, s) => acc + Number(s.totalSelling), 0);
+    const purchaseSum = round2(
+      weeklyPurchases
+        .filter((p) => formatDateIso(p.entryDate) === iso)
+        .reduce((acc, p) => acc + Number(p.totalCost), 0)
+    );
+    const saleSum = round2(
+      weeklySales
+        .filter((s) => formatDateIso(s.entryDate) === iso)
+        .reduce((acc, s) => acc + Number(s.totalSelling), 0)
+    );
 
     weeklySummary.push({
       date: iso,
@@ -242,7 +267,7 @@ export async function getShopRegisterData(
     });
   }
 
-  const stockBeforeSaleValue = totalStockSellingValue + todaySale;
+  const stockBeforeSaleValue = round2(totalStockSellingValue + todaySale);
   const remainingStockValue = totalStockSellingValue;
 
   return {
@@ -281,7 +306,7 @@ export async function getShopRegisterData(
         id: e.id,
         shopId: e.shopId,
         title: e.title,
-        amount: Number(e.amount),
+        amount: round2(Number(e.amount)),
       })),
     },
     lowStockAlerts,
@@ -297,10 +322,10 @@ export async function getShopRegisterData(
       nameEn: p.nameEn,
       nameUr: p.nameUr,
       unit: p.unit,
-      purchaseRate: Number(p.purchaseRate),
-      sellingRate: Number(p.sellingRate),
-      currentStock: Number(p.currentStock),
-      lowStockAlert: p.lowStockAlert ? Number(p.lowStockAlert) : null,
+      purchaseRate: round2(Number(p.purchaseRate)),
+      sellingRate: round2(Number(p.sellingRate)),
+      currentStock: round2(Number(p.currentStock)),
+      lowStockAlert: p.lowStockAlert ? round2(Number(p.lowStockAlert)) : null,
     })),
     announcement: activeAnnouncement,
   };
