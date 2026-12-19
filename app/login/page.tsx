@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertCircle,
   ArrowRight,
@@ -8,16 +9,16 @@ import {
   Eye,
   EyeOff,
   Lock,
+  Mail,
   ShieldCheck,
   Store,
-  User,
   Zap,
 } from 'lucide-react';
 
 type Lang = 'en' | 'ur';
 
 export default function LoginPage() {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [lang, setLang] = useState<Lang>('en');
@@ -47,7 +48,7 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
 
@@ -244,22 +245,22 @@ export default function LoginPage() {
 
                 <div>
                   <label
-                    htmlFor="username"
+                    htmlFor="email"
                     dir={isUr ? 'rtl' : 'ltr'}
                     className={`block text-xs font-semibold text-slate-200 mb-1.5 ${isUr ? 'font-urdu text-right' : 'uppercase tracking-wider'}`}
                   >
-                    {isUr ? 'یوزر نیم یا فون نمبر' : 'Username / Phone'}
+                    {isUr ? 'ای میل ایڈریس' : 'Email Address'}
                   </label>
                   <div className="relative group">
-                    <User className="w-4 h-4 text-slate-400 group-focus-within:text-amber-300 absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors pointer-events-none" />
+                    <Mail className="w-4 h-4 text-slate-400 group-focus-within:text-amber-300 absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors pointer-events-none" />
                     <input
-                      id="username"
+                      id="email"
                       type="text"
                       required
-                      autoComplete="username"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder="03001234567 or admin"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@example.com"
                       className="login-input w-full pl-11 pr-4 py-3 rounded-2xl text-sm font-medium text-white placeholder:text-slate-400/75 focus:outline-none"
                     />
                   </div>
@@ -318,8 +319,21 @@ export default function LoginPage() {
                 </button>
               </form>
 
+              {/* Register Link */}
+              <div className="mt-5 text-center" dir={isUr ? 'rtl' : 'ltr'}>
+                <span className={`text-xs text-slate-300/80 ${isUr ? 'font-urdu' : ''}`}>
+                  {isUr ? 'نیا اکاؤنٹ چاہیے؟ ' : "Don't have an account? "}
+                </span>
+                <Link
+                  href="/register"
+                  className={`text-xs font-bold text-amber-300 hover:text-amber-200 underline underline-offset-4 transition ${isUr ? 'font-urdu' : ''}`}
+                >
+                  {isUr ? 'رجسٹر کریں' : 'Create Account'}
+                </Link>
+              </div>
+
               {/* Footer Trust Bar */}
-              <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
+              <div className="mt-4 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
                 <span className="inline-flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Encrypted Session</span>

@@ -25,6 +25,12 @@ export async function PATCH(
     const body = await request.json();
     const fullName =
       body?.fullName !== undefined ? String(body.fullName).trim() : existing.fullName;
+    const email =
+      body?.email !== undefined
+        ? body.email
+          ? String(body.email).trim().toLowerCase()
+          : null
+        : existing.email;
     const phone =
       body?.phone !== undefined ? (body.phone ? String(body.phone).trim() : null) : existing.phone;
     const isActive =
@@ -33,6 +39,22 @@ export async function PATCH(
       body?.role === 'SUPER_ADMIN' || body?.role === 'SHOP_OWNER'
         ? body.role
         : existing.role;
+
+    if (email && email !== existing.email) {
+      const takenEmail = await prisma.user.findFirst({
+        where: {
+          email: { equals: email, mode: 'insensitive' },
+          id: { not: userId },
+        },
+        select: { id: true },
+      });
+      if (takenEmail) {
+        return NextResponse.json(
+          { error: `Email "${email}" is already in use.` },
+          { status: 409 }
+        );
+      }
+    }
 
     if (userId === session.userId && (!isActive || role !== 'SUPER_ADMIN')) {
       return NextResponse.json(
@@ -80,6 +102,7 @@ export async function PATCH(
         where: { id: userId },
         data: {
           fullName,
+          email,
           phone,
           isActive,
           role,

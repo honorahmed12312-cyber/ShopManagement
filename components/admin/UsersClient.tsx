@@ -246,7 +246,10 @@ export function UsersClient({
                 <tr key={u.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3">
                     <div className="font-bold text-slate-900">{u.fullName}</div>
-                    <div className="text-xs font-mono text-slate-600">
+                    {u.email && (
+                      <div className="text-xs font-medium text-[#0F4C81]">{u.email}</div>
+                    )}
+                    <div className="text-xs font-mono text-slate-500">
                       ID: {u.username}
                       {u.phone && u.phone !== u.username ? ` • ${u.phone}` : ''}
                     </div>
@@ -302,15 +305,17 @@ export function UsersClient({
                       className={`px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer disabled:cursor-not-allowed ${
                         u.isActive
                           ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-rose-100 text-rose-800'
+                          : 'bg-amber-100 text-amber-800'
                       }`}
                     >
-                      {u.isActive ? 'Active' : 'Blocked'}
+                      {u.isActive ? 'Active' : 'Inactive'}
                     </button>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-500">
+                  <td className="px-4 py-3 text-xs text-slate-500" suppressHydrationWarning>
                     {u.lastLoginAt
-                      ? new Date(u.lastLoginAt).toLocaleString('en-PK')
+                      ? new Date(u.lastLoginAt).toLocaleString('en-PK', {
+                          timeZone: 'Asia/Karachi',
+                        })
                       : 'Never'}
                   </td>
                   <td className="px-4 py-3 text-right">
@@ -402,6 +407,7 @@ function CreateUserModal({
 }) {
   const [role, setRole] = useState<'SHOP_OWNER' | 'SUPER_ADMIN'>('SHOP_OWNER');
   const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('Shop@12345');
   const [shopMode, setShopMode] = useState<'new' | 'existing'>('new');
@@ -426,6 +432,7 @@ function CreateUserModal({
         body: JSON.stringify({
           role,
           fullName,
+          email: email.trim() || null,
           username,
           phone: username,
           password,
@@ -555,18 +562,32 @@ function CreateUserModal({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Login Password * (min 6 characters)
-            </label>
-            <input
-              type="text"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Email Address (Login Email)
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Login Password * (min 6 characters)
+              </label>
+              <input
+                type="text"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono"
+              />
+            </div>
           </div>
 
           {/* Shop Setup for SHOP_OWNER */}
@@ -735,6 +756,7 @@ function EditUserModal({
   onSaved: () => void;
 }) {
   const [fullName, setFullName] = useState(user.fullName);
+  const [email, setEmail] = useState(user.email || '');
   const [phone, setPhone] = useState(user.phone || '');
   const [role, setRole] = useState<'SUPER_ADMIN' | 'SHOP_OWNER'>(user.role);
   const [shopId, setShopId] = useState(user.shopId || shops[0]?.id || '');
@@ -753,6 +775,7 @@ function EditUserModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fullName,
+          email: email.trim() || null,
           phone,
           role,
           shopId: role === 'SHOP_OWNER' ? shopId : null,
@@ -804,6 +827,17 @@ function EditUserModal({
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Email Address (Login)</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
             />
           </div>

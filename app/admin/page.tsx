@@ -191,7 +191,9 @@ async function SuperAdminContent() {
                   )}
                 </div>
                 <span className="text-xs text-slate-500 shrink-0">
-                  {log.createdAt.toLocaleString('en-PK')}
+                  {log.createdAt.toLocaleString('en-PK', {
+                    timeZone: 'Asia/Karachi',
+                  })}
                 </span>
               </div>
             ))}

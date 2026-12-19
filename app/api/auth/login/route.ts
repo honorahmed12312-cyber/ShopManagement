@@ -6,33 +6,50 @@ import { SESSION_COOKIE_NAME, signSessionToken } from '@/lib/auth';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const username = String(body?.username ?? '').trim();
+    const rawIdentifier = String(
+      body?.email ?? body?.username ?? body?.identifier ?? ''
+    ).trim();
     const password = String(body?.password ?? '');
 
-    if (!username || !password) {
+    if (!rawIdentifier || !password) {
       return NextResponse.json(
-        { error: 'Username/Phone aur Password dono zaroori hain.' },
+        { error: 'Email aur Password dono zaroori hain.' },
         { status: 400 }
       );
     }
 
-    const user = await prisma.user.findUnique({
-      where: { username },
-      include: {
-        shop: {
-          select: {
-            id: true,
-            name: true,
-            status: true,
-            planExpiresAt: true,
-          },
+    const userInclude = {
+      shop: {
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          planExpiresAt: true,
         },
       },
+    };
+
+    // Prefer email lookup (case-insensitive), fallback to username so existing accounts without email stay accessible
+    let user = await prisma.user.findFirst({
+      where: {
+        email: {
+          equals: rawIdentifier.toLowerCase(),
+          mode: 'insensitive',
+        },
+      },
+      include: userInclude,
     });
 
-    if (!user || !user.isActive) {
+    if (!user) {
+      user = await prisma.user.findUnique({
+        where: { username: rawIdentifier },
+        include: userInclude,
+      });
+    }
+
+    if (!user) {
       return NextResponse.json(
-        { error: 'Invalid username ya password.' },
+        { error: 'Invalid email ya password.' },
         { status: 401 }
       );
     }
@@ -40,8 +57,19 @@ export async function POST(request: Request) {
     const isValid = await verifyPassword(password, user.passwordHash);
     if (!isValid) {
       return NextResponse.json(
-        { error: 'Invalid username ya password.' },
+        { error: 'Invalid email ya password.' },
         { status: 401 }
+      );
+    }
+
+    if (!user.isActive) {
+      return NextResponse.json(
+        {
+          error:
+            'Aapka account abhi inactive hai. Admin ki approval/activation ke baad login karein.',
+          code: 'ACCOUNT_INACTIVE',
+        },
+        { status: 403 }
       );
     }
 
@@ -55,7 +83,7 @@ export async function POST(request: Request) {
         actorUserId: user.id,
         shopId: user.shopId,
         action: 'LOGIN',
-        details: `${user.role} logged in (${user.username})`,
+        details: `${user.role} logged in (${user.email || user.username})`,
       },
     });
 
