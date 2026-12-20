@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   LayoutDashboard,
@@ -14,8 +14,51 @@ import {
   Menu,
   X,
   Sparkles,
+  Palette,
 } from 'lucide-react';
 import { LogoutButton } from '@/components/LogoutButton';
+
+type AdminThemeId = 'obsidian' | 'emerald' | 'ocean' | 'sunset' | 'royal';
+
+const ADMIN_THEMES: Array<{
+  id: AdminThemeId;
+  name: string;
+  swatch: string;
+  dot: string;
+}> = [
+  {
+    id: 'obsidian',
+    name: 'Midnight Aurora',
+    swatch: 'from-indigo-500 via-violet-500 to-amber-400',
+    dot: 'bg-indigo-400',
+  },
+  {
+    id: 'emerald',
+    name: 'Emerald Luxe',
+    swatch: 'from-emerald-500 via-teal-400 to-yellow-300',
+    dot: 'bg-emerald-400',
+  },
+  {
+    id: 'ocean',
+    name: 'Sapphire Abyss',
+    swatch: 'from-sky-500 via-cyan-400 to-blue-500',
+    dot: 'bg-cyan-400',
+  },
+  {
+    id: 'sunset',
+    name: 'Velvet Crimson',
+    swatch: 'from-rose-500 via-fuchsia-500 to-orange-300',
+    dot: 'bg-rose-400',
+  },
+  {
+    id: 'royal',
+    name: 'Royal Gold',
+    swatch: 'from-amber-600 via-amber-400 to-yellow-200',
+    dot: 'bg-amber-400',
+  },
+];
+
+const THEME_STORAGE_KEY = 'admin_theme';
 
 export function AdminSidebarLayout({
   activePath,
@@ -27,6 +70,21 @@ export function AdminSidebarLayout({
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [theme, setTheme] = useState<AdminThemeId>('obsidian');
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (ADMIN_THEMES.some((t) => t.id === saved)) {
+      setTheme(saved as AdminThemeId);
+    }
+  }, []);
+
+  function selectTheme(next: AdminThemeId) {
+    setTheme(next);
+    window.localStorage.setItem(THEME_STORAGE_KEY, next);
+  }
+
+  const activeTheme = ADMIN_THEMES.find((t) => t.id === theme) ?? ADMIN_THEMES[0];
 
   const navItems = [
     { href: '/admin', label: 'Overview', icon: LayoutDashboard, ready: true },
@@ -118,8 +176,40 @@ export function AdminSidebarLayout({
         </div>
       </div>
 
-      {/* Bottom Profile & Logout Glass Card */}
-      <div className="p-3.5 border-t border-white/[0.08]">
+      {/* Bottom Theme Switcher + Profile & Logout Glass Card */}
+      <div className="p-3.5 border-t border-white/[0.08] space-y-2.5">
+        {/* 5-Theme Glass Switcher */}
+        <div className="rounded-2xl bg-white/[0.045] border border-white/[0.09] p-3">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+              <Palette className="w-3.5 h-3.5 text-amber-300" />
+              <span>Theme</span>
+            </span>
+            <span className="text-[10.5px] font-semibold text-white/90 truncate">
+              {activeTheme.name}
+            </span>
+          </div>
+          <div className="grid grid-cols-5 gap-1.5">
+            {ADMIN_THEMES.map((item) => {
+              const selected = item.id === theme;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={item.name}
+                  aria-label={`Switch to ${item.name} theme`}
+                  onClick={() => selectTheme(item.id)}
+                  className={`h-7 rounded-xl bg-gradient-to-br ${item.swatch} cursor-pointer transition-all relative ${
+                    selected
+                      ? 'ring-2 ring-white ring-offset-2 ring-offset-slate-950 scale-105 shadow-lg'
+                      : 'opacity-70 hover:opacity-100 hover:scale-105'
+                  }`}
+                />
+              );
+            })}
+          </div>
+        </div>
+
         <div className="rounded-2xl bg-white/[0.045] border border-white/[0.09] p-3 space-y-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0 shadow-md">
@@ -140,11 +230,14 @@ export function AdminSidebarLayout({
   );
 
   return (
-    <div className="min-h-screen admin-aurora-bg relative flex flex-col lg:flex-row overflow-x-hidden">
+    <div
+      data-admin-theme={theme}
+      className="min-h-screen admin-aurora-bg relative flex flex-col lg:flex-row overflow-x-hidden"
+    >
       {/* Ambient Floating Aurora Orbs */}
-      <div className="pointer-events-none fixed -top-32 -left-24 w-[420px] h-[420px] rounded-full bg-indigo-500/20 blur-[120px]" />
-      <div className="pointer-events-none fixed top-1/3 -right-32 w-[400px] h-[400px] rounded-full bg-violet-500/16 blur-[130px]" />
-      <div className="pointer-events-none fixed -bottom-32 left-1/3 w-[440px] h-[440px] rounded-full bg-emerald-500/12 blur-[130px]" />
+      <div className="pointer-events-none fixed -top-32 -left-24 w-[420px] h-[420px] rounded-full admin-orb-1 blur-[120px] transition-colors duration-500" />
+      <div className="pointer-events-none fixed top-1/3 -right-32 w-[400px] h-[400px] rounded-full admin-orb-2 blur-[130px] transition-colors duration-500" />
+      <div className="pointer-events-none fixed -bottom-32 left-1/3 w-[440px] h-[440px] rounded-full admin-orb-3 blur-[130px] transition-colors duration-500" />
 
       {/* Mobile Glass Top Bar */}
       <header className="lg:hidden sticky top-0 z-30 admin-sidebar-glass border-b px-4 py-3 flex items-center justify-between gap-3">

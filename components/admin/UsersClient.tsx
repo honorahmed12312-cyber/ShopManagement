@@ -169,7 +169,7 @@ export function UsersClient({
         <button
           type="button"
           onClick={() => setShowCreateModal(true)}
-          className="relative z-10 login-cta inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-[#091220] text-sm font-extrabold cursor-pointer shrink-0"
+          className="relative z-10 admin-cta inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-extrabold cursor-pointer shrink-0"
         >
           <UserPlus className="w-4 h-4" />
           <span>Add New User / Shop</span>
@@ -808,7 +808,7 @@ function CreateUserModal({
             <button
               type="submit"
               disabled={saving}
-              className="login-cta px-5 py-2 rounded-xl text-[#091220] text-sm font-extrabold cursor-pointer disabled:opacity-60"
+              className="admin-cta px-5 py-2 rounded-xl text-sm font-extrabold cursor-pointer disabled:opacity-60"
             >
               {saving ? 'Creating...' : 'Create User'}
             </button>
@@ -1002,7 +1002,7 @@ function EditUserModal({
             <button
               type="submit"
               disabled={saving}
-              className="login-cta px-5 py-2 rounded-xl text-[#091220] text-sm font-extrabold cursor-pointer disabled:opacity-60"
+              className="admin-cta px-5 py-2 rounded-xl text-sm font-extrabold cursor-pointer disabled:opacity-60"
             >
               {saving ? 'Saving...' : 'Save Changes'}
             </button>

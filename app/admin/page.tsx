@@ -106,13 +106,13 @@ async function SuperAdminContent() {
                 <span>{pendingUsers} Pending Approval</span>
               </Link>
             )}
-            <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/12 border border-emerald-400/25 text-emerald-300">
+            {/* <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/12 border border-emerald-400/25 text-emerald-300">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>Neon DB Live</span>
-            </span>
+            </span> */}
             <Link
               href="/admin/users"
-              className="login-cta inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[#091220] text-xs sm:text-sm font-extrabold"
+              className="admin-cta inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold"
             >
               <UserPlus className="w-4 h-4" />
               <span>Manage / Add Users</span>
