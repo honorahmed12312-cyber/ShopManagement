@@ -280,156 +280,294 @@ export function UsersClient({
         </div>
       </div>
 
-      {/* Users Glass Table */}
-      <div className="admin-glass rounded-3xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[760px]">
-            <thead>
-              <tr className="bg-white/[0.035] text-slate-400 text-[11px] font-bold uppercase tracking-wider border-b border-white/[0.08]">
-                <th className="px-5 py-3.5 text-left">User &amp; Login</th>
-                <th className="px-4 py-3.5 text-left">Role</th>
-                <th className="px-4 py-3.5 text-left">Assigned Shop</th>
-                <th className="px-4 py-3.5 text-center">Status</th>
-                <th className="px-4 py-3.5 text-left">Last Login</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.07]">
-              {filtered.map((u) => (
-                <tr key={u.id} className="hover:bg-white/[0.04] transition">
-                  <td className="px-5 py-3.5">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 ${
-                          u.role === 'SUPER_ADMIN'
-                            ? 'bg-gradient-to-br from-violet-500/80 to-indigo-600/80 text-white'
-                            : 'bg-gradient-to-br from-emerald-500/35 to-cyan-500/35 border border-emerald-400/25 text-emerald-200'
-                        }`}
-                      >
-                        {u.fullName.slice(0, 2).toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-bold text-white truncate">{u.fullName}</div>
-                        {u.email && (
-                          <div className="inline-flex items-center gap-1 text-xs font-medium text-amber-300/95">
-                            <Mail className="w-3 h-3" />
-                            <span className="truncate">{u.email}</span>
-                          </div>
-                        )}
-                        <div className="text-[11px] font-mono text-slate-400">
-                          ID: {u.username}
-                          {u.phone && u.phone !== u.username ? ` • ${u.phone}` : ''}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    {u.role === 'SUPER_ADMIN' ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-violet-500/20 border border-violet-400/30 text-violet-200">
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>SUPER_ADMIN</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-cyan-500/15 border border-cyan-400/30 text-cyan-200">
-                        <Store className="w-3.5 h-3.5" />
-                        <span>SHOP_OWNER</span>
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3.5">
-                    {u.role === 'SUPER_ADMIN' ? (
-                      <span className="text-xs text-slate-400 italic">
-                        Full Platform Access
-                      </span>
-                    ) : u.shop ? (
-                      <div className="flex items-center gap-2">
-                        <div>
-                          <div className="font-semibold text-white">{u.shop.name}</div>
-                          <div className="text-[11px] text-slate-400 font-mono">
-                            {u.shop.city || 'Shop'} • {u.shop.id.slice(0, 8)}
-                          </div>
-                        </div>
-                        <Link
-                          href={`/shop?tenantId=${u.shop.id}`}
-                          title="Open as Shop"
-                          className="p-1.5 text-indigo-300 hover:text-white hover:bg-indigo-500/25 rounded-lg transition"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </Link>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-rose-300 font-semibold">Unassigned</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3.5 text-center">
-                    <button
-                      type="button"
-                      disabled={u.id === currentUserId}
-                      onClick={() => handleToggleActive(u)}
-                      title={
-                        u.id === currentUserId
-                          ? 'Cannot disable your own active admin account'
-                          : 'Click to toggle Active / Inactive'
-                      }
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer disabled:cursor-not-allowed ${
-                        u.isActive
-                          ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 hover:bg-emerald-500/25'
-                          : 'bg-amber-500/15 border-amber-400/40 text-amber-200 hover:bg-amber-500/30'
+      {/* Users — desktop table (md+) */}
+      <div className="admin-glass rounded-3xl overflow-hidden hidden md:block">
+        <table className="w-full text-sm table-fixed">
+          <colgroup>
+            <col className="w-[35%]" />
+            <col className="w-[13%]" />
+            <col className="w-[22%]" />
+            <col className="w-[10%]" />
+            <col className="w-[12%] hidden lg:table-column" />
+            <col className="w-[8%]" />
+          </colgroup>
+          <thead>
+            <tr className="bg-white/[0.035] text-slate-400 text-[11px] font-bold uppercase tracking-wider border-b border-white/[0.08]">
+              <th className="px-4 py-3 text-left">User &amp; Login</th>
+              <th className="px-3 py-3 text-left">Role</th>
+              <th className="px-3 py-3 text-left">Assigned Shop</th>
+              <th className="px-3 py-3 text-center">Status</th>
+              <th className="px-3 py-3 text-left hidden lg:table-cell">Last Login</th>
+              <th className="px-3 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/[0.07]">
+            {filtered.map((u) => (
+              <tr key={u.id} className="hover:bg-white/[0.04] transition">
+                {/* User & Login */}
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 ${
+                        u.role === 'SUPER_ADMIN'
+                          ? 'bg-gradient-to-br from-violet-500/80 to-indigo-600/80 text-white'
+                          : 'bg-gradient-to-br from-emerald-500/35 to-cyan-500/35 border border-emerald-400/25 text-emerald-200'
                       }`}
                     >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          u.isActive ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
-                        }`}
-                      />
-                      <span>{u.isActive ? 'Active' : 'Inactive'}</span>
-                    </button>
-                  </td>
-                  <td
-                    className="px-4 py-3.5 text-xs text-slate-400 font-mono whitespace-nowrap"
-                    suppressHydrationWarning
+                      {u.fullName.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-bold text-white truncate text-xs">{u.fullName}</div>
+                      {u.email && (
+                        <div className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300/95 truncate max-w-full">
+                          <Mail className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{u.email}</span>
+                        </div>
+                      )}
+                      <div className="text-[10px] font-mono text-slate-400 truncate">
+                        {u.username}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                {/* Role */}
+                <td className="px-3 py-3">
+                  {u.role === 'SUPER_ADMIN' ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/20 border border-violet-400/30 text-violet-200 whitespace-nowrap">
+                      <ShieldCheck className="w-3 h-3 shrink-0" />
+                      Admin
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 whitespace-nowrap">
+                      <Store className="w-3 h-3 shrink-0" />
+                      Owner
+                    </span>
+                  )}
+                </td>
+                {/* Shop */}
+                <td className="px-3 py-3">
+                  {u.role === 'SUPER_ADMIN' ? (
+                    <span className="text-[11px] text-slate-400 italic">Full Access</span>
+                  ) : u.shop ? (
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-white text-xs truncate">{u.shop.name}</div>
+                        <div className="text-[10px] text-slate-400">{u.shop.city || '—'}</div>
+                      </div>
+                      <Link
+                        href={`/shop?tenantId=${u.shop.id}`}
+                        title="Open as Shop"
+                        className="p-1 text-indigo-300 hover:text-white hover:bg-indigo-500/25 rounded-lg transition shrink-0"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                      </Link>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] text-rose-300 font-semibold">Unassigned</span>
+                  )}
+                </td>
+                {/* Status */}
+                <td className="px-3 py-3 text-center">
+                  <button
+                    type="button"
+                    disabled={u.id === currentUserId}
+                    onClick={() => handleToggleActive(u)}
+                    title={
+                      u.id === currentUserId
+                        ? 'Cannot disable your own active admin account'
+                        : 'Click to toggle Active / Inactive'
+                    }
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer disabled:cursor-not-allowed whitespace-nowrap ${
+                      u.isActive
+                        ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 hover:bg-emerald-500/25'
+                        : 'bg-amber-500/15 border-amber-400/40 text-amber-200 hover:bg-amber-500/30'
+                    }`}
                   >
-                    {u.lastLoginAt
-                      ? new Date(u.lastLoginAt).toLocaleString('en-PK', {
-                          timeZone: 'Asia/Karachi',
-                        })
-                      : 'Never'}
-                  </td>
-                  <td className="px-5 py-3.5 text-right">
-                    <div className="inline-flex items-center gap-1.5">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        u.isActive ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
+                      }`}
+                    />
+                    {u.isActive ? 'Active' : 'Inactive'}
+                  </button>
+                </td>
+                {/* Last Login — hidden on md, visible on lg+ */}
+                <td
+                  className="px-3 py-3 text-[11px] text-slate-400 font-mono hidden lg:table-cell"
+                  suppressHydrationWarning
+                >
+                  {u.lastLoginAt
+                    ? new Date(u.lastLoginAt).toLocaleString('en-PK', {
+                        timeZone: 'Asia/Karachi',
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })
+                    : 'Never'}
+                </td>
+                {/* Actions */}
+                <td className="px-3 py-3 text-right">
+                  <div className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setEditingUser(u)}
+                      title="Edit / Reset Password"
+                      className="p-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-slate-200 hover:text-white cursor-pointer transition"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    {u.id !== currentUserId && (
                       <button
                         type="button"
-                        onClick={() => setEditingUser(u)}
-                        title="Edit / Reset Password"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-slate-200 hover:text-white text-xs font-semibold cursor-pointer transition"
+                        onClick={() => handleDelete(u)}
+                        title="Delete User"
+                        className="p-1.5 rounded-xl text-rose-300 hover:text-white hover:bg-rose-500/25 border border-transparent hover:border-rose-400/30 cursor-pointer transition"
                       >
-                        <Pencil className="w-3.5 h-3.5" />
-                        <span>Edit</span>
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
-                      {u.id !== currentUserId && (
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(u)}
-                          title="Delete User"
-                          className="p-1.5 rounded-xl text-rose-300 hover:text-white hover:bg-rose-500/25 border border-transparent hover:border-rose-400/30 cursor-pointer transition"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
-                    No matching users found.
-                  </td>
-                </tr>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {filtered.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
+                  No matching users found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Users — mobile cards (< md) */}
+      <div className="md:hidden space-y-3">
+        {filtered.length === 0 && (
+          <div className="admin-glass rounded-2xl px-4 py-10 text-center text-slate-400 text-sm">
+            No matching users found.
+          </div>
+        )}
+        {filtered.map((u) => (
+          <div key={u.id} className="admin-glass rounded-2xl p-4 space-y-3">
+            {/* Avatar + name + role badge */}
+            <div className="flex items-start gap-3">
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 ${
+                  u.role === 'SUPER_ADMIN'
+                    ? 'bg-gradient-to-br from-violet-500/80 to-indigo-600/80 text-white'
+                    : 'bg-gradient-to-br from-emerald-500/35 to-cyan-500/35 border border-emerald-400/25 text-emerald-200'
+                }`}
+              >
+                {u.fullName.slice(0, 2).toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="font-bold text-white truncate">{u.fullName}</div>
+                {u.email && (
+                  <div className="inline-flex items-center gap-1 text-xs font-medium text-amber-300/95">
+                    <Mail className="w-3 h-3" />
+                    <span className="truncate">{u.email}</span>
+                  </div>
+                )}
+                <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                  ID: {u.username}
+                  {u.phone && u.phone !== u.username ? ` • ${u.phone}` : ''}
+                </div>
+              </div>
+              {u.role === 'SUPER_ADMIN' ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/20 border border-violet-400/30 text-violet-200 shrink-0">
+                  <ShieldCheck className="w-3 h-3" />
+                  Admin
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 shrink-0">
+                  <Store className="w-3 h-3" />
+                  Owner
+                </span>
               )}
-            </tbody>
-          </table>
-        </div>
+            </div>
+
+            {/* Shop */}
+            <div className="flex items-start gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 w-20 shrink-0 pt-0.5">Shop</span>
+              {u.role === 'SUPER_ADMIN' ? (
+                <span className="text-xs text-slate-400 italic">Full Platform Access</span>
+              ) : u.shop ? (
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="min-w-0">
+                    <span className="font-semibold text-white text-xs">{u.shop.name}</span>
+                    <span className="text-[11px] text-slate-400 font-mono ml-1.5">{u.shop.city || 'Shop'}</span>
+                  </div>
+                  <Link
+                    href={`/shop?tenantId=${u.shop.id}`}
+                    title="Open as Shop"
+                    className="p-1 text-indigo-300 hover:text-white hover:bg-indigo-500/25 rounded-lg transition shrink-0"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              ) : (
+                <span className="text-xs text-rose-300 font-semibold">Unassigned</span>
+              )}
+            </div>
+
+            {/* Last login */}
+            <div className="flex items-center gap-2" suppressHydrationWarning>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 w-20 shrink-0">Last Login</span>
+              <span className="text-xs text-slate-400 font-mono">
+                {u.lastLoginAt
+                  ? new Date(u.lastLoginAt).toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })
+                  : 'Never'}
+              </span>
+            </div>
+
+            {/* Status + actions */}
+            <div className="flex items-center justify-between pt-2 border-t border-white/[0.07]">
+              <button
+                type="button"
+                disabled={u.id === currentUserId}
+                onClick={() => handleToggleActive(u)}
+                title={
+                  u.id === currentUserId
+                    ? 'Cannot disable your own active admin account'
+                    : 'Click to toggle Active / Inactive'
+                }
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer disabled:cursor-not-allowed ${
+                  u.isActive
+                    ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 hover:bg-emerald-500/25'
+                    : 'bg-amber-500/15 border-amber-400/40 text-amber-200 hover:bg-amber-500/30'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    u.isActive ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
+                  }`}
+                />
+                <span>{u.isActive ? 'Active' : 'Inactive'}</span>
+              </button>
+              <div className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setEditingUser(u)}
+                  title="Edit / Reset Password"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-slate-200 hover:text-white text-xs font-semibold cursor-pointer transition"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Edit</span>
+                </button>
+                {u.id !== currentUserId && (
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(u)}
+                    title="Delete User"
+                    className="p-1.5 rounded-xl text-rose-300 hover:text-white hover:bg-rose-500/25 border border-transparent hover:border-rose-400/30 cursor-pointer transition"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Create User Modal */}
