@@ -13,52 +13,66 @@ import {
   FileText,
   Menu,
   X,
-  Sparkles,
   Palette,
+  Check,
 } from 'lucide-react';
 import { LogoutButton } from '@/components/LogoutButton';
 
-type AdminThemeId = 'obsidian' | 'emerald' | 'ocean' | 'sunset' | 'royal';
+export type AdminThemeId =
+  | 'bitepoint'
+  | 'slate-gold'
+  | 'cobalt-drive'
+  | 'burgundy-glass';
 
 const ADMIN_THEMES: Array<{
   id: AdminThemeId;
   name: string;
-  swatch: string;
-  dot: string;
+  tag: string;
+  sidebar: string;
+  canvas: string;
+  accent: string;
+  pill: string;
 }> = [
   {
-    id: 'obsidian',
-    name: 'Midnight Aurora',
-    swatch: 'from-indigo-500 via-violet-500 to-amber-400',
-    dot: 'bg-indigo-400',
+    id: 'bitepoint',
+    name: 'Bitepoint',
+    tag: 'Teal & Gold',
+    sidebar: '#ffffff',
+    canvas: '#f3f3ec',
+    accent: '#0f6960',
+    pill: '#ffce44',
   },
   {
-    id: 'emerald',
-    name: 'Emerald Luxe',
-    swatch: 'from-emerald-500 via-teal-400 to-yellow-300',
-    dot: 'bg-emerald-400',
+    id: 'slate-gold',
+    name: 'Slate Gold',
+    tag: 'Pine & Brass',
+    sidebar: '#3e5656',
+    canvas: '#e5ecee',
+    accent: '#3e5656',
+    pill: '#d1a234',
   },
   {
-    id: 'ocean',
-    name: 'Sapphire Abyss',
-    swatch: 'from-sky-500 via-cyan-400 to-blue-500',
-    dot: 'bg-cyan-400',
+    id: 'cobalt-drive',
+    name: 'Cobalt Drive',
+    tag: 'Royal Blue',
+    sidebar: '#1d64dc',
+    canvas: '#f7f9fe',
+    accent: '#1d64dc',
+    pill: '#ffffff',
   },
   {
-    id: 'sunset',
-    name: 'Velvet Crimson',
-    swatch: 'from-rose-500 via-fuchsia-500 to-orange-300',
-    dot: 'bg-rose-400',
-  },
-  {
-    id: 'royal',
-    name: 'Royal Gold',
-    swatch: 'from-amber-600 via-amber-400 to-yellow-200',
-    dot: 'bg-amber-400',
+    id: 'burgundy-glass',
+    name: 'Burgundy Glass',
+    tag: 'Wine & Rose',
+    sidebar: '#6c494f',
+    canvas: '#dfc9c7',
+    accent: '#822245',
+    pill: '#ffffff',
   },
 ];
 
 const THEME_STORAGE_KEY = 'admin_theme';
+const DEFAULT_THEME: AdminThemeId = 'bitepoint';
 
 export function AdminSidebarLayout({
   activePath,
@@ -70,12 +84,14 @@ export function AdminSidebarLayout({
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [theme, setTheme] = useState<AdminThemeId>('obsidian');
+  const [theme, setTheme] = useState<AdminThemeId>(DEFAULT_THEME);
 
   useEffect(() => {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (ADMIN_THEMES.some((t) => t.id === saved)) {
       setTheme(saved as AdminThemeId);
+    } else {
+      window.localStorage.setItem(THEME_STORAGE_KEY, DEFAULT_THEME);
     }
   }, []);
 
@@ -84,7 +100,8 @@ export function AdminSidebarLayout({
     window.localStorage.setItem(THEME_STORAGE_KEY, next);
   }
 
-  const activeTheme = ADMIN_THEMES.find((t) => t.id === theme) ?? ADMIN_THEMES[0];
+  const activeTheme =
+    ADMIN_THEMES.find((t) => t.id === theme) ?? ADMIN_THEMES[0];
 
   const navItems = [
     { href: '/admin', label: 'Overview', icon: LayoutDashboard, ready: true },
@@ -106,17 +123,16 @@ export function AdminSidebarLayout({
     <div className="flex flex-col justify-between h-full">
       <div>
         {/* Brand Header */}
-        <div className="px-5 py-5 border-b border-white/[0.08] flex items-center justify-between gap-3">
+        <div className="px-5 py-5 border-b admin-sidebar-divider flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 text-[#091220] flex items-center justify-center shadow-[0_10px_25px_-8px_rgba(245,158,11,0.65)] shrink-0">
+            <div className="w-10 h-10 rounded-2xl admin-brand-mark flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="font-extrabold text-sm tracking-wide text-white flex items-center gap-1.5">
-                <span>HISAB ADMIN</span>
-                <Sparkles className="w-3 h-3 text-amber-300" />
+              <div className="font-extrabold text-[15px] tracking-tight truncate">
+                Hisab Admin
               </div>
-              <div className="text-[11px] text-slate-400 truncate">
+              <div className="text-[11px] admin-sidebar-muted truncate">
                 SaaS Control Center
               </div>
             </div>
@@ -126,7 +142,7 @@ export function AdminSidebarLayout({
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label="Close navigation"
-            className="lg:hidden p-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-300 cursor-pointer"
+            className="lg:hidden p-1.5 rounded-xl admin-sidebar-panel cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -134,7 +150,7 @@ export function AdminSidebarLayout({
 
         {/* Navigation Section */}
         <div className="px-3 pt-4 pb-2">
-          <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+          <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] admin-sidebar-muted">
             Workspace
           </div>
           <nav className="space-y-1">
@@ -144,13 +160,13 @@ export function AdminSidebarLayout({
                 return (
                   <div
                     key={item.label}
-                    className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-[13px] font-medium text-slate-500/85 cursor-not-allowed select-none"
+                    className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-[13px] font-medium admin-sidebar-muted opacity-65 cursor-not-allowed select-none"
                   >
                     <span className="inline-flex items-center gap-3 min-w-0">
-                      <item.icon className="w-4 h-4 shrink-0 opacity-70" />
+                      <item.icon className="w-4 h-4 shrink-0" />
                       <span className="truncate">{item.label}</span>
                     </span>
-                    <span className="text-[9.5px] font-bold uppercase tracking-wider bg-white/[0.05] border border-white/[0.08] text-slate-400 px-1.5 py-0.5 rounded-md shrink-0">
+                    <span className="text-[9px] font-bold uppercase tracking-wider admin-sidebar-panel px-1.5 py-0.5 rounded-md shrink-0">
                       Soon
                     </span>
                   </div>
@@ -161,14 +177,12 @@ export function AdminSidebarLayout({
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-[13px] font-semibold transition-all ${
-                    isActive
-                      ? 'admin-nav-active text-white'
-                      : 'text-slate-300 hover:text-white hover:bg-white/[0.07] border border-transparent'
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-[13px] font-bold transition-all ${
+                    isActive ? 'admin-nav-active' : 'admin-nav-item'
                   }`}
                 >
-                  <item.icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-indigo-300/80'}`} />
-                  <span>{item.label}</span>
+                  <item.icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
                 </Link>
               );
             })}
@@ -176,54 +190,103 @@ export function AdminSidebarLayout({
         </div>
       </div>
 
-      {/* Bottom Theme Switcher + Profile & Logout Glass Card */}
-      <div className="p-3.5 border-t border-white/[0.08] space-y-2.5">
-        {/* 5-Theme Glass Switcher */}
-        <div className="rounded-2xl bg-white/[0.045] border border-white/[0.09] p-3">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
-              <Palette className="w-3.5 h-3.5 text-amber-300" />
+      {/* Bottom Theme Switcher + Profile & Logout */}
+      <div className="p-3.5 border-t admin-sidebar-divider space-y-2.5">
+        {/* 4 Visual Theme Mini-Cards */}
+        <div className="rounded-2xl admin-sidebar-panel p-2.5">
+          <div className="flex items-center justify-between gap-2 mb-2 px-0.5">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider admin-sidebar-muted">
+              <Palette className="w-3.5 h-3.5" />
               <span>Theme</span>
             </span>
-            <span className="text-[10.5px] font-semibold text-white/90 truncate">
+            <span className="text-[10.5px] font-bold truncate">
               {activeTheme.name}
             </span>
           </div>
-          <div className="grid grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5">
             {ADMIN_THEMES.map((item) => {
               const selected = item.id === theme;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  title={item.name}
+                  title={`${item.name} — ${item.tag}`}
                   aria-label={`Switch to ${item.name} theme`}
+                  aria-pressed={selected}
                   onClick={() => selectTheme(item.id)}
-                  className={`h-7 rounded-xl bg-gradient-to-br ${item.swatch} cursor-pointer transition-all relative ${
+                  className={`group rounded-xl p-1.5 text-left transition cursor-pointer relative overflow-hidden border ${
                     selected
-                      ? 'ring-2 ring-white ring-offset-2 ring-offset-slate-950 scale-105 shadow-lg'
-                      : 'opacity-70 hover:opacity-100 hover:scale-105'
+                      ? 'border-current ring-2 ring-current/30 shadow-sm'
+                      : 'border-black/10 opacity-85 hover:opacity-100'
                   }`}
-                />
+                  style={{ backgroundColor: item.canvas }}
+                >
+                  {/* Mini UI Preview */}
+                  <div className="flex items-stretch h-7 rounded-md overflow-hidden border border-black/10 mb-1">
+                    <div
+                      className="w-4 shrink-0 flex flex-col justify-center items-center gap-0.5 p-0.5"
+                      style={{ backgroundColor: item.sidebar }}
+                    >
+                      <span
+                        className="w-2.5 h-1 rounded-full"
+                        style={{ backgroundColor: item.pill }}
+                      />
+                      <span
+                        className="w-2 h-0.5 rounded-full opacity-50"
+                        style={{
+                          backgroundColor:
+                            item.sidebar === '#ffffff' ? '#334155' : '#ffffff',
+                        }}
+                      />
+                    </div>
+                    <div className="flex-1 p-1 flex flex-col justify-between bg-white/60">
+                      <div className="flex items-center gap-0.5">
+                        <span
+                          className="w-3 h-2 rounded-xs"
+                          style={{ backgroundColor: item.accent }}
+                        />
+                        <span className="flex-1 h-2 rounded-xs bg-white/90 border border-black/5" />
+                      </div>
+                      <span
+                        className="w-full h-1.5 rounded-xs"
+                        style={{ backgroundColor: item.pill }}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-1 px-0.5">
+                    <span className="text-[9.5px] font-extrabold leading-tight truncate text-slate-900">
+                      {item.name}
+                    </span>
+                    {selected && (
+                      <span
+                        className="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0"
+                        style={{ backgroundColor: item.accent, color: '#ffffff' }}
+                      >
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                      </span>
+                    )}
+                  </div>
+                </button>
               );
             })}
           </div>
         </div>
 
-        <div className="rounded-2xl bg-white/[0.045] border border-white/[0.09] p-3 space-y-3">
+        {/* Profile & Logout */}
+        <div className="rounded-2xl admin-sidebar-panel p-3 space-y-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0 shadow-md">
+            <div className="w-9 h-9 rounded-xl admin-brand-mark text-xs font-extrabold flex items-center justify-center shrink-0">
               {initials}
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-bold text-white truncate">{adminName}</div>
-              <div className="text-[10.5px] font-semibold text-emerald-300 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <div className="text-xs font-bold truncate">{adminName}</div>
+              <div className="text-[10.5px] admin-sidebar-muted flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 <span>Super Admin</span>
               </div>
             </div>
           </div>
-          <LogoutButton className="w-full justify-center bg-rose-500/15 hover:bg-rose-500/28 border border-rose-400/25 text-rose-200 hover:text-white rounded-xl py-2 text-xs font-bold" />
+          <LogoutButton className="w-full justify-center admin-logout-btn rounded-xl py-2 text-xs font-bold" />
         </div>
       </div>
     </div>
@@ -232,39 +295,34 @@ export function AdminSidebarLayout({
   return (
     <div
       data-admin-theme={theme}
-      className="min-h-screen admin-aurora-bg relative flex flex-col lg:flex-row overflow-x-hidden"
+      className="min-h-screen admin-shell relative flex flex-col lg:flex-row overflow-x-hidden"
     >
-      {/* Ambient Floating Aurora Orbs */}
-      <div className="pointer-events-none fixed -top-32 -left-24 w-[420px] h-[420px] rounded-full admin-orb-1 blur-[120px] transition-colors duration-500" />
-      <div className="pointer-events-none fixed top-1/3 -right-32 w-[400px] h-[400px] rounded-full admin-orb-2 blur-[130px] transition-colors duration-500" />
-      <div className="pointer-events-none fixed -bottom-32 left-1/3 w-[440px] h-[440px] rounded-full admin-orb-3 blur-[130px] transition-colors duration-500" />
-
-      {/* Mobile Glass Top Bar */}
-      <header className="lg:hidden sticky top-0 z-30 admin-sidebar-glass border-b px-4 py-3 flex items-center justify-between gap-3">
+      {/* Mobile Top Bar */}
+      <header className="lg:hidden sticky top-0 z-30 admin-sidebar border-b px-4 py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation"
-            className="w-9 h-9 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 flex items-center justify-center text-white cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-xl admin-sidebar-panel flex items-center justify-center cursor-pointer shrink-0"
           >
             <Menu className="w-5 h-5" />
           </button>
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#091220] flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-xl admin-brand-mark flex items-center justify-center shrink-0">
             <ShieldCheck className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-extrabold text-white leading-tight truncate">
-              HISAB ADMIN
+            <div className="text-sm font-extrabold leading-tight truncate">
+              Hisab Admin
             </div>
-            <div className="text-[10.5px] text-slate-400 truncate">
+            <div className="text-[10.5px] admin-sidebar-muted truncate">
               {activePath === '/admin' ? 'Overview' : 'Users & Tenants'}
             </div>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 shrink-0">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          Live
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-bold admin-sidebar-panel shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+          {activeTheme.name}
         </span>
       </header>
 
@@ -272,17 +330,17 @@ export function AdminSidebarLayout({
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[82vw] h-full admin-sidebar-glass border-r">
+          <aside className="relative z-10 w-72 max-w-[84vw] h-full admin-sidebar overflow-y-auto">
             {sidebarContent}
           </aside>
         </div>
       )}
 
-      {/* Desktop Fixed Glass Sidebar */}
-      <aside className="hidden lg:flex lg:w-[260px] lg:sticky lg:top-0 lg:h-screen admin-sidebar-glass border-r flex-col shrink-0 z-20">
+      {/* Desktop Fixed Sidebar */}
+      <aside className="hidden lg:flex lg:w-[264px] lg:sticky lg:top-0 lg:h-screen admin-sidebar flex-col shrink-0 z-20 overflow-y-auto">
         {sidebarContent}
       </aside>
 

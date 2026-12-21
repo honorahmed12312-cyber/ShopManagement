@@ -195,254 +195,1065 @@ body {
 }
 
 /* ============================================================
-   SUPER ADMIN — 5 PREMIUM GLASSMORPHIC THEMES
+   LIQUID GLASS LOGIN — Frosted Split Panel Over Sunset Backdrop
    ============================================================ */
-.admin-aurora-bg,
-[data-admin-theme="obsidian"] {
-  --adm-bg:
-    radial-gradient(900px 520px at 6% -6%, rgba(99, 102, 241, 0.3), transparent 62%),
-    radial-gradient(820px 500px at 94% 2%, rgba(168, 85, 247, 0.24), transparent 58%),
-    radial-gradient(760px 460px at 82% 96%, rgba(16, 185, 129, 0.16), transparent 60%),
-    radial-gradient(680px 420px at 18% 92%, rgba(245, 158, 11, 0.12), transparent 60%),
-    linear-gradient(155deg, #060a14 0%, #0a1020 48%, #0c1324 100%);
-  --adm-sidebar-bg: linear-gradient(180deg, rgba(9, 14, 28, 0.82) 0%, rgba(7, 11, 22, 0.9) 100%);
-  --adm-orb-1: rgba(99, 102, 241, 0.24);
-  --adm-orb-2: rgba(168, 85, 247, 0.2);
-  --adm-orb-3: rgba(16, 185, 129, 0.14);
-  --adm-nav-from: rgba(99, 102, 241, 0.92);
-  --adm-nav-to: rgba(139, 92, 246, 0.88);
-  --adm-nav-border: rgba(199, 210, 254, 0.38);
-  --adm-nav-shadow: rgba(99, 102, 241, 0.65);
-  --adm-cta-from: #f59e0b;
-  --adm-cta-mid: #fbbf24;
-  --adm-cta-shadow: rgba(245, 158, 11, 0.55);
-  --adm-cta-text: #091220;
-  --adm-focus-border: rgba(129, 140, 248, 0.85);
-  --adm-focus-ring: rgba(99, 102, 241, 0.2);
-  --adm-modal-from: rgba(15, 23, 42, 0.93);
-  --adm-modal-to: rgba(9, 14, 28, 0.97);
-  --adm-select-bg: #0f172a;
-}
-
-[data-admin-theme="emerald"] {
-  --adm-bg:
-    radial-gradient(920px 540px at 8% -4%, rgba(16, 185, 129, 0.3), transparent 62%),
-    radial-gradient(840px 500px at 95% 5%, rgba(20, 184, 166, 0.22), transparent 58%),
-    radial-gradient(760px 460px at 78% 96%, rgba(251, 191, 36, 0.14), transparent 60%),
-    radial-gradient(640px 400px at 20% 90%, rgba(5, 150, 105, 0.18), transparent 60%),
-    linear-gradient(155deg, #04110d 0%, #061a14 48%, #07201a 100%);
-  --adm-sidebar-bg: linear-gradient(180deg, rgba(5, 22, 17, 0.84) 0%, rgba(4, 16, 12, 0.92) 100%);
-  --adm-orb-1: rgba(16, 185, 129, 0.24);
-  --adm-orb-2: rgba(20, 184, 166, 0.18);
-  --adm-orb-3: rgba(251, 191, 36, 0.12);
-  --adm-nav-from: rgba(5, 150, 105, 0.94);
-  --adm-nav-to: rgba(13, 148, 136, 0.9);
-  --adm-nav-border: rgba(167, 243, 208, 0.4);
-  --adm-nav-shadow: rgba(16, 185, 129, 0.6);
-  --adm-cta-from: #eab308;
-  --adm-cta-mid: #fde047;
-  --adm-cta-shadow: rgba(234, 179, 8, 0.5);
-  --adm-cta-text: #061912;
-  --adm-focus-border: rgba(52, 211, 153, 0.85);
-  --adm-focus-ring: rgba(16, 185, 129, 0.2);
-  --adm-modal-from: rgba(6, 28, 22, 0.94);
-  --adm-modal-to: rgba(4, 17, 13, 0.97);
-  --adm-select-bg: #07201a;
-}
-
-[data-admin-theme="ocean"] {
-  --adm-bg:
-    radial-gradient(920px 540px at 8% -4%, rgba(14, 165, 233, 0.32), transparent 62%),
-    radial-gradient(820px 500px at 94% 4%, rgba(56, 189, 248, 0.22), transparent 58%),
-    radial-gradient(760px 460px at 80% 96%, rgba(59, 130, 246, 0.2), transparent 60%),
-    radial-gradient(640px 400px at 18% 92%, rgba(6, 182, 212, 0.16), transparent 60%),
-    linear-gradient(155deg, #040d1d 0%, #071630 48%, #091d3b 100%);
-  --adm-sidebar-bg: linear-gradient(180deg, rgba(6, 18, 38, 0.84) 0%, rgba(4, 12, 28, 0.92) 100%);
-  --adm-orb-1: rgba(14, 165, 233, 0.26);
-  --adm-orb-2: rgba(59, 130, 246, 0.22);
-  --adm-orb-3: rgba(34, 211, 238, 0.16);
-  --adm-nav-from: rgba(2, 132, 199, 0.95);
-  --adm-nav-to: rgba(6, 182, 212, 0.9);
-  --adm-nav-border: rgba(186, 230, 253, 0.42);
-  --adm-nav-shadow: rgba(14, 165, 233, 0.62);
-  --adm-cta-from: #06b6d4;
-  --adm-cta-mid: #67e8f9;
-  --adm-cta-shadow: rgba(6, 182, 212, 0.55);
-  --adm-cta-text: #041322;
-  --adm-focus-border: rgba(56, 189, 248, 0.85);
-  --adm-focus-ring: rgba(14, 165, 233, 0.22);
-  --adm-modal-from: rgba(8, 25, 50, 0.94);
-  --adm-modal-to: rgba(4, 13, 29, 0.97);
-  --adm-select-bg: #081932;
-}
-
-[data-admin-theme="sunset"] {
-  --adm-bg:
-    radial-gradient(920px 540px at 8% -4%, rgba(244, 63, 94, 0.28), transparent 62%),
-    radial-gradient(840px 500px at 94% 4%, rgba(217, 70, 239, 0.22), transparent 58%),
-    radial-gradient(760px 460px at 82% 96%, rgba(249, 115, 22, 0.18), transparent 60%),
-    radial-gradient(640px 400px at 18% 92%, rgba(168, 85, 247, 0.18), transparent 60%),
-    linear-gradient(155deg, #120614 0%, #1d0a1f 48%, #220b21 100%);
-  --adm-sidebar-bg: linear-gradient(180deg, rgba(24, 8, 28, 0.84) 0%, rgba(16, 5, 19, 0.92) 100%);
-  --adm-orb-1: rgba(244, 63, 94, 0.24);
-  --adm-orb-2: rgba(217, 70, 239, 0.2);
-  --adm-orb-3: rgba(251, 146, 60, 0.16);
-  --adm-nav-from: rgba(225, 29, 72, 0.92);
-  --adm-nav-to: rgba(192, 38, 211, 0.88);
-  --adm-nav-border: rgba(254, 205, 211, 0.42);
-  --adm-nav-shadow: rgba(244, 63, 94, 0.6);
-  --adm-cta-from: #fb7185;
-  --adm-cta-mid: #fdba74;
-  --adm-cta-shadow: rgba(251, 113, 133, 0.55);
-  --adm-cta-text: #1c0713;
-  --adm-focus-border: rgba(251, 113, 133, 0.85);
-  --adm-focus-ring: rgba(244, 63, 94, 0.22);
-  --adm-modal-from: rgba(32, 12, 36, 0.94);
-  --adm-modal-to: rgba(18, 6, 20, 0.97);
-  --adm-select-bg: #200c24;
-}
-
-[data-admin-theme="royal"] {
-  --adm-bg:
-    radial-gradient(920px 540px at 8% -4%, rgba(245, 158, 11, 0.24), transparent 62%),
-    radial-gradient(840px 500px at 94% 4%, rgba(217, 119, 6, 0.18), transparent 58%),
-    radial-gradient(760px 460px at 80% 96%, rgba(168, 162, 158, 0.14), transparent 60%),
-    radial-gradient(640px 400px at 18% 92%, rgba(251, 191, 36, 0.12), transparent 60%),
-    linear-gradient(155deg, #0d0b09 0%, #171310 48%, #1c1611 100%);
-  --adm-sidebar-bg: linear-gradient(180deg, rgba(20, 16, 12, 0.86) 0%, rgba(13, 10, 8, 0.93) 100%);
-  --adm-orb-1: rgba(245, 158, 11, 0.2);
-  --adm-orb-2: rgba(217, 119, 6, 0.16);
-  --adm-orb-3: rgba(253, 224, 71, 0.1);
-  --adm-nav-from: rgba(217, 119, 6, 0.94);
-  --adm-nav-to: rgba(245, 158, 11, 0.9);
-  --adm-nav-border: rgba(254, 240, 138, 0.42);
-  --adm-nav-shadow: rgba(245, 158, 11, 0.55);
-  --adm-cta-from: #d97706;
-  --adm-cta-mid: #fcd34d;
-  --adm-cta-shadow: rgba(245, 158, 11, 0.55);
-  --adm-cta-text: #140e07;
-  --adm-focus-border: rgba(251, 191, 36, 0.85);
-  --adm-focus-ring: rgba(245, 158, 11, 0.22);
-  --adm-modal-from: rgba(28, 22, 17, 0.94);
-  --adm-modal-to: rgba(15, 12, 9, 0.97);
-  --adm-select-bg: #1c1611;
-}
-
-.admin-aurora-bg {
-  background: var(--adm-bg);
-  color: #f1f5f9;
-  transition: background 0.35s ease;
-}
-
-.admin-orb-1 {
-  background: var(--adm-orb-1);
-}
-
-.admin-orb-2 {
-  background: var(--adm-orb-2);
-}
-
-.admin-orb-3 {
-  background: var(--adm-orb-3);
-}
-
-.admin-sidebar-glass {
-  background: var(--adm-sidebar-bg);
-  backdrop-filter: blur(26px) saturate(150%);
-  -webkit-backdrop-filter: blur(26px) saturate(150%);
-  border-color: rgba(255, 255, 255, 0.09);
-  box-shadow: 12px 0 40px -24px rgba(0, 0, 0, 0.75);
-}
-
-.admin-glass {
+.liquid-glass-shell {
   background: linear-gradient(
-    150deg,
-    rgba(255, 255, 255, 0.068) 0%,
-    rgba(255, 255, 255, 0.032) 100%
+    135deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(248, 246, 243, 0.32) 48%,
+    rgba(255, 255, 255, 0.26) 100%
   );
-  backdrop-filter: blur(22px) saturate(155%);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1.5px solid rgba(255, 255, 255, 0.62);
   box-shadow:
-    0 20px 50px -22px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    0 36px 90px -24px rgba(15, 18, 24, 0.52),
+    0 8px 28px -10px rgba(15, 18, 24, 0.22),
+    inset 0 2px 3px rgba(255, 255, 255, 0.85),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.45),
+    inset 2px 0 4px rgba(255, 255, 255, 0.6),
+    inset -2px 0 4px rgba(255, 255, 255, 0.55);
 }
 
-.admin-glass-hover {
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+.liquid-glass-left {
+  background: linear-gradient(
+    160deg,
+    rgba(24, 28, 36, 0.16) 0%,
+    rgba(30, 26, 24, 0.32) 55%,
+    rgba(22, 18, 16, 0.42) 100%
+  );
+  backdrop-filter: blur(10px) saturate(125%);
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.72),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.28),
+    inset 1.5px 0 2px rgba(255, 255, 255, 0.45),
+    0 12px 32px -18px rgba(0, 0, 0, 0.32);
 }
 
-.admin-glass-hover:hover {
-  transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, 0.2);
+.liquid-glass-mini {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.09) 100%
+  );
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.42);
   box-shadow:
-    0 24px 55px -20px rgba(0, 0, 0, 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 8px 20px -12px rgba(0, 0, 0, 0.25);
+}
+
+.liquid-glass-pill {
+  background: rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.liquid-glass-input {
+  background: rgba(255, 255, 255, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.08),
+    0 2px 8px -4px rgba(15, 23, 42, 0.08);
+  color: #111318;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.liquid-glass-input::placeholder {
+  color: rgba(30, 34, 42, 0.5);
+}
+
+.liquid-glass-input:hover {
+  background: rgba(255, 255, 255, 0.56);
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+.liquid-glass-input:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(17, 19, 24, 0.45);
+  box-shadow:
+    0 0 0 4px rgba(17, 19, 24, 0.08),
+    inset 0 1px 1px rgba(255, 255, 255, 0.8);
+}
+
+.liquid-glass-outline-btn {
+  background: rgba(255, 255, 255, 0.24);
+  border: 1px solid rgba(17, 19, 24, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.liquid-glass-outline-btn:hover {
+  background: rgba(255, 255, 255, 0.46);
+  border-color: rgba(17, 19, 24, 0.36);
+  transform: translateY(-1px);
+}
+
+/* ============================================================
+   SUPER ADMIN — 4 CURATED VISUAL THEMES
+   1. bitepoint      (Warm Cream + Deep Teal + Honey Yellow)
+   2. slate-gold     (Cool Mist + Slate Pine + Antique Gold)
+   3. cobalt-drive   (Clean Ice White + Royal Cobalt Blue)
+   4. burgundy-glass (Blush Rose Glass + Mauve Plum + Wine)
+   ============================================================ */
+
+.admin-shell,
+[data-admin-theme="bitepoint"] {
+  --adm-bg: #f3f3ec;
+  --adm-bg-pattern:
+    radial-gradient(900px 520px at 90% -5%, rgba(255, 206, 68, 0.14), transparent 60%),
+    radial-gradient(800px 460px at 8% 105%, rgba(15, 105, 96, 0.08), transparent 62%);
+  --adm-text: #1c2c2a;
+  --adm-text-heading: #12211f;
+  --adm-text-muted: #5a6b68;
+  --adm-text-subtle: #82928f;
+
+  --adm-sidebar-bg: #ffffff;
+  --adm-sidebar-text: #2c3d3b;
+  --adm-sidebar-muted: #768784;
+  --adm-sidebar-border: #e5e6dc;
+  --adm-sidebar-divider: #eceee5;
+  --adm-sidebar-hover: #f5f5ee;
+  --adm-sidebar-card-bg: #f5f5ee;
+  --adm-sidebar-card-border: #e6e7dd;
+  --adm-sidebar-shadow: 4px 0 28px -18px rgba(18, 45, 42, 0.12);
+
+  --adm-brand-bg: linear-gradient(135deg, #0f6960 0%, #158075 100%);
+  --adm-brand-text: #ffce44;
+  --adm-brand-shadow: 0 8px 20px -8px rgba(15, 105, 96, 0.45);
+  --adm-accent: #0f6960;
+  --adm-accent-secondary: #ffce44;
+
+  --adm-nav-active-bg: #ffce44;
+  --adm-nav-active-text: #142220;
+  --adm-nav-active-icon: #142220;
+  --adm-nav-active-shadow: 0 8px 20px -10px rgba(245, 184, 30, 0.65);
+
+  --adm-card-bg: #ffffff;
+  --adm-card-border: #e7e8df;
+  --adm-card-shadow: 0 12px 30px -18px rgba(18, 45, 42, 0.12);
+  --adm-card-backdrop: none;
+  --adm-card-hover-shadow: 0 18px 36px -18px rgba(18, 45, 42, 0.18);
+  --adm-card-hover-border: #d5d8c8;
+
+  --adm-hero-bg: #ffffff;
+  --adm-hero-text: #12211f;
+  --adm-hero-muted: #5a6b68;
+  --adm-hero-accent: #0f6960;
+  --adm-hero-border: #e7e8df;
+  --adm-hero-glow: rgba(255, 206, 68, 0.22);
+
+  --adm-kpi-hero-bg: linear-gradient(145deg, #0c5d55 0%, #12776c 100%);
+  --adm-kpi-hero-border: #0b554e;
+  --adm-kpi-hero-text: #ffffff;
+  --adm-kpi-hero-muted: rgba(232, 250, 247, 0.82);
+  --adm-kpi-hero-icon-bg: rgba(255, 255, 255, 0.94);
+  --adm-kpi-hero-icon-text: #0f6960;
+  --adm-kpi-hero-shadow: 0 14px 30px -12px rgba(15, 105, 96, 0.45);
+
+  --adm-kpi-rev-bg: #ffffff;
+  --adm-kpi-rev-border: #e7e8df;
+  --adm-kpi-rev-text: #12211f;
+  --adm-kpi-rev-muted: #5a6b68;
+  --adm-kpi-rev-icon-bg: #fff5d6;
+  --adm-kpi-rev-icon-text: #c28707;
+  --adm-kpi-rev-shadow: 0 12px 30px -18px rgba(18, 45, 42, 0.12);
+
+  --adm-kpi-icon-primary-bg: #e3f2f0;
+  --adm-kpi-icon-primary-text: #0f6960;
+  --adm-kpi-icon-success-bg: #dff6ec;
+  --adm-kpi-icon-success-text: #0e7a52;
+  --adm-kpi-icon-info-bg: #e5eff9;
+  --adm-kpi-icon-info-text: #2a669c;
+  --adm-kpi-icon-danger-bg: #fdeaea;
+  --adm-kpi-icon-danger-text: #c03939;
+  --adm-kpi-icon-warning-bg: #fff3cf;
+  --adm-kpi-icon-warning-text: #c28408;
+
+  --adm-val-success: #0e7a52;
+  --adm-val-info: #225e93;
+  --adm-val-danger: #b83232;
+  --adm-val-warning: #a66c00;
+
+  --adm-avatar-admin-bg: #0f6960;
+  --adm-avatar-admin-text: #ffce44;
+  --adm-avatar-owner-bg: #fff2c6;
+  --adm-avatar-owner-text: #8a5c00;
+
+  --adm-cta-bg: #ffce44;
+  --adm-cta-hover: #f4be26;
+  --adm-cta-text: #162422;
+  --adm-cta-shadow: 0 10px 22px -10px rgba(235, 173, 18, 0.65);
+
+  --adm-link-bg: #ffce44;
+  --adm-link-hover: #f4be26;
+  --adm-link-text: #162422;
+  --adm-link-border: #f0bc28;
+
+  --adm-btn-sec-bg: #f3f4ec;
+  --adm-btn-sec-hover: #e8eadd;
+  --adm-btn-sec-text: #223532;
+  --adm-btn-sec-border: #dfe2d4;
+
+  --adm-table-head-bg: #f6f6f0;
+  --adm-table-head-text: #637471;
+  --adm-table-row-hover: #fafaf5;
+  --adm-divider: #eceee5;
+
+  --adm-chip-success-bg: #dff6ec;
+  --adm-chip-success-border: #bde8d4;
+  --adm-chip-success-text: #0e6f4a;
+  --adm-chip-warning-bg: #fff3cf;
+  --adm-chip-warning-border: #f5df96;
+  --adm-chip-warning-text: #946200;
+  --adm-chip-info-bg: #e5eff9;
+  --adm-chip-info-border: #c5dcf0;
+  --adm-chip-info-text: #1d578c;
+  --adm-chip-danger-bg: #fdeaea;
+  --adm-chip-danger-border: #f6c9c9;
+  --adm-chip-danger-text: #b42e2e;
+  --adm-chip-accent-bg: #e2f1ef;
+  --adm-chip-accent-border: #bddfd9;
+  --adm-chip-accent-text: #0f6960;
+  --adm-chip-neutral-bg: #f2f3ec;
+  --adm-chip-neutral-border: #dfe2d6;
+  --adm-chip-neutral-text: #455653;
+
+  --adm-input-bg: #f4f5ef;
+  --adm-input-border: #dde0d4;
+  --adm-input-text: #162422;
+  --adm-input-placeholder: #83918e;
+  --adm-focus-border: #0f6960;
+  --adm-focus-ring: rgba(15, 105, 96, 0.16);
+  --adm-select-bg: #ffffff;
+  --adm-color-scheme: light;
+
+  --adm-modal-overlay: rgba(18, 33, 31, 0.45);
+  --adm-modal-bg: #ffffff;
+  --adm-modal-border: #e5e7dc;
+  --adm-modal-head-bg: #f8f8f3;
+  --adm-modal-shadow: 0 32px 80px -24px rgba(15, 45, 42, 0.32);
+
+  --adm-logout-bg: #fdeaea;
+  --adm-logout-hover: #fbd7d7;
+  --adm-logout-border: #f4c6c6;
+  --adm-logout-text: #b42e2e;
+
+  --adm-skel-bg: #e6e7dc;
+  --adm-skel-soft: #eff0e7;
+}
+
+/* ---------------- THEME 2: SLATE GOLD (Image 2) ---------------- */
+[data-admin-theme="slate-gold"] {
+  --adm-bg: #e5ecee;
+  --adm-bg-pattern:
+    radial-gradient(900px 520px at 88% -6%, rgba(209, 162, 52, 0.1), transparent 62%),
+    radial-gradient(760px 460px at 14% 100%, rgba(62, 86, 86, 0.08), transparent 62%);
+  --adm-text: #273939;
+  --adm-text-heading: #1c2c2c;
+  --adm-text-muted: #586e6e;
+  --adm-text-subtle: #7e9292;
+
+  --adm-sidebar-bg: linear-gradient(180deg, #435c5c 0%, #374e4e 100%);
+  --adm-sidebar-text: #eaf0f0;
+  --adm-sidebar-muted: #adc0c0;
+  --adm-sidebar-border: rgba(255, 255, 255, 0.08);
+  --adm-sidebar-divider: rgba(255, 255, 255, 0.12);
+  --adm-sidebar-hover: rgba(255, 255, 255, 0.09);
+  --adm-sidebar-card-bg: rgba(255, 255, 255, 0.09);
+  --adm-sidebar-card-border: rgba(255, 255, 255, 0.14);
+  --adm-sidebar-shadow: 6px 0 30px -18px rgba(24, 38, 38, 0.45);
+
+  --adm-brand-bg: linear-gradient(135deg, #d7a93a 0%, #bf9025 100%);
+  --adm-brand-text: #1f3030;
+  --adm-brand-shadow: 0 8px 20px -8px rgba(209, 162, 52, 0.55);
+  --adm-accent: #c99a2e;
+  --adm-accent-secondary: #3e5656;
+
+  --adm-nav-active-bg: #e5ecee;
+  --adm-nav-active-text: #283d3d;
+  --adm-nav-active-icon: #c99a2e;
+  --adm-nav-active-shadow: none;
+
+  --adm-card-bg: #ffffff;
+  --adm-card-border: #d7e1e3;
+  --adm-card-shadow: 0 14px 32px -20px rgba(34, 52, 52, 0.16);
+  --adm-card-backdrop: none;
+  --adm-card-hover-shadow: 0 18px 36px -18px rgba(34, 52, 52, 0.22);
+  --adm-card-hover-border: #bfd0d3;
+
+  --adm-hero-bg: #ffffff;
+  --adm-hero-text: #1c2c2c;
+  --adm-hero-muted: #586e6e;
+  --adm-hero-accent: #be9124;
+  --adm-hero-border: #d7e1e3;
+  --adm-hero-glow: rgba(209, 162, 52, 0.16);
+
+  --adm-kpi-hero-bg: linear-gradient(145deg, #3e5656 0%, #2f4444 100%);
+  --adm-kpi-hero-border: #334848;
+  --adm-kpi-hero-text: #ffffff;
+  --adm-kpi-hero-muted: rgba(226, 236, 236, 0.8);
+  --adm-kpi-hero-icon-bg: rgba(212, 166, 58, 0.22);
+  --adm-kpi-hero-icon-text: #ebc45e;
+  --adm-kpi-hero-shadow: 0 16px 32px -14px rgba(36, 56, 56, 0.45);
+
+  --adm-kpi-rev-bg: #ffffff;
+  --adm-kpi-rev-border: #d7e1e3;
+  --adm-kpi-rev-text: #1c2c2c;
+  --adm-kpi-rev-muted: #586e6e;
+  --adm-kpi-rev-icon-bg: #fbf2d8;
+  --adm-kpi-rev-icon-text: #b6881e;
+  --adm-kpi-rev-shadow: 0 14px 32px -20px rgba(34, 52, 52, 0.16);
+
+  --adm-kpi-icon-primary-bg: #e6efef;
+  --adm-kpi-icon-primary-text: #3e5656;
+  --adm-kpi-icon-success-bg: #e1f1eb;
+  --adm-kpi-icon-success-text: #276e54;
+  --adm-kpi-icon-info-bg: #e6eff3;
+  --adm-kpi-icon-info-text: #3b697c;
+  --adm-kpi-icon-danger-bg: #f8e9e7;
+  --adm-kpi-icon-danger-text: #a5423a;
+  --adm-kpi-icon-warning-bg: #fbf2d8;
+  --adm-kpi-icon-warning-text: #b6881e;
+
+  --adm-val-success: #256a51;
+  --adm-val-info: #346073;
+  --adm-val-danger: #9f3c34;
+  --adm-val-warning: #a47813;
+
+  --adm-avatar-admin-bg: #3e5656;
+  --adm-avatar-admin-text: #e9c25b;
+  --adm-avatar-owner-bg: #fbf0cf;
+  --adm-avatar-owner-text: #8c6610;
+
+  --adm-cta-bg: #d1a234;
+  --adm-cta-hover: #be9024;
+  --adm-cta-text: #ffffff;
+  --adm-cta-shadow: 0 10px 24px -10px rgba(190, 144, 36, 0.58);
+
+  --adm-link-bg: #d1a234;
+  --adm-link-hover: #be9024;
+  --adm-link-text: #ffffff;
+  --adm-link-border: #c59629;
+
+  --adm-btn-sec-bg: #e8eff0;
+  --adm-btn-sec-hover: #dce6e8;
+  --adm-btn-sec-text: #2b4040;
+  --adm-btn-sec-border: #cfdadd;
+
+  --adm-table-head-bg: #eef3f4;
+  --adm-table-head-text: #556b6b;
+  --adm-table-row-hover: #f5f9fa;
+  --adm-divider: #e4eced;
+
+  --adm-chip-success-bg: #e1f1eb;
+  --adm-chip-success-border: #beded2;
+  --adm-chip-success-text: #206149;
+  --adm-chip-warning-bg: #fbf2d8;
+  --adm-chip-warning-border: #ebd79a;
+  --adm-chip-warning-text: #8a630b;
+  --adm-chip-info-bg: #e6eff3;
+  --adm-chip-info-border: #c6dbe3;
+  --adm-chip-info-text: #2c5c6e;
+  --adm-chip-danger-bg: #f8e9e7;
+  --adm-chip-danger-border: #eac9c5;
+  --adm-chip-danger-text: #973730;
+  --adm-chip-accent-bg: #e4ecec;
+  --adm-chip-accent-border: #c7d6d6;
+  --adm-chip-accent-text: #354c4c;
+  --adm-chip-neutral-bg: #eef3f4;
+  --adm-chip-neutral-border: #d7e1e3;
+  --adm-chip-neutral-text: #465b5b;
+
+  --adm-input-bg: #edf2f3;
+  --adm-input-border: #d1dcde;
+  --adm-input-text: #223535;
+  --adm-input-placeholder: #7a8e8e;
+  --adm-focus-border: #c99a2e;
+  --adm-focus-ring: rgba(201, 154, 46, 0.2);
+  --adm-select-bg: #ffffff;
+  --adm-color-scheme: light;
+
+  --adm-modal-overlay: rgba(28, 44, 44, 0.5);
+  --adm-modal-bg: #ffffff;
+  --adm-modal-border: #d5e0e2;
+  --adm-modal-head-bg: #f2f6f7;
+  --adm-modal-shadow: 0 32px 80px -24px rgba(24, 40, 40, 0.35);
+
+  --adm-logout-bg: rgba(235, 110, 99, 0.18);
+  --adm-logout-hover: rgba(235, 110, 99, 0.3);
+  --adm-logout-border: rgba(248, 175, 168, 0.32);
+  --adm-logout-text: #ffe4e1;
+
+  --adm-skel-bg: #d3dfe1;
+  --adm-skel-soft: #e2eaec;
+}
+
+/* ---------------- THEME 3: COBALT DRIVE (Image 3) ---------------- */
+[data-admin-theme="cobalt-drive"] {
+  --adm-bg: #f7f9fe;
+  --adm-bg-pattern:
+    radial-gradient(900px 520px at 94% -4%, rgba(29, 100, 220, 0.08), transparent 60%),
+    radial-gradient(700px 420px at 18% 100%, rgba(96, 165, 250, 0.08), transparent 62%);
+  --adm-text: #1e293b;
+  --adm-text-heading: #11244d;
+  --adm-text-muted: #5a6b88;
+  --adm-text-subtle: #8293b0;
+
+  --adm-sidebar-bg: linear-gradient(180deg, #1e66de 0%, #1551c0 100%);
+  --adm-sidebar-text: #ffffff;
+  --adm-sidebar-muted: rgba(226, 238, 255, 0.8);
+  --adm-sidebar-border: transparent;
+  --adm-sidebar-divider: rgba(255, 255, 255, 0.16);
+  --adm-sidebar-hover: rgba(255, 255, 255, 0.12);
+  --adm-sidebar-card-bg: rgba(255, 255, 255, 0.12);
+  --adm-sidebar-card-border: rgba(255, 255, 255, 0.2);
+  --adm-sidebar-shadow: 10px 0 38px -18px rgba(21, 81, 192, 0.45);
+
+  --adm-brand-bg: #ffffff;
+  --adm-brand-text: #1b60d6;
+  --adm-brand-shadow: 0 8px 20px -8px rgba(10, 35, 95, 0.35);
+  --adm-accent: #1d64dc;
+  --adm-accent-secondary: #60a5fa;
+
+  --adm-nav-active-bg: #ffffff;
+  --adm-nav-active-text: #1958c9;
+  --adm-nav-active-icon: #1958c9;
+  --adm-nav-active-shadow: 0 8px 22px -10px rgba(8, 35, 100, 0.38);
+
+  --adm-card-bg: #f1f5fd;
+  --adm-card-border: #e1e8f6;
+  --adm-card-shadow: 0 10px 26px -18px rgba(25, 65, 145, 0.16);
+  --adm-card-backdrop: none;
+  --adm-card-hover-shadow: 0 16px 32px -18px rgba(25, 65, 145, 0.24);
+  --adm-card-hover-border: #c5d6f5;
+
+  --adm-hero-bg: #ffffff;
+  --adm-hero-text: #164ec0;
+  --adm-hero-muted: #5a6b88;
+  --adm-hero-accent: #1d64dc;
+  --adm-hero-border: #e1e8f6;
+  --adm-hero-glow: rgba(29, 100, 220, 0.12);
+
+  --adm-kpi-hero-bg: linear-gradient(145deg, #1d64dc 0%, #2b75ec 100%);
+  --adm-kpi-hero-border: #1958c9;
+  --adm-kpi-hero-text: #ffffff;
+  --adm-kpi-hero-muted: rgba(226, 238, 255, 0.86);
+  --adm-kpi-hero-icon-bg: rgba(255, 255, 255, 0.2);
+  --adm-kpi-hero-icon-text: #ffffff;
+  --adm-kpi-hero-shadow: 0 16px 32px -12px rgba(29, 100, 220, 0.48);
+
+  --adm-kpi-rev-bg: #f1f5fd;
+  --adm-kpi-rev-border: #e1e8f6;
+  --adm-kpi-rev-text: #11244d;
+  --adm-kpi-rev-muted: #5a6b88;
+  --adm-kpi-rev-icon-bg: #fff3d6;
+  --adm-kpi-rev-icon-text: #c27803;
+  --adm-kpi-rev-shadow: 0 10px 26px -18px rgba(25, 65, 145, 0.16);
+
+  --adm-kpi-icon-primary-bg: #dbeafe;
+  --adm-kpi-icon-primary-text: #1d5fd1;
+  --adm-kpi-icon-success-bg: #dcf5e8;
+  --adm-kpi-icon-success-text: #0f764a;
+  --adm-kpi-icon-info-bg: #e0eeff;
+  --adm-kpi-icon-info-text: #1d64dc;
+  --adm-kpi-icon-danger-bg: #fee6e6;
+  --adm-kpi-icon-danger-text: #c83232;
+  --adm-kpi-icon-warning-bg: #fef2d1;
+  --adm-kpi-icon-warning-text: #b77406;
+
+  --adm-val-success: #0f764a;
+  --adm-val-info: #1d64dc;
+  --adm-val-danger: #c02d2d;
+  --adm-val-warning: #ad6c00;
+
+  --adm-avatar-admin-bg: #1d64dc;
+  --adm-avatar-admin-text: #ffffff;
+  --adm-avatar-owner-bg: #dbeafe;
+  --adm-avatar-owner-text: #164ec0;
+
+  --adm-cta-bg: #1d64dc;
+  --adm-cta-hover: #1551be;
+  --adm-cta-text: #ffffff;
+  --adm-cta-shadow: 0 10px 24px -10px rgba(29, 100, 220, 0.55);
+
+  --adm-link-bg: #e3edfe;
+  --adm-link-hover: #cfe0fd;
+  --adm-link-text: #1752bc;
+  --adm-link-border: #c3d7fb;
+
+  --adm-btn-sec-bg: #eef3fc;
+  --adm-btn-sec-hover: #e1eaf9;
+  --adm-btn-sec-text: #1d3c73;
+  --adm-btn-sec-border: #d4e0f4;
+
+  --adm-table-head-bg: #edf2fc;
+  --adm-table-head-text: #566b91;
+  --adm-table-row-hover: #e6eefc;
+  --adm-divider: #e3eaf7;
+
+  --adm-chip-success-bg: #dcf5e8;
+  --adm-chip-success-border: #b8e8cf;
+  --adm-chip-success-text: #0d6841;
+  --adm-chip-warning-bg: #fef2d1;
+  --adm-chip-warning-border: #f5dca0;
+  --adm-chip-warning-text: #8c5a00;
+  --adm-chip-info-bg: #e0ecfe;
+  --adm-chip-info-border: #bfd6fb;
+  --adm-chip-info-text: #164ec0;
+  --adm-chip-danger-bg: #fee6e6;
+  --adm-chip-danger-border: #f9c7c7;
+  --adm-chip-danger-text: #b92929;
+  --adm-chip-accent-bg: #e0ecfe;
+  --adm-chip-accent-border: #bdd4fb;
+  --adm-chip-accent-text: #1752bc;
+  --adm-chip-neutral-bg: #eef2fa;
+  --adm-chip-neutral-border: #d5dfef;
+  --adm-chip-neutral-text: #465b80;
+
+  --adm-input-bg: #eff3fa;
+  --adm-input-border: #d7e1f2;
+  --adm-input-text: #162642;
+  --adm-input-placeholder: #7a8da8;
+  --adm-focus-border: #1d64dc;
+  --adm-focus-ring: rgba(29, 100, 220, 0.16);
+  --adm-select-bg: #ffffff;
+  --adm-color-scheme: light;
+
+  --adm-modal-overlay: rgba(17, 36, 77, 0.45);
+  --adm-modal-bg: #ffffff;
+  --adm-modal-border: #dce5f5;
+  --adm-modal-head-bg: #f3f7fe;
+  --adm-modal-shadow: 0 32px 80px -24px rgba(17, 45, 110, 0.3);
+
+  --adm-logout-bg: rgba(255, 255, 255, 0.16);
+  --adm-logout-hover: rgba(255, 255, 255, 0.28);
+  --adm-logout-border: rgba(255, 255, 255, 0.32);
+  --adm-logout-text: #ffffff;
+
+  --adm-skel-bg: #d9e3f5;
+  --adm-skel-soft: #e8eef9;
+}
+
+/* ---------------- THEME 4: BURGUNDY GLASS (Image 4) ---------------- */
+[data-admin-theme="burgundy-glass"] {
+  --adm-bg: linear-gradient(135deg, #c9a7a8 0%, #e5d4d0 42%, #be9da1 78%, #8f6b70 100%);
+  --adm-bg-pattern:
+    radial-gradient(920px 520px at 14% 6%, rgba(255, 240, 232, 0.55), transparent 60%),
+    radial-gradient(820px 500px at 88% 12%, rgba(131, 35, 70, 0.16), transparent 60%),
+    radial-gradient(760px 460px at 78% 96%, rgba(93, 22, 48, 0.2), transparent 62%);
+  --adm-text: #341e24;
+  --adm-text-heading: #211015;
+  --adm-text-muted: #5d4048;
+  --adm-text-subtle: #7c5f67;
+
+  --adm-sidebar-bg: linear-gradient(180deg, rgba(112, 76, 82, 0.92) 0%, rgba(84, 52, 59, 0.94) 100%);
+  --adm-sidebar-text: #f7eceb;
+  --adm-sidebar-muted: rgba(242, 224, 222, 0.72);
+  --adm-sidebar-border: rgba(255, 255, 255, 0.22);
+  --adm-sidebar-divider: rgba(255, 255, 255, 0.14);
+  --adm-sidebar-hover: rgba(255, 255, 255, 0.12);
+  --adm-sidebar-card-bg: rgba(255, 255, 255, 0.1);
+  --adm-sidebar-card-border: rgba(255, 255, 255, 0.16);
+  --adm-sidebar-shadow: 0 24px 60px -20px rgba(56, 22, 34, 0.48);
+
+  --adm-brand-bg: #ffffff;
+  --adm-brand-text: #7c1f41;
+  --adm-brand-shadow: 0 8px 20px -8px rgba(45, 14, 26, 0.35);
+  --adm-accent: #822245;
+  --adm-accent-secondary: #f2c8ce;
+
+  --adm-nav-active-bg: #ffffff;
+  --adm-nav-active-text: #3d1d27;
+  --adm-nav-active-icon: #822245;
+  --adm-nav-active-shadow: 0 10px 24px -10px rgba(40, 12, 22, 0.38);
+
+  --adm-card-bg: rgba(255, 246, 244, 0.56);
+  --adm-card-border: rgba(255, 255, 255, 0.62);
+  --adm-card-shadow:
+    0 18px 42px -22px rgba(72, 28, 42, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --adm-card-backdrop: blur(22px) saturate(140%);
+  --adm-card-hover-shadow:
+    0 22px 48px -20px rgba(72, 28, 42, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --adm-card-hover-border: rgba(255, 255, 255, 0.82);
+
+  --adm-hero-bg: linear-gradient(125deg, #8b264a 0%, #6d1b39 54%, #4f1229 100%);
+  --adm-hero-text: #ffffff;
+  --adm-hero-muted: rgba(255, 232, 236, 0.84);
+  --adm-hero-accent: #ffd7df;
+  --adm-hero-border: rgba(255, 212, 222, 0.28);
+  --adm-hero-glow: rgba(255, 190, 205, 0.22);
+
+  --adm-kpi-hero-bg: rgba(255, 246, 244, 0.62);
+  --adm-kpi-hero-border: rgba(255, 255, 255, 0.68);
+  --adm-kpi-hero-text: #211015;
+  --adm-kpi-hero-muted: #5d4048;
+  --adm-kpi-hero-icon-bg: rgba(130, 34, 69, 0.14);
+  --adm-kpi-hero-icon-text: #7c1f41;
+  --adm-kpi-hero-shadow:
+    0 18px 42px -22px rgba(72, 28, 42, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+
+  --adm-kpi-rev-bg: linear-gradient(145deg, #882548 0%, #5e1731 100%);
+  --adm-kpi-rev-border: rgba(255, 212, 222, 0.28);
+  --adm-kpi-rev-text: #ffffff;
+  --adm-kpi-rev-muted: rgba(255, 232, 236, 0.86);
+  --adm-kpi-rev-icon-bg: rgba(255, 255, 255, 0.18);
+  --adm-kpi-rev-icon-text: #ffe1e7;
+  --adm-kpi-rev-shadow: 0 18px 36px -14px rgba(93, 22, 48, 0.55);
+
+  --adm-kpi-icon-primary-bg: rgba(130, 34, 69, 0.13);
+  --adm-kpi-icon-primary-text: #7d2042;
+  --adm-kpi-icon-success-bg: rgba(22, 130, 92, 0.14);
+  --adm-kpi-icon-success-text: #156649;
+  --adm-kpi-icon-info-bg: rgba(68, 92, 132, 0.14);
+  --adm-kpi-icon-info-text: #355078;
+  --adm-kpi-icon-danger-bg: rgba(185, 42, 68, 0.14);
+  --adm-kpi-icon-danger-text: #96223a;
+  --adm-kpi-icon-warning-bg: rgba(180, 114, 24, 0.15);
+  --adm-kpi-icon-warning-text: #8c550b;
+
+  --adm-val-success: #146347;
+  --adm-val-info: #314b73;
+  --adm-val-danger: #8f1d35;
+  --adm-val-warning: #804d08;
+
+  --adm-avatar-admin-bg: linear-gradient(135deg, #862447 0%, #5c1831 100%);
+  --adm-avatar-admin-text: #ffffff;
+  --adm-avatar-owner-bg: rgba(255, 255, 255, 0.72);
+  --adm-avatar-owner-text: #6e203c;
+
+  --adm-cta-bg: #1f1417;
+  --adm-cta-hover: #352026;
+  --adm-cta-text: #fff7f5;
+  --adm-cta-shadow: 0 12px 26px -12px rgba(24, 10, 16, 0.65);
+
+  --adm-link-bg: #7f2143;
+  --adm-link-hover: #641734;
+  --adm-link-text: #ffffff;
+  --adm-link-border: rgba(255, 210, 222, 0.35);
+
+  --adm-btn-sec-bg: rgba(255, 248, 246, 0.65);
+  --adm-btn-sec-hover: rgba(255, 250, 248, 0.9);
+  --adm-btn-sec-text: #3a1f28;
+  --adm-btn-sec-border: rgba(255, 255, 255, 0.72);
+
+  --adm-table-head-bg: rgba(110, 68, 78, 0.09);
+  --adm-table-head-text: #5a3c45;
+  --adm-table-row-hover: rgba(255, 255, 255, 0.42);
+  --adm-divider: rgba(110, 68, 78, 0.12);
+
+  --adm-chip-success-bg: rgba(22, 130, 92, 0.15);
+  --adm-chip-success-border: rgba(22, 130, 92, 0.28);
+  --adm-chip-success-text: #0f563c;
+  --adm-chip-warning-bg: rgba(196, 128, 28, 0.18);
+  --adm-chip-warning-border: rgba(196, 128, 28, 0.34);
+  --adm-chip-warning-text: #744405;
+  --adm-chip-info-bg: rgba(68, 92, 132, 0.15);
+  --adm-chip-info-border: rgba(68, 92, 132, 0.28);
+  --adm-chip-info-text: #2a4369;
+  --adm-chip-danger-bg: rgba(176, 36, 62, 0.16);
+  --adm-chip-danger-border: rgba(176, 36, 62, 0.3);
+  --adm-chip-danger-text: #831a30;
+  --adm-chip-accent-bg: rgba(130, 34, 69, 0.14);
+  --adm-chip-accent-border: rgba(130, 34, 69, 0.28);
+  --adm-chip-accent-text: #741d3d;
+  --adm-chip-neutral-bg: rgba(255, 250, 248, 0.62);
+  --adm-chip-neutral-border: rgba(255, 255, 255, 0.68);
+  --adm-chip-neutral-text: #4a2d36;
+
+  --adm-input-bg: rgba(255, 250, 249, 0.72);
+  --adm-input-border: rgba(130, 88, 96, 0.24);
+  --adm-input-text: #2a161c;
+  --adm-input-placeholder: #846970;
+  --adm-focus-border: #822245;
+  --adm-focus-ring: rgba(130, 34, 69, 0.18);
+  --adm-select-bg: #f9efed;
+  --adm-color-scheme: light;
+
+  --adm-modal-overlay: rgba(42, 18, 28, 0.52);
+  --adm-modal-bg: linear-gradient(155deg, rgba(252, 242, 240, 0.96) 0%, rgba(238, 221, 219, 0.97) 100%);
+  --adm-modal-border: rgba(255, 255, 255, 0.78);
+  --adm-modal-head-bg: rgba(255, 255, 255, 0.45);
+  --adm-modal-shadow: 0 36px 90px -24px rgba(56, 18, 32, 0.48);
+
+  --adm-logout-bg: rgba(255, 255, 255, 0.14);
+  --adm-logout-hover: rgba(220, 68, 96, 0.4);
+  --adm-logout-border: rgba(255, 255, 255, 0.24);
+  --adm-logout-text: #fff3f3;
+
+  --adm-skel-bg: rgba(255, 246, 244, 0.55);
+  --adm-skel-soft: rgba(255, 246, 244, 0.35);
+}
+
+/* ---- Core Semantic Layout Classes ---- */
+.admin-shell {
+  background: var(--adm-bg-pattern), var(--adm-bg);
+  background-attachment: fixed;
+  color: var(--adm-text);
+  transition: background-color 0.3s ease, color 0.25s ease;
+}
+
+.admin-sidebar {
+  background: var(--adm-sidebar-bg);
+  color: var(--adm-sidebar-text);
+  border-right: 1px solid var(--adm-sidebar-border);
+  box-shadow: var(--adm-sidebar-shadow);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  transition: background 0.3s ease, border-radius 0.3s ease, box-shadow 0.3s ease;
+}
+
+/* Theme 3: Cobalt Drive sweeping rounded right edge on desktop */
+@media (min-width: 1024px) {
+  [data-admin-theme="cobalt-drive"] .admin-sidebar {
+    border-top-right-radius: 34px;
+    border-bottom-right-radius: 34px;
+    border-right: none;
+  }
+
+  /* Theme 4: Burgundy Glass detached floating sidebar */
+  [data-admin-theme="burgundy-glass"] .admin-sidebar {
+    margin: 16px 0 16px 16px;
+    height: calc(100vh - 32px);
+    top: 16px;
+    border-radius: 28px;
+    border: 1px solid var(--adm-sidebar-border);
+  }
+}
+
+.admin-sidebar-divider {
+  border-color: var(--adm-sidebar-divider);
+}
+
+.admin-sidebar-muted {
+  color: var(--adm-sidebar-muted);
+}
+
+.admin-sidebar-panel {
+  background: var(--adm-sidebar-card-bg);
+  border: 1px solid var(--adm-sidebar-card-border);
+}
+
+.admin-brand-mark {
+  background: var(--adm-brand-bg);
+  color: var(--adm-brand-text);
+  box-shadow: var(--adm-brand-shadow);
+}
+
+.admin-nav-item {
+  color: var(--adm-sidebar-text);
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.admin-nav-item:hover {
+  background: var(--adm-sidebar-hover);
 }
 
 .admin-nav-active {
-  background: linear-gradient(120deg, var(--adm-nav-from) 0%, var(--adm-nav-to) 100%);
-  border: 1px solid var(--adm-nav-border);
-  box-shadow:
-    0 12px 28px -10px var(--adm-nav-shadow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  background: var(--adm-nav-active-bg);
+  color: var(--adm-nav-active-text);
+  box-shadow: var(--adm-nav-active-shadow);
+  position: relative;
 }
 
+.admin-nav-active svg {
+  color: var(--adm-nav-active-icon);
+}
+
+/* Theme 2: Slate Gold seamless cutout active pill blending into canvas */
+@media (min-width: 1024px) {
+  [data-admin-theme="slate-gold"] .admin-nav-active {
+    border-top-left-radius: 9999px;
+    border-bottom-left-radius: 9999px;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    margin-right: -12px;
+    padding-right: 26px;
+  }
+
+  [data-admin-theme="slate-gold"] .admin-nav-active::before,
+  [data-admin-theme="slate-gold"] .admin-nav-active::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    width: 18px;
+    height: 18px;
+    background: transparent;
+    pointer-events: none;
+  }
+
+  [data-admin-theme="slate-gold"] .admin-nav-active::before {
+    top: -18px;
+    border-bottom-right-radius: 18px;
+    box-shadow: 6px 6px 0 6px #e5ecee;
+  }
+
+  [data-admin-theme="slate-gold"] .admin-nav-active::after {
+    bottom: -18px;
+    border-top-right-radius: 18px;
+    box-shadow: 6px -6px 0 6px #e5ecee;
+  }
+}
+
+.admin-logout-btn {
+  background: var(--adm-logout-bg);
+  border: 1px solid var(--adm-logout-border);
+  color: var(--adm-logout-text);
+}
+
+.admin-logout-btn:hover {
+  background: var(--adm-logout-hover);
+}
+
+/* ---- Cards, Hero & Featured KPIs ---- */
+.admin-card {
+  background: var(--adm-card-bg);
+  border: 1px solid var(--adm-card-border);
+  box-shadow: var(--adm-card-shadow);
+  backdrop-filter: var(--adm-card-backdrop);
+  -webkit-backdrop-filter: var(--adm-card-backdrop);
+}
+
+.admin-card-hover {
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.admin-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: var(--adm-card-hover-border);
+  box-shadow: var(--adm-card-hover-shadow);
+}
+
+.admin-hero {
+  background: var(--adm-hero-bg);
+  border: 1px solid var(--adm-hero-border);
+  color: var(--adm-hero-text);
+  box-shadow: var(--adm-card-shadow);
+  backdrop-filter: var(--adm-card-backdrop);
+  -webkit-backdrop-filter: var(--adm-card-backdrop);
+}
+
+.admin-hero-muted {
+  color: var(--adm-hero-muted);
+}
+
+.admin-hero-accent {
+  color: var(--adm-hero-accent);
+}
+
+.admin-hero-glow {
+  background: var(--adm-hero-glow);
+}
+
+/* Inside Burgundy Glass hero, make CTA a crisp white pill matching reference Image 4 */
+[data-admin-theme="burgundy-glass"] .admin-hero .admin-cta {
+  background: #ffffff;
+  color: #5a162f;
+  box-shadow: 0 12px 24px -10px rgba(32, 8, 18, 0.45);
+}
+[data-admin-theme="burgundy-glass"] .admin-hero .admin-cta:hover:not(:disabled) {
+  background: #fff3f5;
+}
+
+.admin-kpi-hero {
+  background: var(--adm-kpi-hero-bg);
+  border: 1px solid var(--adm-kpi-hero-border);
+  color: var(--adm-kpi-hero-text);
+  box-shadow: var(--adm-kpi-hero-shadow);
+  backdrop-filter: var(--adm-card-backdrop);
+  -webkit-backdrop-filter: var(--adm-card-backdrop);
+}
+
+.admin-kpi-hero-muted {
+  color: var(--adm-kpi-hero-muted);
+}
+
+.admin-kpi-hero-icon {
+  background: var(--adm-kpi-hero-icon-bg);
+  color: var(--adm-kpi-hero-icon-text);
+}
+
+.admin-kpi-rev {
+  background: var(--adm-kpi-rev-bg);
+  border: 1px solid var(--adm-kpi-rev-border);
+  color: var(--adm-kpi-rev-text);
+  box-shadow: var(--adm-kpi-rev-shadow);
+  backdrop-filter: var(--adm-card-backdrop);
+  -webkit-backdrop-filter: var(--adm-card-backdrop);
+}
+
+.admin-kpi-rev-muted {
+  color: var(--adm-kpi-rev-muted);
+}
+
+.admin-kpi-rev-icon {
+  background: var(--adm-kpi-rev-icon-bg);
+  color: var(--adm-kpi-rev-icon-text);
+}
+
+.admin-kpi-icon-primary { background: var(--adm-kpi-icon-primary-bg); color: var(--adm-kpi-icon-primary-text); }
+.admin-kpi-icon-success { background: var(--adm-kpi-icon-success-bg); color: var(--adm-kpi-icon-success-text); }
+.admin-kpi-icon-info    { background: var(--adm-kpi-icon-info-bg);    color: var(--adm-kpi-icon-info-text); }
+.admin-kpi-icon-danger  { background: var(--adm-kpi-icon-danger-bg);  color: var(--adm-kpi-icon-danger-text); }
+.admin-kpi-icon-warning { background: var(--adm-kpi-icon-warning-bg); color: var(--adm-kpi-icon-warning-text); }
+
+.admin-val-success { color: var(--adm-val-success); }
+.admin-val-info    { color: var(--adm-val-info); }
+.admin-val-danger  { color: var(--adm-val-danger); }
+.admin-val-warning { color: var(--adm-val-warning); }
+
+.admin-avatar-admin {
+  background: var(--adm-avatar-admin-bg);
+  color: var(--adm-avatar-admin-text);
+}
+
+.admin-avatar-owner {
+  background: var(--adm-avatar-owner-bg);
+  color: var(--adm-avatar-owner-text);
+}
+
+/* ---- Typography & Borders ---- */
+.admin-text         { color: var(--adm-text); }
+.admin-text-heading { color: var(--adm-text-heading); }
+.admin-text-muted   { color: var(--adm-text-muted); }
+.admin-text-subtle  { color: var(--adm-text-subtle); }
+.admin-accent-text  { color: var(--adm-accent); }
+.admin-border       { border-color: var(--adm-divider); }
+
+.admin-divide > :not(:first-child) {
+  border-top: 1px solid var(--adm-divider);
+}
+
+/* ---- Tables ---- */
+.admin-table-head {
+  background: var(--adm-table-head-bg);
+  color: var(--adm-table-head-text);
+  border-bottom: 1px solid var(--adm-divider);
+}
+
+.admin-table-row {
+  transition: background-color 0.16s ease;
+}
+
+.admin-table-row:hover {
+  background: var(--adm-table-row-hover);
+}
+
+/* ---- Buttons ---- */
 .admin-cta {
-  background: linear-gradient(120deg, var(--adm-cta-from) 0%, var(--adm-cta-mid) 50%, var(--adm-cta-from) 100%);
-  background-size: 200% auto;
+  background: var(--adm-cta-bg);
   color: var(--adm-cta-text);
-  box-shadow:
-    0 14px 34px -10px var(--adm-cta-shadow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  transition: all 0.25s ease;
+  box-shadow: var(--adm-cta-shadow);
+  transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .admin-cta:hover:not(:disabled) {
-  background-position: right center;
+  background: var(--adm-cta-hover);
   transform: translateY(-1px);
-  box-shadow:
-    0 18px 40px -10px var(--adm-cta-shadow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.68);
 }
 
-.admin-modal-glass {
-  background: linear-gradient(160deg, var(--adm-modal-from) 0%, var(--adm-modal-to) 100%);
-  backdrop-filter: blur(28px) saturate(160%);
-  -webkit-backdrop-filter: blur(28px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow:
-    0 36px 90px -20px rgba(0, 0, 0, 0.9),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+.admin-btn-link {
+  background: var(--adm-link-bg);
+  color: var(--adm-link-text);
+  border: 1px solid var(--adm-link-border);
+  transition: background-color 0.18s ease, transform 0.18s ease;
 }
 
+.admin-btn-link:hover {
+  background: var(--adm-link-hover);
+  transform: translateY(-1px);
+}
+
+.admin-btn-sec {
+  background: var(--adm-btn-sec-bg);
+  color: var(--adm-btn-sec-text);
+  border: 1px solid var(--adm-btn-sec-border);
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.admin-btn-sec:hover {
+  background: var(--adm-btn-sec-hover);
+}
+
+.admin-filter-active {
+  background: var(--adm-cta-bg);
+  color: var(--adm-cta-text);
+  border: 1px solid transparent;
+  box-shadow: var(--adm-cta-shadow);
+}
+
+[data-admin-theme="bitepoint"] .admin-filter-active {
+  background: #0f6960;
+  color: #ffffff;
+  box-shadow: 0 8px 18px -10px rgba(15, 105, 96, 0.55);
+}
+
+/* ---- Semantic Chips / Badges ---- */
+.admin-chip-success { background: var(--adm-chip-success-bg); border: 1px solid var(--adm-chip-success-border); color: var(--adm-chip-success-text); }
+.admin-chip-warning { background: var(--adm-chip-warning-bg); border: 1px solid var(--adm-chip-warning-border); color: var(--adm-chip-warning-text); }
+.admin-chip-info    { background: var(--adm-chip-info-bg);    border: 1px solid var(--adm-chip-info-border);    color: var(--adm-chip-info-text); }
+.admin-chip-danger  { background: var(--adm-chip-danger-bg);  border: 1px solid var(--adm-chip-danger-border);  color: var(--adm-chip-danger-text); }
+.admin-chip-accent  { background: var(--adm-chip-accent-bg);  border: 1px solid var(--adm-chip-accent-border);  color: var(--adm-chip-accent-text); }
+.admin-chip-neutral { background: var(--adm-chip-neutral-bg); border: 1px solid var(--adm-chip-neutral-border); color: var(--adm-chip-neutral-text); }
+
+/* ---- Inputs & Modals ---- */
 .admin-input {
-  color-scheme: dark;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  color: #f8fafc;
+  color-scheme: var(--adm-color-scheme);
+  background: var(--adm-input-bg);
+  border: 1px solid var(--adm-input-border);
+  color: var(--adm-input-text);
   transition: all 0.2s ease;
 }
 
 .admin-input::placeholder {
-  color: rgba(148, 163, 184, 0.72);
-}
-
-.admin-input:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.085);
-  border-color: rgba(255, 255, 255, 0.22);
+  color: var(--adm-input-placeholder);
 }
 
 .admin-input:focus {
   outline: none;
-  background: rgba(255, 255, 255, 0.1);
   border-color: var(--adm-focus-border);
   box-shadow: 0 0 0 4px var(--adm-focus-ring);
 }
 
 .admin-input option {
   background-color: var(--adm-select-bg);
-  color: #f8fafc;
+  color: var(--adm-input-text);
+}
+
+.admin-modal-overlay {
+  background: var(--adm-modal-overlay);
+}
+
+.admin-modal {
+  background: var(--adm-modal-bg);
+  border: 1px solid var(--adm-modal-border);
+  box-shadow: var(--adm-modal-shadow);
+  color: var(--adm-text);
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+}
+
+.admin-modal-head {
+  background: var(--adm-modal-head-bg);
+  border-bottom: 1px solid var(--adm-divider);
+}
+
+.admin-skel-block {
+  background: var(--adm-skel-bg);
+}
+
+.admin-skel-soft {
+  background: var(--adm-skel-soft);
 }
 
 @media print {

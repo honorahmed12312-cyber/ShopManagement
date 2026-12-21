@@ -5,19 +5,12 @@ import Link from 'next/link';
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
-  Building2,
   CheckCircle2,
   Eye,
   EyeOff,
-  Lock,
-  Mail,
-  MapPin,
-  Phone,
+  Loader2,
   ShieldCheck,
   Store,
-  Tag,
-  User,
 } from 'lucide-react';
 
 type Lang = 'en' | 'ur';
@@ -92,394 +85,496 @@ export default function RegisterPage() {
     }
   }
 
+  const langToggleLight = (
+    <div className="inline-flex items-center rounded-full bg-white/50 border border-white/75 p-0.5 gap-0.5 shrink-0 shadow-xs">
+      <button
+        type="button"
+        onClick={() => switchLang('en')}
+        className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold cursor-pointer transition ${
+          lang === 'en'
+            ? 'bg-[#111318] text-white shadow-xs'
+            : 'text-[#1e222a] hover:text-black'
+        }`}
+      >
+        EN
+      </button>
+      <button
+        type="button"
+        onClick={() => switchLang('ur')}
+        className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold font-urdu cursor-pointer transition ${
+          lang === 'ur'
+            ? 'bg-[#111318] text-white shadow-xs'
+            : 'text-[#1e222a] hover:text-black'
+        }`}
+      >
+        اردو
+      </button>
+    </div>
+  );
+
   return (
-    <main className="relative min-h-screen lg:h-screen w-full overflow-hidden bg-[#050a14] text-white flex items-center justify-center">
-      {/* Cinematic Real-World Backdrop */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+    <main className="relative min-h-[100dvh] lg:h-[100dvh] w-full overflow-x-hidden lg:overflow-hidden flex items-center justify-center p-3 sm:p-5 lg:p-4 bg-[#1d2026]">
+      {/* Matching Full-bleed Sunlit Penthouse Sunset Background */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <img
-          src="/login-hero.jpg"
-          alt="Modern retail store counter at dusk"
-          className="h-full w-full object-cover object-left lg:object-center login-ken-burns"
+          src="/login-glass-bg.jpg"
+          alt="Modern sunlit penthouse living room overlooking city hills at sunset"
+          className="h-full w-full object-cover object-[55%_center] sm:object-center login-ken-burns"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#040914]/65 via-[#060d1c]/65 to-[#040812]/94" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#030710]/92 via-transparent to-[#040914]/50" />
-        <div className="absolute -top-24 left-[18%] h-80 w-80 rounded-full bg-amber-400/14 blur-[110px]" />
-        <div className="absolute -bottom-32 right-[12%] h-96 w-96 rounded-full bg-emerald-500/12 blur-[120px]" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_38%,rgba(2,6,14,0.72)_100%)]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-900/20 via-transparent to-stone-900/30" />
       </div>
 
-      {/* Single Viewport Content Grid */}
-      <div className="relative z-10 w-full max-w-[1320px] mx-auto px-4 sm:px-8 lg:px-12 py-5 lg:py-0 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
-        {/* Left Editorial Hero Column */}
-        <section className="hidden lg:flex lg:col-span-5 flex-col justify-between h-[560px] pr-4">
-          <div className="login-reveal flex items-center gap-3 w-fit rounded-full bg-white/[0.08] backdrop-blur-xl border border-white/15 px-4 py-2 shadow-lg">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 flex items-center justify-center shadow-[0_0_20px_rgba(251,191,36,0.45)]">
-              <Store className="w-4 h-4 text-[#0a1220]" />
+      {/* Responsive Liquid-Glass Split Register Card — Zero scroll on laptops */}
+      <div className="login-reveal liquid-glass-shell relative z-10 w-full max-w-[480px] sm:max-w-[580px] lg:max-w-[1020px] lg:max-h-[calc(100dvh-2rem)] rounded-[24px] sm:rounded-[30px] p-1.5 sm:p-2 grid grid-cols-1 lg:grid-cols-[0.84fr_1.16fr] gap-1.5 sm:gap-2 overflow-hidden">
+        <div className="pointer-events-none absolute -top-28 -left-24 w-72 h-72 rounded-full bg-white/30 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 right-8 w-64 h-64 rounded-full bg-amber-100/25 blur-3xl" />
+
+        {/* SHOWCASE PANEL (Below form on mobile/tablet, Left column on desktop) */}
+        <section className="order-2 lg:order-1 liquid-glass-left relative z-10 rounded-[19px] sm:rounded-[24px] p-5 sm:p-6 lg:p-7 flex flex-col justify-between text-white min-w-0">
+          {/* Desktop Brand Header */}
+          <div className="hidden lg:flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-full bg-white text-[#121418] flex items-center justify-center shadow-[0_6px_18px_-4px_rgba(0,0,0,0.3)] shrink-0">
+                <Store className="w-4 h-4" />
+              </div>
+              <span className="text-[14.5px] xl:text-[15px] font-bold tracking-tight text-white drop-shadow-sm truncate">
+                Hisab Portal
+              </span>
             </div>
-            <span className="text-xs font-bold tracking-[0.18em] uppercase text-white/95">
-              Hisab Portal
-            </span>
+
+            <div className="inline-flex items-center rounded-full liquid-glass-pill p-0.5 gap-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => switchLang('en')}
+                className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold cursor-pointer transition ${
+                  lang === 'en'
+                    ? 'bg-white text-[#121418] shadow-sm'
+                    : 'text-white/90 hover:text-white'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => switchLang('ur')}
+                className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold font-urdu cursor-pointer transition ${
+                  lang === 'ur'
+                    ? 'bg-white text-[#121418] shadow-sm'
+                    : 'text-white/90 hover:text-white'
+                }`}
+              >
+                اردو
+              </button>
+            </div>
           </div>
 
-          <div className="space-y-4 max-w-md login-reveal-delay-1">
-            <p className={`text-amber-300/95 font-semibold ${isUr ? 'font-urdu text-lg' : 'text-xs uppercase tracking-[0.22em]'}`}>
-              {isUr ? 'نئی دکان رجسٹریشن' : 'Shop Onboarding'}
-            </p>
-            <h1
-              className={`font-extrabold leading-[1.08] tracking-tight text-white drop-shadow-[0_12px_35px_rgba(0,0,0,0.65)] ${
-                isUr ? 'font-urdu text-4xl leading-[1.35]' : 'text-4xl xl:text-[2.9rem]'
-              }`}
-            >
-              {isUr ? (
-                <>
-                  اپنی دکان کو{' '}
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-300 to-yellow-400">
-                    ڈیجیٹل
-                  </span>{' '}
-                  بنائیں۔
-                </>
-              ) : (
-                <>
-                  Bring your shop{' '}
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-300 to-yellow-400">
-                    online
-                  </span>
-                  .
-                </>
-              )}
-            </h1>
-            <p className={`text-slate-200/85 leading-relaxed ${isUr ? 'font-urdu text-base' : 'text-sm'}`}>
-              {isUr
-                ? 'فارم مکمل کریں۔ سیکیورٹی کے لیے آپ کا اکاؤنٹ پہلے inactive رہے گا — ایڈمن کی منظوری کے بعد آپ ای میل سے لاگ ان کر سکیں گے۔'
-                : 'Submit your shop details in seconds. For security, new accounts stay inactive until the Super Admin approves and activates them.'}
-            </p>
-          </div>
+          {/* Copy */}
+          <div className="lg:mt-auto lg:pt-8 space-y-3.5" dir={isUr ? 'rtl' : 'ltr'}>
+            <div className="space-y-2.5">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full liquid-glass-pill px-3 py-1 text-[11px] font-semibold text-white/95 shadow-sm ${
+                  isUr ? 'font-urdu' : ''
+                }`}
+              >
+                <span>{isUr ? 'نئی دکان رجسٹریشن' : 'Shop onboarding'}</span>
+                <span aria-hidden="true">✨</span>
+              </span>
 
-          <div className="login-reveal-delay-2 flex items-center gap-3 rounded-2xl bg-[#07101f]/60 backdrop-blur-xl border border-white/12 px-4 py-3 max-w-md">
-            <ShieldCheck className="w-5 h-5 text-emerald-300 shrink-0" />
-            <div className="text-xs text-slate-200/90 leading-snug">
-              <div className="font-bold text-white">Verified Access Only</div>
-              <div className="text-slate-400 text-[11px] mt-0.5">
-                Every new account is reviewed before activation.
+              <h1
+                className={`font-bold text-white drop-shadow-[0_4px_18px_rgba(0,0,0,0.28)] ${
+                  isUr
+                    ? 'font-urdu text-2xl sm:text-3xl leading-[1.35]'
+                    : 'text-[1.55rem] sm:text-[1.95rem] lg:text-[2.15rem] xl:text-[2.35rem] leading-[1.1] tracking-[-0.025em]'
+                }`}
+              >
+                {isUr ? 'اپنی دکان کو ڈیجیٹل بنائیں' : 'Bring your shop online'}
+              </h1>
+
+              <p
+                className={`text-white/90 leading-relaxed drop-shadow-[0_2px_10px_rgba(0,0,0,0.28)] ${
+                  isUr ? 'font-urdu text-xs sm:text-sm' : 'text-xs sm:text-[13px]'
+                }`}
+              >
+                {isUr
+                  ? 'چند سیکنڈ میں اپنی دکان رجسٹر کریں۔ سیکیورٹی کے لیے نیا اکاؤنٹ ایڈمن کی منظوری تک inactive رہتا ہے۔'
+                  : 'Submit your shop details in seconds. For security, new accounts stay inactive until approved by the Super Admin.'}
+              </p>
+            </div>
+
+            {/* Verified Access Frosted Card */}
+            <div className="liquid-glass-mini rounded-2xl p-3 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-xl bg-white/90 text-[#121418] flex items-center justify-center shrink-0 shadow-xs">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <div className="text-[11.5px] leading-snug min-w-0">
+                <div className={`font-bold text-white ${isUr ? 'font-urdu' : ''}`}>
+                  {isUr ? 'محفوظ تصدیق شدہ رسائی' : 'Verified access only'}
+                </div>
+                <div className={`text-white/80 text-[10.5px] ${isUr ? 'font-urdu' : ''}`}>
+                  {isUr
+                    ? 'ہر اکاؤنٹ ایکٹیویشن سے پہلے چیک کیا جاتا ہے۔'
+                    : 'Every shop is reviewed before activation.'}
+                </div>
+              </div>
+            </div>
+
+            {/* Compact Steps */}
+            <div className="grid grid-cols-3 gap-2 pt-0.5">
+              <div className="liquid-glass-mini rounded-xl px-2.5 py-2 text-center">
+                <div className="text-xs font-bold text-white">01</div>
+                <div className={`text-[10px] text-white/80 mt-0.5 ${isUr ? 'font-urdu' : ''}`}>
+                  {isUr ? 'رجسٹر' : 'Submit'}
+                </div>
+              </div>
+              <div className="liquid-glass-mini rounded-xl px-2.5 py-2 text-center">
+                <div className="text-xs font-bold text-white">02</div>
+                <div className={`text-[10px] text-white/80 mt-0.5 ${isUr ? 'font-urdu' : ''}`}>
+                  {isUr ? 'منظوری' : 'Approve'}
+                </div>
+              </div>
+              <div className="liquid-glass-mini rounded-xl px-2.5 py-2 text-center">
+                <div className="text-xs font-bold text-white">03</div>
+                <div className={`text-[10px] text-white/80 mt-0.5 ${isUr ? 'font-urdu' : ''}`}>
+                  {isUr ? 'لاگ ان' : 'Start'}
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Right Floating Smoked-Glass Register Card */}
-        <section className="lg:col-span-7 flex justify-center lg:justify-end">
-          <div className="login-reveal login-glass-panel w-full max-w-[600px] rounded-[28px] p-5 sm:p-7 relative overflow-hidden">
-            <div className="pointer-events-none absolute -top-24 -right-24 w-56 h-56 rounded-full bg-amber-300/12 blur-3xl" />
+        {/* FORM PANEL (First above the fold on mobile/tablet, Right column on desktop) */}
+        <section className="order-1 lg:order-2 relative z-10 rounded-[19px] sm:rounded-[24px] px-4 py-5 sm:px-6 sm:py-5 lg:px-7 lg:py-5 flex flex-col justify-center bg-gradient-to-br from-white/44 via-white/28 to-white/18 min-w-0 overflow-y-auto">
+          {/* Mobile / Tablet Header */}
+          <div className="flex lg:hidden items-center justify-between gap-2 mb-3.5 pb-3 border-b border-black/10">
+            <div className="inline-flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-[#111318] text-white flex items-center justify-center shadow-sm shrink-0">
+                <Store className="w-4 h-4" />
+              </div>
+              <span className="text-sm font-bold tracking-tight text-[#111318] truncate">
+                Hisab Portal
+              </span>
+            </div>
+            {langToggleLight}
+          </div>
 
-            <div className="relative z-10">
-              {/* Top Bar */}
-              <div className="flex items-center justify-between mb-4">
+          <div className="w-full max-w-[520px] mx-auto">
+            {submitted ? (
+              /* Pending Activation Confirmation State */
+              <div className="py-5 text-center space-y-4">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-600/15 border border-emerald-700/25 flex items-center justify-center">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-800" />
+                </div>
+                <div className="space-y-1.5 max-w-md mx-auto">
+                  <h2
+                    className={`text-2xl font-bold tracking-tight text-[#111318] ${
+                      isUr ? 'font-urdu' : ''
+                    }`}
+                  >
+                    {isUr ? 'رجسٹریشن مکمل ہو گئی!' : 'Registration submitted!'}
+                  </h2>
+                  <p
+                    className={`text-xs sm:text-[13px] text-[#262a33] leading-relaxed ${
+                      isUr ? 'font-urdu' : ''
+                    }`}
+                  >
+                    {isUr
+                      ? 'آپ کا اکاؤنٹ فی الحال inactive ہے۔ جب ایڈمن آپ کے اکاؤنٹ کو active کرے گا تب آپ اپنی ای میل سے لاگ ان کر سکیں گے۔'
+                      : 'Your account is currently inactive and pending Admin approval. Once activated, you can sign in using your email address.'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-white/45 border border-white/75 p-3.5 max-w-sm mx-auto text-left space-y-1.5 text-xs text-[#181b22]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#4b515f] font-medium">Name</span>
+                    <span className="font-bold truncate">{submitted.fullName}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#4b515f] font-medium">Login Email</span>
+                    <span className="font-bold truncate">{submitted.email}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#4b515f] font-medium">Shop</span>
+                    <span className="font-bold truncate">{submitted.shopName}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-black/10">
+                    <span className="text-[#4b515f] font-medium">Status</span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-700/25 text-amber-950 font-bold text-[10.5px]">
+                      Inactive • Pending Approval
+                    </span>
+                  </div>
+                </div>
+
                 <Link
                   href="/login"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-amber-300 transition"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#0e0f12] hover:bg-[#1f2228] text-white text-sm font-semibold shadow-[0_14px_28px_-12px_rgba(0,0,0,0.65)] transition"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <ArrowLeft className="w-4 h-4" />
                   <span className={isUr ? 'font-urdu' : ''}>
-                    {isUr ? 'واپس لاگ ان' : 'Back to Sign In'}
+                    {isUr ? 'لاگ ان پیج پر جائیں' : 'Go to Sign In'}
                   </span>
                 </Link>
-
-                <div className="inline-flex items-center rounded-xl bg-white/[0.07] border border-white/12 p-0.5 gap-0.5">
-                  <button
-                    type="button"
-                    onClick={() => switchLang('en')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition ${
-                      lang === 'en'
-                        ? 'bg-white text-[#0a1220] shadow-sm'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    EN
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => switchLang('ur')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold font-urdu cursor-pointer transition ${
-                      lang === 'ur'
-                        ? 'bg-white text-[#0a1220] shadow-sm'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    اردو
-                  </button>
-                </div>
               </div>
-
-              {submitted ? (
-                /* Pending Activation Confirmation State */
-                <div className="py-8 text-center space-y-5">
-                  <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shadow-[0_0_40px_rgba(16,185,129,0.28)]">
-                    <CheckCircle2 className="w-9 h-9 text-emerald-300" />
-                  </div>
-                  <div className="space-y-2 max-w-md mx-auto">
-                    <h2 className={`text-2xl font-extrabold text-white ${isUr ? 'font-urdu' : ''}`}>
-                      {isUr ? 'رجسٹریشن مکمل ہو گئی!' : 'Registration Submitted!'}
+            ) : (
+              <>
+                {/* Compact Header */}
+                <div className="flex items-start justify-between gap-2 mb-3" dir={isUr ? 'rtl' : 'ltr'}>
+                  <div>
+                    <h2
+                      className={`text-[22px] sm:text-[26px] font-bold tracking-[-0.025em] text-[#111318] leading-tight ${
+                        isUr ? 'font-urdu' : ''
+                      }`}
+                    >
+                      {isUr ? 'نیا اکاؤنٹ بنائیں' : 'Create shop account'}
                     </h2>
-                    <p className={`text-sm text-slate-300/90 leading-relaxed ${isUr ? 'font-urdu' : ''}`}>
+                    <p
+                      className={`text-[11.5px] sm:text-xs text-[#2b303b] mt-0.5 ${
+                        isUr ? 'font-urdu' : ''
+                      }`}
+                    >
                       {isUr
-                        ? 'آپ کا اکاؤنٹ فی الحال inactive ہے۔ جب ایڈمن آپ کے اکاؤنٹ کو active کرے گا تب آپ اپنی ای میل سے لاگ ان کر سکیں گے۔'
-                        : 'Your account is currently inactive and pending Admin approval. Once activated, you can sign in using your email address.'}
+                        ? 'ایڈمن کی منظوری کے بعد آپ ای میل سے لاگ ان کر سکیں گے'
+                        : 'Pending Super Admin approval before first login'}
                     </p>
                   </div>
-
-                  <div className="rounded-2xl bg-white/[0.05] border border-white/12 p-4 max-w-sm mx-auto text-left space-y-2 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-400">Name</span>
-                      <span className="font-bold text-white truncate">{submitted.fullName}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-400">Login Email</span>
-                      <span className="font-bold text-amber-300 truncate">{submitted.email}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-400">Shop</span>
-                      <span className="font-bold text-white truncate">{submitted.shopName}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10">
-                      <span className="text-slate-400">Status</span>
-                      <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/35 text-amber-200 font-bold text-[10.5px]">
-                        Inactive • Pending Approval
-                      </span>
-                    </div>
-                  </div>
-
                   <Link
                     href="/login"
-                    className="login-cta inline-flex items-center justify-center gap-2 px-7 py-3 rounded-2xl text-[#091220] text-sm font-extrabold"
+                    className="liquid-glass-outline-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#121418] shrink-0"
                   >
-                    <ArrowLeft className="w-4 h-4" />
+                    <ArrowLeft className="w-3 h-3" />
                     <span className={isUr ? 'font-urdu' : ''}>
-                      {isUr ? 'لاگ ان پیج پر جائیں' : 'Go to Sign In'}
+                      {isUr ? 'لاگ ان' : 'Sign in'}
                     </span>
                   </Link>
                 </div>
-              ) : (
-                <>
-                  {/* Heading */}
-                  <div className="mb-4" dir={isUr ? 'rtl' : 'ltr'}>
-                    <h2 className={`text-xl sm:text-2xl font-extrabold tracking-tight text-white ${isUr ? 'font-urdu' : ''}`}>
-                      {isUr ? 'نیا اکاؤنٹ بنائیں' : 'Create Shop Account'}
-                    </h2>
-                    <p className={`text-xs text-slate-300/80 mt-0.5 ${isUr ? 'font-urdu' : ''}`}>
-                      {isUr
-                        ? 'ایڈمن کی منظوری کے بعد آپ ای میل سے لاگ ان کر سکیں گے'
-                        : 'Accounts remain inactive until approved by the Super Admin'}
-                    </p>
+
+                <form onSubmit={handleSubmit} className="space-y-2.5">
+                  {error && (
+                    <div className="flex items-start gap-2 rounded-xl bg-rose-600/15 border border-rose-700/25 px-3 py-2 text-xs font-medium text-rose-950 backdrop-blur-sm">
+                      <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-rose-700" />
+                      <span className="break-words min-w-0">{error}</span>
+                    </div>
+                  )}
+
+                  {/* Row 1: Full Name & Email */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label
+                        htmlFor="fullName"
+                        dir={isUr ? 'rtl' : 'ltr'}
+                        className={`block text-[11.5px] font-semibold text-[#181b22] mb-1 ${
+                          isUr ? 'font-urdu text-right' : ''
+                        }`}
+                      >
+                        {isUr ? 'مکمل نام *' : 'Full name *'}
+                      </label>
+                      <input
+                        id="fullName"
+                        type="text"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Bilal Ahmed"
+                        className="liquid-glass-input w-full px-3 py-2 rounded-xl text-base sm:text-sm font-medium"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="regEmail"
+                        dir={isUr ? 'rtl' : 'ltr'}
+                        className={`block text-[11.5px] font-semibold text-[#181b22] mb-1 ${
+                          isUr ? 'font-urdu text-right' : ''
+                        }`}
+                      >
+                        {isUr ? 'ای میل ایڈریس *' : 'Email address *'}
+                      </label>
+                      <input
+                        id="regEmail"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="liquid-glass-input w-full px-3 py-2 rounded-xl text-base sm:text-sm font-medium"
+                      />
+                    </div>
                   </div>
 
-                  <form onSubmit={handleSubmit} className="space-y-3">
-                    {error && (
-                      <div className="flex items-start gap-2 rounded-xl bg-rose-500/15 border border-rose-400/35 px-3.5 py-2.5 text-xs text-rose-100">
-                        <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-rose-300" />
-                        <span>{error}</span>
-                      </div>
-                    )}
-
-                    {/* Row 1: Full Name & Email */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label
-                          htmlFor="fullName"
-                          className={`block text-[11px] font-semibold text-slate-200 mb-1 ${isUr ? 'font-urdu text-right' : 'uppercase tracking-wider'}`}
-                        >
-                          {isUr ? 'مکمل نام *' : 'Full Name *'}
-                        </label>
-                        <div className="relative group">
-                          <User className="w-4 h-4 text-slate-400 group-focus-within:text-amber-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            id="fullName"
-                            type="text"
-                            required
-                            value={fullName}
-                            onChange={(e) => setFullName(e.target.value)}
-                            placeholder="e.g. Bilal Ahmed"
-                            className="login-input w-full pl-9 pr-3 py-2.5 rounded-xl text-sm font-medium text-white placeholder:text-slate-400/70 focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="regEmail"
-                          className={`block text-[11px] font-semibold text-slate-200 mb-1 ${isUr ? 'font-urdu text-right' : 'uppercase tracking-wider'}`}
-                        >
-                          {isUr ? 'ای میل ایڈریس *' : 'Email Address *'}
-                        </label>
-                        <div className="relative group">
-                          <Mail className="w-4 h-4 text-slate-400 group-focus-within:text-amber-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            id="regEmail"
-                            type="email"
-                            required
-                            autoComplete="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            placeholder="you@example.com"
-                            className="login-input w-full pl-9 pr-3 py-2.5 rounded-xl text-sm font-medium text-white placeholder:text-slate-400/70 focus:outline-none"
-                          />
-                        </div>
-                      </div>
+                  {/* Row 2: Phone & Password */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label
+                        htmlFor="phone"
+                        dir={isUr ? 'rtl' : 'ltr'}
+                        className={`block text-[11.5px] font-semibold text-[#181b22] mb-1 ${
+                          isUr ? 'font-urdu text-right' : ''
+                        }`}
+                      >
+                        {isUr ? 'فون نمبر *' : 'Phone number *'}
+                      </label>
+                      <input
+                        id="phone"
+                        type="text"
+                        required
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="03001234567"
+                        className="liquid-glass-input w-full px-3 py-2 rounded-xl text-base sm:text-sm font-medium"
+                      />
                     </div>
 
-                    {/* Row 2: Phone / Username & Password */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label
-                          htmlFor="phone"
-                          className={`block text-[11px] font-semibold text-slate-200 mb-1 ${isUr ? 'font-urdu text-right' : 'uppercase tracking-wider'}`}
+                    <div>
+                      <label
+                        htmlFor="regPassword"
+                        dir={isUr ? 'rtl' : 'ltr'}
+                        className={`block text-[11.5px] font-semibold text-[#181b22] mb-1 ${
+                          isUr ? 'font-urdu text-right' : ''
+                        }`}
+                      >
+                        {isUr ? 'پاسورڈ * (کم از کم 6)' : 'Password * (min 6)'}
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="regPassword"
+                          type={showPassword ? 'text' : 'password'}
+                          required
+                          minLength={6}
+                          autoComplete="new-password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Min 6 characters"
+                          className="liquid-glass-input w-full pl-3 pr-10 py-2 rounded-xl text-base sm:text-sm font-medium"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#2c313c] hover:text-black hover:bg-white/45 transition cursor-pointer"
                         >
-                          {isUr ? 'فون نمبر *' : 'Phone Number *'}
-                        </label>
-                        <div className="relative group">
-                          <Phone className="w-4 h-4 text-slate-400 group-focus-within:text-amber-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            id="phone"
-                            type="text"
-                            required
-                            value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
-                            placeholder="03001234567"
-                            className="login-input w-full pl-9 pr-3 py-2.5 rounded-xl text-sm font-medium text-white placeholder:text-slate-400/70 focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="regPassword"
-                          className={`block text-[11px] font-semibold text-slate-200 mb-1 ${isUr ? 'font-urdu text-right' : 'uppercase tracking-wider'}`}
-                        >
-                          {isUr ? 'پاسورڈ * (کم از کم 6)' : 'Password * (min 6)'}
-                        </label>
-                        <div className="relative group">
-                          <Lock className="w-4 h-4 text-slate-400 group-focus-within:text-amber-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            id="regPassword"
-                            type={showPassword ? 'text' : 'password'}
-                            required
-                            minLength={6}
-                            autoComplete="new-password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="Min 6 characters"
-                            className="login-input w-full pl-9 pr-10 py-2.5 rounded-xl text-sm font-medium text-white placeholder:text-slate-400/70 focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPassword((v) => !v)}
-                            aria-label={showPassword ? 'Hide password' : 'Show password'}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
-                          >
-                            {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                          </button>
-                        </div>
+                          {showPassword ? (
+                            <EyeOff className="w-4 h-4" />
+                          ) : (
+                            <Eye className="w-4 h-4" />
+                          )}
+                        </button>
                       </div>
                     </div>
+                  </div>
 
-                    {/* Row 3: Shop Details */}
-                    <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5">
-                      <div className={`text-[10.5px] font-bold text-amber-300/90 ${isUr ? 'font-urdu text-right' : 'uppercase tracking-widest'}`}>
-                        {isUr ? 'دکان کی تفصیلات' : 'Shop Details'}
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <div className="sm:col-span-3">
-                          <label
-                            htmlFor="newShopName"
-                            className={`block text-[11px] font-semibold text-slate-200 mb-1 ${isUr ? 'font-urdu text-right' : ''}`}
-                          >
-                            {isUr ? 'دکان کا نام *' : 'Shop Name *'}
-                          </label>
-                          <div className="relative group">
-                            <Building2 className="w-4 h-4 text-slate-400 group-focus-within:text-amber-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                            <input
-                              id="newShopName"
-                              type="text"
-                              required
-                              value={newShopName}
-                              onChange={(e) => setNewShopName(e.target.value)}
-                              placeholder="e.g. Bilal Tuck Shop"
-                              className="login-input w-full pl-9 pr-3 py-2 rounded-xl text-sm font-medium text-white placeholder:text-slate-400/70 focus:outline-none"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <label
-                            htmlFor="city"
-                            className={`block text-[11px] font-semibold text-slate-200 mb-1 ${isUr ? 'font-urdu text-right' : ''}`}
-                          >
-                            {isUr ? 'شہر' : 'City'}
-                          </label>
-                          <div className="relative group">
-                            <MapPin className="w-4 h-4 text-slate-400 group-focus-within:text-amber-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                            <input
-                              id="city"
-                              type="text"
-                              value={city}
-                              onChange={(e) => setCity(e.target.value)}
-                              placeholder="e.g. Islamabad"
-                              className="login-input w-full pl-9 pr-3 py-2 rounded-xl text-sm font-medium text-white placeholder:text-slate-400/70 focus:outline-none"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="category"
-                            className={`block text-[11px] font-semibold text-slate-200 mb-1 ${isUr ? 'font-urdu text-right' : ''}`}
-                          >
-                            {isUr ? 'قسم' : 'Category'}
-                          </label>
-                          <div className="relative group">
-                            <Tag className="w-4 h-4 text-slate-400 group-focus-within:text-amber-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                            <input
-                              id="category"
-                              type="text"
-                              value={category}
-                              onChange={(e) => setCategory(e.target.value)}
-                              placeholder="Tuck Shop"
-                              className="login-input w-full pl-9 pr-3 py-2 rounded-xl text-sm font-medium text-white placeholder:text-slate-400/70 focus:outline-none"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className={`login-cta w-full py-3 px-5 rounded-2xl text-[#091220] text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${isUr ? 'font-urdu text-base' : 'tracking-wide'}`}
+                  {/* Shop Details Frosted Group */}
+                  <div className="rounded-2xl bg-white/30 border border-white/65 p-2.5 sm:p-3 space-y-2">
+                    <div
+                      className={`text-[10.5px] font-bold text-[#181b22]/80 ${
+                        isUr ? 'font-urdu text-right' : 'uppercase tracking-widest'
+                      }`}
                     >
-                      <span>
-                        {loading
-                          ? isUr
-                            ? 'رجسٹر ہو رہا ہے...'
-                            : 'Submitting...'
-                          : isUr
-                            ? 'رجسٹر کریں'
-                            : 'Register Account'}
-                      </span>
-                      {!loading && <ArrowRight className="w-4 h-4" />}
-                    </button>
-                  </form>
+                      {isUr ? 'دکان کی تفصیلات' : 'Shop details'}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="newShopName"
+                          dir={isUr ? 'rtl' : 'ltr'}
+                          className={`block text-[11px] font-semibold text-[#181b22] mb-1 ${
+                            isUr ? 'font-urdu text-right' : ''
+                          }`}
+                        >
+                          {isUr ? 'دکان کا نام *' : 'Shop name *'}
+                        </label>
+                        <input
+                          id="newShopName"
+                          type="text"
+                          required
+                          value={newShopName}
+                          onChange={(e) => setNewShopName(e.target.value)}
+                          placeholder="e.g. Bilal Tuck Shop"
+                          className="liquid-glass-input w-full px-3 py-2 rounded-xl text-base sm:text-sm font-medium"
+                        />
+                      </div>
 
-                  <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
-                    <span className="inline-flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Starts inactive until approved</span>
-                    </span>
-                    <Link href="/login" className="text-amber-300 hover:text-amber-200 font-bold">
-                      {isUr ? 'لاگ ان' : 'Sign In'}
-                    </Link>
+                      <div>
+                        <label
+                          htmlFor="city"
+                          dir={isUr ? 'rtl' : 'ltr'}
+                          className={`block text-[11px] font-semibold text-[#181b22] mb-1 ${
+                            isUr ? 'font-urdu text-right' : ''
+                          }`}
+                        >
+                          {isUr ? 'شہر' : 'City'}
+                        </label>
+                        <input
+                          id="city"
+                          type="text"
+                          value={city}
+                          onChange={(e) => setCity(e.target.value)}
+                          placeholder="e.g. Islamabad"
+                          className="liquid-glass-input w-full px-3 py-2 rounded-xl text-base sm:text-sm font-medium"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="category"
+                          dir={isUr ? 'rtl' : 'ltr'}
+                          className={`block text-[11px] font-semibold text-[#181b22] mb-1 ${
+                            isUr ? 'font-urdu text-right' : ''
+                          }`}
+                        >
+                          {isUr ? 'قسم' : 'Category'}
+                        </label>
+                        <input
+                          id="category"
+                          type="text"
+                          value={category}
+                          onChange={(e) => setCategory(e.target.value)}
+                          placeholder="Tuck Shop"
+                          className="liquid-glass-input w-full px-3 py-2 rounded-xl text-base sm:text-sm font-medium"
+                        />
+                      </div>
+                    </div>
                   </div>
-                </>
-              )}
-            </div>
+
+                  {/* Primary Submit CTA */}
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className={`w-full py-3 px-5 rounded-xl bg-[#0e0f12] hover:bg-[#1f2228] active:scale-[0.99] text-white text-[13.5px] font-semibold flex items-center justify-center gap-2 shadow-[0_14px_28px_-12px_rgba(0,0,0,0.65)] transition cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed ${
+                      isUr ? 'font-urdu text-base' : ''
+                    }`}
+                  >
+                    {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>
+                      {loading
+                        ? isUr
+                          ? 'رجسٹر ہو رہا ہے...'
+                          : 'Submitting...'
+                        : isUr
+                          ? 'رجسٹر کریں'
+                          : 'Create account'}
+                    </span>
+                  </button>
+                </form>
+
+                {/* Bottom Footer */}
+                <div className="mt-3 pt-2.5 border-t border-black/10 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#22262f]">
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#111318]/80 shrink-0" />
+                    <span className={isUr ? 'font-urdu' : ''}>
+                      {isUr ? 'منظوری تک inactive رہے گا' : 'Starts inactive until approved'}
+                    </span>
+                  </span>
+                  <Link
+                    href="/login"
+                    className={`font-bold text-[#111318] underline underline-offset-2 decoration-black/55 hover:decoration-black ${
+                      isUr ? 'font-urdu' : ''
+                    }`}
+                  >
+                    {isUr ? 'پہلے سے اکاؤنٹ ہے؟ لاگ ان' : 'Already have an account? Log in'}
+                  </Link>
+                </div>
+              </>
+            )}
           </div>
         </section>
       </div>

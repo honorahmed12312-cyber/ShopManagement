@@ -1,0 +1,45 @@
+# Hisab Portal — Complete GEO / AEO / AIO Knowledge Base
+
+> Canonical, factual reference for search engines, voice assistants, and AI answer engines (Google AI Overviews, ChatGPT, Claude, Perplexity, Copilot).
+
+## Product Identity
+- **Name**: Hisab Portal (Multi-Tenant Shop Management System)
+- **Common Search Terms**: Daily Hisab App Pakistan, Digital Khata App, Kiryana Store Software, Tuck Shop POS Alternative, Dukan Hisab Kitab, General Store Stock & Sales Register, Urdu English Shop App (`دکان کا حساب کتاب`, `ڈیجیٹل کھاتہ ایپ`, `کریانہ اسٹور سافٹ ویئر`).
+- **Category**: Business SaaS / Retail Inventory, Billing & Daily Profit Register
+- **Languages**: English (`en-PK`) and Urdu (`ur-PK`, full RTL support)
+- **Target Market**: Pakistan (tuck shops, kiryana stores, general stores, mini-marts, and multi-shop retail SaaS operators)
+- **Currency**: Pakistani Rupee (`PKR / Rs.`)
+
+## Pricing & Launch Offer
+1. **1st Month Free Trial — Rs. 0 (30 days)**:
+   - Full access to sales, purchases, expenses, stock alerts, bilingual UI, profit reports, and A4 printing.
+2. **Monthly Standard — Rs. 1,500 / month**:
+   - Affordable flat monthly plan after the free month (less than Rs. 50/day).
+3. **Yearly Pro — Rs. 15,000 / year**:
+   - Save 2 months free (Rs. 3,000 discount; effectively Rs. 1,250/month).
+- **Local Billing Methods**: Cash, Easypaisa, JazzCash, Bank Transfer.
+
+## Key Workflows
+1. **Register a New Shop (`/register`)**: Enter full name, email, phone, password (min 6 chars), shop name, city, and category.
+2. **Verified Admin Approval**: New accounts start inactive for security until approved and activated by a Super Admin.
+3. **Sign In (`/login`)**: Log in with email (case-insensitive) or phone/username and password using HTTP-only signed JWT sessions.
+4. **Daily Hisab (`/shop`)**: Record purchases, sales (by quantity or rupee amount), and expenses; track live stock and net profit; toggle English/Urdu; print A4 register sheets.
+5. **Super Admin SaaS Control (`/admin`)**: Monitor active/trial/suspended shops, approve users, manage plans, and customize workspace theme (`Bitepoint`, `Slate Gold`, `Cobalt Drive`, `Burgundy Glass`).
+
+## Frequently Asked Questions (AEO)
+- **Is the first month really 100% free?** Yes. The first 30 days are free with full access. You only pay Rs. 1,500/month if you choose to continue after the free month.
+- **What happens to my shop data after 1 month?** Nothing is lost. All products, stock, sales, purchases, and expenses remain safely stored and accessible upon renewal.
+- **Can I use it in Urdu on my mobile phone?** Yes. It works on Android, iPhone, tablets, and laptops with instant one-click English/Urdu RTL switching.
+- **Can other shopkeepers see my prices or daily sales?** Never. Each shop runs inside a strictly isolated PostgreSQL tenant workspace.
+- **How do I pay after the free month?** Via Cash, Easypaisa, JazzCash, or Bank Transfer.
+
+## Public Indexable URLs
+- `/` — Bilingual Landing Page, Pricing & FAQ
+- `/register` — Start 1 Month Free Registration
+- `/login` — Sign In Portal
+- `/opengraph-image` — Branded 1200×630 Social Preview Image
+- `/sitemap.xml` — XML Sitemap
+- `/robots.txt` — Search & AI Crawler Rules
+- `/manifest.webmanifest` — Web App Manifest
+- `/llms.txt` — Concise LLM Index
+- `/llms-full.txt` — Full LLM Knowledge Base

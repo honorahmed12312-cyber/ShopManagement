@@ -99,26 +99,26 @@ export function ShopPageSkeleton() {
 
 export function AdminPageSkeleton() {
   return (
-    <div className="min-h-screen admin-aurora-bg flex animate-pulse">
-      <div className="hidden lg:flex w-[260px] admin-sidebar-glass border-r p-4 flex-col gap-3 shrink-0">
-        <div className="h-12 w-full rounded-2xl bg-white/[0.08] mb-3" />
+    <div className="min-h-screen admin-shell flex animate-pulse">
+      <div className="hidden lg:flex w-[264px] admin-sidebar p-4 flex-col gap-3 shrink-0">
+        <div className="h-12 w-full rounded-2xl admin-skel-block mb-3" />
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-10 w-full rounded-2xl bg-white/[0.05]" />
+          <div key={i} className="h-10 w-full rounded-2xl admin-skel-soft" />
         ))}
       </div>
       <div className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6">
-        <div className="admin-glass rounded-3xl h-28 w-full" />
+        <div className="admin-hero rounded-3xl h-28 w-full" />
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="admin-glass rounded-2xl p-5 space-y-3">
-              <div className="h-3 w-20 rounded bg-white/[0.08]" />
-              <div className="h-8 w-14 rounded-lg bg-white/[0.12]" />
+            <div key={i} className="admin-card rounded-3xl p-5 space-y-3">
+              <div className="h-3 w-20 rounded admin-skel-soft" />
+              <div className="h-8 w-14 rounded-lg admin-skel-block" />
             </div>
           ))}
         </div>
-        <div className="admin-glass rounded-3xl p-5 space-y-3">
+        <div className="admin-card rounded-3xl p-5 space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="h-10 w-full rounded-xl bg-white/[0.05]" />
+            <div key={i} className="h-10 w-full rounded-xl admin-skel-soft" />
           ))}
         </div>
       </div>

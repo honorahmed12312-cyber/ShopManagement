@@ -1,0 +1,31 @@
+# Hisab Portal
+
+> 1 Month Free Bilingual (English & Urdu) Daily Hisab, Digital Khata & Multi-Tenant Shop Management System built for tuck shops, kiryana stores, general stores, and retail businesses in Pakistan.
+
+## Pricing & Offer
+- **1st Month Free Trial**: Rs. 0 for the first 30 days (full access, no hidden fees)
+- **Monthly Standard**: Rs. 1,500/month after the free month (less than Rs. 50/day)
+- **Yearly Pro**: Rs. 15,000/year (2 months free — Rs. 1,250/month effective)
+- **Accepted Payments**: Cash, Easypaisa, JazzCash, Bank Transfer
+
+## Public Pages
+- [Home](/): Bilingual landing page with features, before vs. after comparison, pricing, 3-step onboarding, trust guarantees, and FAQs.
+- [Start 1 Month Free — Register](/register): Self-onboarding form for shopkeepers. Accounts remain inactive until verified and approved by a Super Admin.
+- [Sign In](/login): Encrypted authentication portal supporting email or username login in English and Urdu.
+- [Full AI Knowledge Guide](/llms-full.txt): Detailed workflows, bilingual terminology (`hisab kitab`, `kiryana`, `tuck shop`, `khata`), architecture, and FAQs.
+
+## Core Capabilities
+- Bilingual English & Urdu interface (with RTL typography)
+- Daily sales entry by unit quantity or rupee amount
+- Live inventory stock deduction and low-stock threshold alerts
+- Daily purchase register and miscellaneous expense ledger
+- Automatic cost, selling total, and net profit calculations
+- Print-friendly A4 daily hisab register layout
+- Strict PostgreSQL multi-tenant data isolation per shop
+- Super Admin SaaS panel for approvals, tenants, plans, and live telemetry
+
+## Private Areas (Not Indexed)
+- `/admin` — Super Admin control center
+- `/shop` — Authenticated tenant daily hisab register
+- `/suspended` — Temporary subscription hold notice
+- `/api` — Backend JSON API routes
