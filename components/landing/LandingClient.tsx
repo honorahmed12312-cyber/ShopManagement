@@ -441,14 +441,14 @@ export function LandingClient() {
       className="relative min-h-[100dvh] w-full overflow-x-hidden bg-[#1d2026] text-white"
       dir={isUr ? 'rtl' : 'ltr'}
     >
-      {/* Fixed Sunset Penthouse Backdrop */}
+      {/* Fixed Modern Smart Retail Shop Backdrop */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <img
-          src="/login-glass-bg.jpg"
-          alt="Modern sunlit penthouse living room overlooking city hills at sunset"
+          src="/landing-shop-bg.jpg"
+          alt="Modern smart retail store checkout counter with tablet daily hisab POS and stocked grocery shelves at evening dusk"
           className="h-full w-full object-cover object-center"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/48 via-slate-900/38 to-stone-950/68" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#062420]/55 via-[#072622]/42 to-[#041614]/72" />
       </div>
 
       <div className="relative z-10 max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-6 space-y-6 sm:space-y-8">

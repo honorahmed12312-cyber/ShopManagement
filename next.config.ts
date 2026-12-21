@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/(login-glass-bg|login-hero).jpg",
+        source: "/(login-glass-bg|login-hero|landing-shop-bg).jpg",
         headers: [
           {
             key: "Cache-Control",
