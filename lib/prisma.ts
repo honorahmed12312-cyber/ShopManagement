@@ -5,6 +5,14 @@ function buildDatasourceUrl(): string | undefined {
   if (!raw) return undefined;
   try {
     const parsed = new URL(raw);
+    // Neon "-pooler" uses PgBouncer transaction pooling: disable prepared statements to avoid stalled connections
+    if (parsed.hostname.includes('-pooler') && !parsed.searchParams.has('pgbouncer')) {
+      parsed.searchParams.set('pgbouncer', 'true');
+    }
+    // Give enough pool slots for concurrent page + API queries (default is only 5 on this machine)
+    if (!parsed.searchParams.has('connection_limit')) {
+      parsed.searchParams.set('connection_limit', '15');
+    }
     // Give Neon serverless pooler generous wake-up & burst headroom instead of Prisma's 5s default
     if (!parsed.searchParams.has('connect_timeout')) {
       parsed.searchParams.set('connect_timeout', '30');

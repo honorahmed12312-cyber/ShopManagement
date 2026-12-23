@@ -650,7 +650,11 @@ function CreateUserModal({
   const [city, setCity] = useState('');
   const [category, setCategory] = useState('Tuck Shop');
   const [planId, setPlanId] = useState(plans[0]?.id ?? '');
-  const [templateId, setTemplateId] = useState('');
+  const [templateId, setTemplateId] = useState(
+    templates.find((t) => t.name === 'Tuck Shop Starter Pack')?.id ??
+      templates[0]?.id ??
+      'none'
+  );
   const [existingShopId, setExistingShopId] = useState(shops[0]?.id ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -913,19 +917,19 @@ function CreateUserModal({
                     </div>
                     <div>
                       <label className="block text-xs font-bold admin-text-muted mb-1">
-                        Starter Product Pack (Optional)
+                        Starter Product Pack (Default)
                       </label>
                       <select
                         value={templateId}
                         onChange={(e) => setTemplateId(e.target.value)}
                         className="admin-input w-full px-3 py-2 rounded-xl text-sm"
                       >
-                        <option value="">Empty Shop (0 items)</option>
                         {templates.map((t) => (
                           <option key={t.id} value={t.id}>
                             {t.name} ({t._count.items} items)
                           </option>
                         ))}
+                        <option value="none">Empty Shop (0 items)</option>
                       </select>
                     </div>
                   </div>

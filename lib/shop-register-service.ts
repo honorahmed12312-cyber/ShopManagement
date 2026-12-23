@@ -38,17 +38,9 @@ export async function getShopRegisterData(
   const windowStart = new Date(targetDate);
   windowStart.setUTCDate(windowStart.getUTCDate() - 6);
 
-  // Reduced from 7 heavy JOIN queries to lightweight parallel single-table queries + 60s cached announcement
-  const [
-    products,
-    weeklyPurchases,
-    weeklySales,
-    weeklyKhataPayments,
-    dayExpenses,
-    activeAnnouncement,
-    pastPurchaseProducts,
-    pastSaleProducts,
-  ] = await Promise.all([
+  // Run in two small batches (max 4 concurrent queries) so we never exhaust the Prisma connection pool
+  const [products, weeklyPurchases, weeklySales, weeklyKhataPayments] =
+    await Promise.all([
       prisma.product.findMany({
         where: { shopId, isActive: true },
         orderBy: { createdAt: 'asc' },
@@ -75,6 +67,10 @@ export async function getShopRegisterData(
         },
         select: { entryDate: true, amount: true },
       }),
+    ]);
+
+  const [dayExpenses, activeAnnouncement, pastPurchaseProducts, pastSaleProducts] =
+    await Promise.all([
       prisma.dailyExpense.findMany({
         where: { shopId, entryDate: targetDate },
         orderBy: { createdAt: 'asc' },
