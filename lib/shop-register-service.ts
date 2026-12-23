@@ -36,13 +36,14 @@ export async function getShopRegisterData(
   const todayDate = parseEntryDate();
 
   const windowStart = new Date(targetDate);
-  windowStart.setUTCDate(windowStart.getUTCDate() - 4);
+  windowStart.setUTCDate(windowStart.getUTCDate() - 6);
 
   // Reduced from 7 heavy JOIN queries to lightweight parallel single-table queries + 60s cached announcement
   const [
     products,
     weeklyPurchases,
     weeklySales,
+    weeklyKhataPayments,
     dayExpenses,
     activeAnnouncement,
     pastPurchaseProducts,
@@ -65,6 +66,14 @@ export async function getShopRegisterData(
           entryDate: { gte: windowStart, lte: targetDate },
         },
         orderBy: { createdAt: 'asc' },
+      }),
+      prisma.customerTransaction.findMany({
+        where: {
+          shopId,
+          type: 'PAYMENT',
+          entryDate: { gte: windowStart, lte: targetDate },
+        },
+        select: { entryDate: true, amount: true },
       }),
       prisma.dailyExpense.findMany({
         where: { shopId, entryDate: targetDate },
@@ -138,9 +147,11 @@ export async function getShopRegisterData(
     if (!prod) continue;
     const existing = productRowMap.get(s.productId);
     const qty = Number(s.quantity);
-    const selling = Number(s.totalSelling);
     const saleCost = Number(s.totalCost);
-    const profit = Number(s.profit);
+    const profit = s.isCredit ? 0 : Number(s.profit);
+    const selling = s.isCredit ? 0 : Number(s.totalSelling);
+    const udhaarQty = s.isCredit ? qty : 0;
+    const udhaarAmt = s.isCredit ? Number(s.totalSelling) : 0;
     const pRate = Number(s.purchaseRateAtSale);
     const sRate = Number(s.sellingRate);
 
@@ -162,11 +173,15 @@ export async function getShopRegisterData(
         marginPct: pRate > 0 ? round2(((sRate - pRate) / pRate) * 100) : 0,
         currentStock: round2(Number(prod.currentStock)),
         lowStockAlert: prod.lowStockAlert ? round2(Number(prod.lowStockAlert)) : null,
+        udhaarQty: round2(udhaarQty),
+        udhaarAmount: round2(udhaarAmt),
       });
     } else {
       existing.soldQty = round2(existing.soldQty + qty);
       existing.totalSelling = round2(existing.totalSelling + selling);
       existing.profit = round2(existing.profit + profit);
+      existing.udhaarQty = round2((existing.udhaarQty ?? 0) + udhaarQty);
+      existing.udhaarAmount = round2((existing.udhaarAmount ?? 0) + udhaarAmt);
       existing.sellingRate = round2(sRate);
       existing.marginPct =
         existing.purchaseRate > 0
@@ -208,19 +223,33 @@ export async function getShopRegisterData(
     hasPastHistory: pastProductIds.has(r.productId),
   }));
 
+  const todayCashSales = daySales.filter((s) => !s.isCredit);
+  const todayCreditSales = daySales.filter((s) => s.isCredit);
+
   const todayPurchase = round2(
     dayPurchases.reduce((sum, p) => sum + Number(p.totalCost), 0)
   );
-  const todaySale = round2(
-    daySales.reduce((sum, s) => sum + Number(s.totalSelling), 0)
+  const todayProductSale = round2(
+    todayCashSales.reduce((sum, s) => sum + Number(s.totalSelling), 0)
   );
+  const todayUdhaarSales = round2(
+    todayCreditSales.reduce((sum, s) => sum + Number(s.totalSelling), 0)
+  );
+  const todayKhataPayments = round2(
+    weeklyKhataPayments
+      .filter((tx) => formatDateIso(tx.entryDate) === targetDateIso)
+      .reduce((sum, tx) => sum + Number(tx.amount), 0)
+  );
+  // Udhaar (credit) sales go to Khata — NOT into Today's Sale. Khata payments received DO go into Today's Sale.
+  const todaySale = round2(todayProductSale + todayKhataPayments);
   const todaySaleCost = round2(
-    daySales.reduce((sum, s) => sum + Number(s.totalCost), 0)
+    todayCashSales.reduce((sum, s) => sum + Number(s.totalCost), 0)
   );
   const todayProfit = round2(
-    daySales.reduce((sum, s) => sum + Number(s.profit), 0)
+    todayCashSales.reduce((sum, s) => sum + Number(s.profit), 0)
   );
-  const todayMarginPct = todaySale > 0 ? round2((todayProfit / todaySale) * 100) : 0;
+  const todayMarginPct =
+    todayProductSale > 0 ? round2((todayProfit / todayProductSale) * 100) : 0;
 
   const totalStockPurchaseValue = round2(
     products.reduce(
@@ -269,7 +298,7 @@ export async function getShopRegisterData(
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const weeklySummary: RegisterResponse['weeklySummary'] = [];
 
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 7; i++) {
     const d = new Date(windowStart);
     d.setUTCDate(windowStart.getUTCDate() + i);
     const iso = formatDateIso(d);
@@ -279,10 +308,17 @@ export async function getShopRegisterData(
         .filter((p) => formatDateIso(p.entryDate) === iso)
         .reduce((acc, p) => acc + Number(p.totalCost), 0)
     );
-    const saleSum = round2(
+    const productSaleSum = weeklySales
+      .filter((s) => formatDateIso(s.entryDate) === iso && !s.isCredit)
+      .reduce((acc, s) => acc + Number(s.totalSelling), 0);
+    const khataPaySum = weeklyKhataPayments
+      .filter((tx) => formatDateIso(tx.entryDate) === iso)
+      .reduce((acc, tx) => acc + Number(tx.amount), 0);
+    const saleSum = round2(productSaleSum + khataPaySum);
+    const profitSum = round2(
       weeklySales
-        .filter((s) => formatDateIso(s.entryDate) === iso)
-        .reduce((acc, s) => acc + Number(s.totalSelling), 0)
+        .filter((s) => formatDateIso(s.entryDate) === iso && !s.isCredit)
+        .reduce((acc, s) => acc + Number(s.profit), 0)
     );
 
     weeklySummary.push({
@@ -290,10 +326,12 @@ export async function getShopRegisterData(
       label: dayLabel,
       purchase: purchaseSum,
       sale: saleSum,
+      profit: profitSum,
     });
   }
 
-  const stockBeforeSaleValue = round2(totalStockSellingValue + todaySale);
+  const todayAllStockSoldValue = round2(todayProductSale + todayUdhaarSales);
+  const stockBeforeSaleValue = round2(totalStockSellingValue + todayAllStockSoldValue);
   const remainingStockValue = totalStockSellingValue;
 
   return {
@@ -312,6 +350,9 @@ export async function getShopRegisterData(
       todayPurchase,
       todayPurchaseCount: rows.length,
       todaySale,
+      todayProductSale,
+      todayKhataPayments,
+      todayUdhaarSales,
       todaySaleCost,
       todayProfit,
       todayMarginPct,
@@ -325,6 +366,9 @@ export async function getShopRegisterData(
     todayDetails: {
       totalPurchaseCost: todayPurchase,
       totalSalesAmount: todaySale,
+      productSalesAmount: todayProductSale,
+      khataPaymentsToday: todayKhataPayments,
+      udhaarSalesToday: todayUdhaarSales,
       grossProfit: todayProfit,
       otherExpenses,
       netProfit,
@@ -338,7 +382,7 @@ export async function getShopRegisterData(
     lowStockAlerts,
     stockAfterSale: {
       totalStockBeforeSale: stockBeforeSaleValue,
-      soldToday: todaySale,
+      soldToday: todayAllStockSoldValue,
       remainingStock: remainingStockValue,
       remainingStockCost: totalStockPurchaseValue,
     },

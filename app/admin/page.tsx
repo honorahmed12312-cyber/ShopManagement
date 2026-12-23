@@ -36,20 +36,7 @@ async function SuperAdminContent() {
   if (!session) redirect('/login');
   if (session.role !== 'SUPER_ADMIN') redirect('/shop');
 
-  const [
-    totalShops,
-    activeShops,
-    trialShops,
-    suspendedShops,
-    pendingUsers,
-    paymentsAgg,
-    shops,
-    recentLogs,
-  ] = await Promise.all([
-    prisma.shop.count(),
-    prisma.shop.count({ where: { status: 'ACTIVE' } }),
-    prisma.shop.count({ where: { status: 'TRIAL' } }),
-    prisma.shop.count({ where: { status: 'SUSPENDED' } }),
+  const [pendingUsers, paymentsAgg, shops, recentLogs] = await Promise.all([
     prisma.user.count({ where: { isActive: false } }),
     prisma.subscriptionPayment.aggregate({
       where: { status: 'PAID' },
@@ -71,6 +58,11 @@ async function SuperAdminContent() {
       take: 8,
     }),
   ]);
+
+  const totalShops = shops.length;
+  const activeShops = shops.filter((s) => s.status === 'ACTIVE').length;
+  const trialShops = shops.filter((s) => s.status === 'TRIAL').length;
+  const suspendedShops = shops.filter((s) => s.status === 'SUSPENDED').length;
 
   const totalCollectedRevenue = Number(paymentsAgg._sum.amount ?? 0);
 

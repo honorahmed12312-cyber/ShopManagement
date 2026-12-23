@@ -19,6 +19,8 @@ export async function POST(request: NextRequest) {
 
     const { shopId } = context;
     const productId = String(body?.productId ?? '').trim();
+    const isCredit = Boolean(body?.isCredit);
+    const creditNote = String(body?.notes ?? '').trim();
     const rawQtyInput =
       body?.quantity !== undefined && body?.quantity !== '' && body?.quantity !== null
         ? Number(body.quantity)
@@ -117,7 +119,7 @@ export async function POST(request: NextRequest) {
       : round2(exactQty * sellingRate);
     const profit = round2(totalSelling - totalCost);
 
-    const sale = await prisma.$transaction(
+    const result = await prisma.$transaction(
       async (tx) => {
         // Atomic decrement guarded by currentStock >= quantity
         const updated = await tx.product.updateMany({
@@ -136,7 +138,11 @@ export async function POST(request: NextRequest) {
           throw new Error('INSUFFICIENT_STOCK');
         }
 
-        return tx.dailySale.create({
+        const saleNote = isCredit
+          ? creditNote || `Udhaar sale (${formatQty(quantity)} ${product.unit})`
+          : creditNote || null;
+
+        const sale = await tx.dailySale.create({
           data: {
             shopId,
             productId: product.id,
@@ -147,13 +153,54 @@ export async function POST(request: NextRequest) {
             totalCost,
             totalSelling,
             profit,
+            isCredit,
+            notes: saleNote,
           },
         });
+
+        let customerId: string | null = null;
+        if (isCredit) {
+          // Create an unnamed customer entry in Customers Directory so the shopkeeper
+          // can edit and fill in the customer's name later from /shop/khata.
+          const customer = await tx.customer.create({
+            data: {
+              shopId,
+              name: '',
+              openingBalance: 0,
+              notes: creditNote || `Auto-created from Udhaar sale (${product.nameEn})`,
+            },
+          });
+          customerId = customer.id;
+
+          await tx.customerTransaction.create({
+            data: {
+              shopId,
+              customerId: customer.id,
+              type: 'CREDIT',
+              amount: totalSelling,
+              entryDate,
+              notes: creditNote
+                ? `${formatQty(quantity)} ${product.unit} ${product.nameEn} — ${creditNote}`
+                : `${formatQty(quantity)} ${product.unit} ${product.nameEn} (Udhaar Sale)`,
+            },
+          });
+        }
+
+        return { sale, customerId };
       },
       { maxWait: 10000, timeout: 15000 }
     );
 
-    return NextResponse.json({ ok: true, tenantId: shopId, sale }, { status: 201 });
+    return NextResponse.json(
+      {
+        ok: true,
+        tenantId: shopId,
+        isCredit,
+        customerId: result.customerId,
+        sale: result.sale,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     if (error instanceof Error && error.message === 'INSUFFICIENT_STOCK') {
       return NextResponse.json(

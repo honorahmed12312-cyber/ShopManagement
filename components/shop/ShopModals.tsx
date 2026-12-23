@@ -15,6 +15,7 @@ import {
   Search,
   Package,
   Banknote,
+  BookText,
 } from 'lucide-react';
 import type { ProductItem, RegisterResponse, ReportResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
@@ -761,7 +762,7 @@ export function QuickSaleModal({
   preSelectedId?: string | null;
   lang?: Lang;
   onClose: () => void;
-  onSaved: () => Promise<void> | void;
+  onSaved: (meta?: { isCredit?: boolean }) => Promise<void> | void;
 }) {
   const t = useShopText(lang);
   const availableProducts = products.filter((p) => p.currentStock > 0);
@@ -775,7 +776,9 @@ export function QuickSaleModal({
 
   const [productId, setProductId] = useState(preSelected?.id ?? '');
   const selected = availableProducts.find((p) => p.id === productId);
-  const [saleMode, setSaleMode] = useState<'qty' | 'amount'>('qty');
+  const [saleMode, setSaleMode] = useState<'qty' | 'amount' | 'udhaar'>('qty');
+  const [udhaarSubMode, setUdhaarSubMode] = useState<'qty' | 'amount'>('qty');
+  const [udhaarNote, setUdhaarNote] = useState('');
   const [quantity, setQuantity] = useState(
     preSelected && preSelected.currentStock >= 1 ? '1' : ''
   );
@@ -790,16 +793,20 @@ export function QuickSaleModal({
   const qtyRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
 
+  const isAmountCalc =
+    saleMode === 'amount' || (saleMode === 'udhaar' && udhaarSubMode === 'amount');
+  const isUdhaarMode = saleMode === 'udhaar';
+
   useEffect(() => {
     if (preSelectedId) {
-      if (saleMode === 'amount') {
+      if (isAmountCalc) {
         amountRef.current?.focus();
       } else {
         qtyRef.current?.focus();
         qtyRef.current?.select();
       }
     }
-  }, [preSelectedId, saleMode]);
+  }, [preSelectedId, isAmountCalc]);
 
   const filteredForDrop = orderedProducts.filter(
     (p) =>
@@ -827,15 +834,13 @@ export function QuickSaleModal({
 
   const rateNum = Number(sellingRate || 0);
   const amountNum = Number(amount || 0);
-  const rawQtyNum =
-    saleMode === 'amount'
-      ? rateNum > 0
-        ? amountNum / rateNum
-        : 0
-      : Number(quantity || 0);
+  const rawQtyNum = isAmountCalc
+    ? rateNum > 0
+      ? amountNum / rateNum
+      : 0
+    : Number(quantity || 0);
   const qtyNum = Math.round((rawQtyNum + Number.EPSILON) * 1000) / 1000;
-  const totalSale =
-    saleMode === 'amount' ? round2(amountNum) : round2(rawQtyNum * rateNum);
+  const totalSale = isAmountCalc ? round2(amountNum) : round2(rawQtyNum * rateNum);
   const estProfit = selected
     ? round2(totalSale - rawQtyNum * selected.purchaseRate)
     : 0;
@@ -849,7 +854,7 @@ export function QuickSaleModal({
       setError('Please select a product first.');
       return;
     }
-    if (saleMode === 'amount') {
+    if (isAmountCalc) {
       if (rateNum <= 0) {
         setError('Selling rate must be greater than 0 to sell by amount.');
         return;
@@ -871,22 +876,25 @@ export function QuickSaleModal({
     setError('');
     setSaving(true);
     try {
-      const payload =
-        saleMode === 'amount'
-          ? {
-              tenantId: shopId,
-              productId,
-              amount: round2(amountNum),
-              sellingRate: rateNum,
-              date,
-            }
-          : {
-              tenantId: shopId,
-              productId,
-              quantity: qtyNum,
-              sellingRate: rateNum,
-              date,
-            };
+      const payload = isAmountCalc
+        ? {
+            tenantId: shopId,
+            productId,
+            amount: round2(amountNum),
+            sellingRate: rateNum,
+            date,
+            isCredit: isUdhaarMode,
+            notes: isUdhaarMode ? udhaarNote.trim() : undefined,
+          }
+        : {
+            tenantId: shopId,
+            productId,
+            quantity: qtyNum,
+            sellingRate: rateNum,
+            date,
+            isCredit: isUdhaarMode,
+            notes: isUdhaarMode ? udhaarNote.trim() : undefined,
+          };
       const res = await shopFetch(shopId, `/api/shop/sales${supportQuery}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -897,7 +905,7 @@ export function QuickSaleModal({
         setError(data.error || 'Failed to record sale');
         return;
       }
-      await onSaved();
+      await onSaved({ isCredit: isUdhaarMode });
       onClose();
     } catch {
       setError('Network error while saving sale.');
@@ -990,7 +998,7 @@ export function QuickSaleModal({
 
           {/* Section 2: Big Clear Mode Tabs + Inputs */}
           <div className="rounded-xl bg-white/90 border border-slate-200/90 p-2.5 sm:p-3 space-y-2.5 shadow-xs">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -1000,20 +1008,20 @@ export function QuickSaleModal({
                     setQuantity('1');
                   }
                 }}
-                className={`flex items-center justify-center gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl border-2 cursor-pointer transition-all ${
+                className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 rounded-xl border-2 cursor-pointer transition-all ${
                   saleMode === 'qty'
                     ? 'bg-gradient-to-r from-[#0F4C81] to-[#1D74D8] border-[#0F4C81] text-white shadow-md'
                     : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-sky-300 hover:bg-sky-50/60'
                 }`}
               >
-                <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 ${saleMode === 'qty' ? 'bg-white/20 text-white' : 'bg-white text-[#0F4C81] border border-slate-200'}`}>
-                  <Package className="w-4 h-4" />
+                <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${saleMode === 'qty' ? 'bg-white/20 text-white' : 'bg-white text-[#0F4C81] border border-slate-200'}`}>
+                  <Package className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
                 <div className="text-left leading-tight min-w-0">
-                  <div className={`text-xs sm:text-sm font-extrabold truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                  <div className={`text-[11px] sm:text-xs font-extrabold truncate ${t.isUr ? 'font-urdu' : ''}`}>
                     {t.isUr ? 'مقدار سے' : 'By Quantity'}
                   </div>
-                  <div className={`hidden sm:block text-[10.5px] font-medium ${saleMode === 'qty' ? 'text-sky-100' : 'text-slate-500'} ${t.isUr ? 'font-urdu' : ''}`}>
+                  <div className={`hidden sm:block text-[10px] font-medium ${saleMode === 'qty' ? 'text-sky-100' : 'text-slate-500'} ${t.isUr ? 'font-urdu' : ''}`}>
                     {t.isUr ? 'عدد / کلو / لیٹر' : 'Pcs, kg, Litre'}
                   </div>
                 </div>
@@ -1026,28 +1034,86 @@ export function QuickSaleModal({
                   setAmount('');
                   setError('');
                 }}
-                className={`flex items-center justify-center gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl border-2 cursor-pointer transition-all ${
+                className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 rounded-xl border-2 cursor-pointer transition-all ${
                   saleMode === 'amount'
                     ? 'bg-gradient-to-r from-emerald-600 to-green-600 border-emerald-600 text-white shadow-md'
                     : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60'
                 }`}
               >
-                <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 ${saleMode === 'amount' ? 'bg-white/20 text-white' : 'bg-white text-emerald-600 border border-slate-200'}`}>
-                  <Banknote className="w-4 h-4" />
+                <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${saleMode === 'amount' ? 'bg-white/20 text-white' : 'bg-white text-emerald-600 border border-slate-200'}`}>
+                  <Banknote className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
                 <div className="text-left leading-tight min-w-0">
-                  <div className={`text-xs sm:text-sm font-extrabold truncate ${t.isUr ? 'font-urdu' : ''}`}>
-                    {t.isUr ? `رقم سے (${currency})` : `By Amount (${currency})`}
+                  <div className={`text-[11px] sm:text-xs font-extrabold truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? 'رقم سے' : 'By Amount'}
                   </div>
-                  <div className={`hidden sm:block text-[10.5px] font-medium ${saleMode === 'amount' ? 'text-emerald-100' : 'text-slate-500'} ${t.isUr ? 'font-urdu' : ''}`}>
-                    {t.isUr ? 'گاہک کی رقم درج کریں' : 'e.g. Rs. 200 worth'}
+                  <div className={`hidden sm:block text-[10px] font-medium ${saleMode === 'amount' ? 'text-emerald-100' : 'text-slate-500'} ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? 'کیش رقم درج' : `e.g. ${currency} 200`}
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSaleMode('udhaar');
+                  setError('');
+                  if (selected && selected.currentStock >= 1 && !quantity) {
+                    setQuantity('1');
+                  }
+                }}
+                className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 rounded-xl border-2 cursor-pointer transition-all ${
+                  saleMode === 'udhaar'
+                    ? 'bg-gradient-to-r from-amber-500 to-orange-600 border-amber-600 text-white shadow-md'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-amber-300 hover:bg-amber-50/60'
+                }`}
+              >
+                <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${saleMode === 'udhaar' ? 'bg-white/20 text-white' : 'bg-white text-amber-600 border border-slate-200'}`}>
+                  <BookText className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </div>
+                <div className="text-left leading-tight min-w-0">
+                  <div className={`text-[11px] sm:text-xs font-extrabold truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? 'کھاتہ / ادھار' : 'Khata / Udhaar'}
+                  </div>
+                  <div className={`hidden sm:block text-[10px] font-medium ${saleMode === 'udhaar' ? 'text-amber-100' : 'text-slate-500'} ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? 'ادھار میں جائے گا' : 'Goes to Khata'}
                   </div>
                 </div>
               </button>
             </div>
 
+            {isUdhaarMode && (
+              <div className="rounded-xl bg-amber-50 border border-amber-300/90 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-950">
+                <span className={`font-semibold leading-snug ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.isUr
+                    ? 'یہ رقم آج کی فروخت میں شامل نہیں ہوگی — Customers Directory میں نیا کھاتہ بن جائے گا (نام بعد میں لکھ سکتے ہیں)۔'
+                    : "Won't go into Today's Sale — creates a new unnamed entry in Customers Directory (edit name later)."}
+                </span>
+                <div className="inline-flex rounded-lg bg-white border border-amber-200 p-0.5 gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setUdhaarSubMode('qty')}
+                    className={`px-2 py-0.5 rounded text-[10.5px] font-bold cursor-pointer ${
+                      udhaarSubMode === 'qty' ? 'bg-amber-600 text-white' : 'text-amber-900'
+                    }`}
+                  >
+                    {t.isUr ? 'مقدار' : 'Qty'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUdhaarSubMode('amount')}
+                    className={`px-2 py-0.5 rounded text-[10.5px] font-bold cursor-pointer ${
+                      udhaarSubMode === 'amount' ? 'bg-amber-600 text-white' : 'text-amber-900'
+                    }`}
+                  >
+                    {t.isUr ? 'رقم' : 'Amount'}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-2.5">
-              {saleMode === 'amount' ? (
+              {isAmountCalc ? (
                 <div>
                   <label className={`block text-[11px] font-bold text-slate-700 mb-1 truncate ${t.isUr ? 'font-urdu' : ''}`}>
                     {t.isUr ? `گاہک کی رقم (${currency}) *` : `Amount (${currency}) *`}
@@ -1119,7 +1185,7 @@ export function QuickSaleModal({
               </div>
             </div>
 
-            {saleMode === 'amount' && selected && (
+            {isAmountCalc && selected && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className={`text-[11px] font-bold text-slate-500 ${t.isUr ? 'font-urdu' : ''}`}>
                   {t.isUr ? 'فوری:' : 'Quick:'}
@@ -1140,13 +1206,28 @@ export function QuickSaleModal({
                 ))}
               </div>
             )}
+
+            {isUdhaarMode && (
+              <div>
+                <label className={`block text-[11px] font-bold text-amber-900 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.isUr ? 'نشانی / نوٹ (اختیاری)' : 'Note / Hint (Optional — name can be added later in Khata)'}
+                </label>
+                <input
+                  type="text"
+                  value={udhaarNote}
+                  onChange={(e) => setUdhaarNote(e.target.value)}
+                  placeholder={t.isUr ? 'مثلاً گلی نمبر 4 / ہمسایہ' : 'e.g. Street #4 / regular customer'}
+                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/40 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/35"
+                />
+              </div>
+            )}
           </div>
 
           {selected && (
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded-xl bg-gradient-to-br from-sky-50 to-blue-100/80 border border-sky-200 px-2.5 py-2 text-center">
                 <div className={`text-[10px] font-bold text-sky-800 ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
-                  {saleMode === 'amount'
+                  {isAmountCalc
                     ? t.isUr
                       ? 'کل مقدار'
                       : 'Qty'
@@ -1155,7 +1236,7 @@ export function QuickSaleModal({
                       : 'Total Bill'}
                 </div>
                 <div className="text-sm sm:text-base font-extrabold text-[#0A53A8] leading-tight mt-0.5 truncate">
-                  {saleMode === 'amount'
+                  {isAmountCalc
                     ? `${formatQty(qtyNum)} ${selected.unit}`
                     : `${currency} ${formatNum(totalSale)}`}
                   {qtySubUnit && (
@@ -1165,12 +1246,12 @@ export function QuickSaleModal({
                   )}
                 </div>
               </div>
-              <div className="rounded-xl bg-gradient-to-br from-emerald-50 to-green-100/80 border border-emerald-200 px-2.5 py-2 text-center">
-                <div className={`text-[10px] font-bold text-emerald-800 ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
-                  {t.thProfit}
+              <div className={`rounded-xl border px-2.5 py-2 text-center ${isUdhaarMode ? 'bg-amber-50 border-amber-200' : 'bg-gradient-to-br from-emerald-50 to-green-100/80 border-emerald-200'}`}>
+                <div className={`text-[10px] font-bold ${isUdhaarMode ? 'text-amber-800' : 'text-emerald-800'} ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
+                  {isUdhaarMode ? (t.isUr ? 'ادھار رقم' : 'To Khata') : t.thProfit}
                 </div>
-                <div className="text-sm sm:text-base font-extrabold text-emerald-700 leading-tight mt-0.5 truncate">
-                  {currency} {formatNum(estProfit)}
+                <div className={`text-sm sm:text-base font-extrabold leading-tight mt-0.5 truncate ${isUdhaarMode ? 'text-amber-700' : 'text-emerald-700'}`}>
+                  {currency} {formatNum(isUdhaarMode ? totalSale : estProfit)}
                 </div>
               </div>
               <div className={`rounded-xl border px-2.5 py-2 text-center ${remainingAfterSale < 0 ? 'bg-rose-50 border-rose-300' : 'bg-gradient-to-br from-amber-50 to-yellow-100/80 border-amber-200'}`}>
@@ -1195,10 +1276,22 @@ export function QuickSaleModal({
             <button
               type="submit"
               disabled={saving || !selected}
-              className={`px-6 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white text-sm font-bold shadow-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition ${t.isUr ? 'font-urdu' : ''}`}
+              className={`px-6 py-2 rounded-xl text-white text-sm font-bold shadow-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition ${
+                isUdhaarMode
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+                  : 'bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700'
+              } ${t.isUr ? 'font-urdu' : ''}`}
             >
-              <ShoppingBag className="w-4 h-4" />
-              <span>{saving ? t.saving : t.saveSale}</span>
+              {isUdhaarMode ? <BookText className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
+              <span>
+                {saving
+                  ? t.saving
+                  : isUdhaarMode
+                  ? t.isUr
+                    ? 'ادھار میں محفوظ کریں'
+                    : 'Save to Khata (Udhaar)'
+                  : t.saveSale}
+              </span>
             </button>
           </div>
         </form>

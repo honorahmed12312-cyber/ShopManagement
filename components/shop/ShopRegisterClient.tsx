@@ -30,6 +30,8 @@ import { shopFetch } from '@/lib/shop-client-fetch';
 import { formatNum, formatQty } from '@/lib/format';
 import { pickName, useShopText, type Lang } from './lang';
 import { TableRowsSkeleton } from './ShopSkeleton';
+import { ShopBottomNav } from './ShopBottomNav';
+import { SalesOverviewChart } from './SalesOverviewChart';
 import {
   AddItemModal,
   ConfirmDeleteModal,
@@ -46,13 +48,6 @@ function formatCompactK(val: number): string {
     return `${(val / 1000).toFixed(2)}K`;
   }
   return formatNum(val);
-}
-
-function formatBarK(val: number): string {
-  if (val >= 1000) {
-    return `${Math.round(val / 1000)}k`;
-  }
-  return `${Math.round(val)}`;
 }
 
 function formatDisplayDate(iso: string): string {
@@ -240,8 +235,10 @@ export function ShopRegisterClient({
       totalCost: acc.totalCost + r.totalCost,
       totalSelling: acc.totalSelling + r.totalSelling,
       profit: acc.profit + r.profit,
+      stockProfit:
+        acc.stockProfit + Math.max(0, r.currentStock) * (r.sellingRate - r.purchaseRate),
     }),
-    { totalCost: 0, totalSelling: 0, profit: 0 }
+    { totalCost: 0, totalSelling: 0, profit: 0, stockProfit: 0 }
   );
   const tableTotalMargin =
     tableTotals.totalSelling > 0
@@ -258,11 +255,13 @@ export function ShopRegisterClient({
   const purchaseDash = purchaseRatio * circumference;
   const currentDash = donutSum > 0 ? circumference - purchaseDash : 0;
 
-  // Weekly Bar Chart scale
-  const maxWeeklyVal = Math.max(
-    1000,
-    ...data.weeklySummary.flatMap((d) => [d.purchase, d.sale])
-  );
+  // Weekly Sales & Profit points for SalesOverviewChart
+  const salesOverviewWeek = data.weeklySummary.map((d) => ({
+    key: d.date,
+    label: d.label,
+    sales: d.sale,
+    profit: d.profit ?? 0,
+  }));
 
   return (
     <div className="min-h-screen py-3 px-2.5 sm:px-5 relative overflow-x-hidden">
@@ -455,6 +454,20 @@ export function ShopRegisterClient({
                 <div className="text-xl sm:text-2xl font-extrabold text-[#117C3E] leading-tight mt-0.5 tracking-tight">
                   {currency} {formatNum(data.kpis.todaySale)}
                 </div>
+                {data.kpis.todayKhataPayments > 0 && (
+                  <div className={`text-[10.5px] font-bold text-[#0d4bb5] mt-0.5 ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr
+                      ? `(کھاتہ وصولی شامل: ${currency} ${formatNum(data.kpis.todayKhataPayments)})`
+                      : `Incl. Khata: ${currency} ${formatNum(data.kpis.todayKhataPayments)}`}
+                  </div>
+                )}
+                {data.kpis.todayUdhaarSales > 0 && (
+                  <div className={`text-[10.5px] font-bold text-amber-700 mt-0.5 ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr
+                      ? `ادھار پر گیا (الگ): ${currency} ${formatNum(data.kpis.todayUdhaarSales)}`
+                      : `Udhaar (in Khata): ${currency} ${formatNum(data.kpis.todayUdhaarSales)}`}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -476,17 +489,25 @@ export function ShopRegisterClient({
               </div>
             </div>
 
-            {/* Total Stock Value */}
-            <div className="rounded-2xl bg-gradient-to-br from-violet-100/80 via-white/75 to-purple-100/70 backdrop-blur-lg border border-white/90 px-4 py-3 flex items-center gap-3.5 shadow-[0_12px_28px_-14px_rgba(109,40,217,0.32)] hover:-translate-y-0.5 transition">
+            {/* Total Stock Value & Stock Profit */}
+            <div className="rounded-2xl bg-gradient-to-br from-violet-100/85 via-white/80 to-emerald-50/75 backdrop-blur-lg border border-white/90 px-4 py-3 flex items-center gap-3.5 shadow-[0_12px_28px_-14px_rgba(109,40,217,0.32)] hover:-translate-y-0.5 transition">
               <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#7c3aed] to-[#5b21b6] flex items-center justify-center text-white shrink-0 shadow-md">
                 <Package className="w-6 h-6" />
               </div>
-              <div className="flex-1 text-center">
+              <div className="flex-1 text-center min-w-0">
                 <div className={`text-xs font-bold text-[#3E1D70] ${t.isUr ? 'font-urdu' : ''}`}>
                   {t.totalStockValue}
                 </div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#6D28D9] leading-tight mt-0.5 tracking-tight">
+                <div className="text-xl sm:text-2xl font-extrabold text-[#6D28D9] leading-tight mt-0.5 tracking-tight truncate">
                   {currency} {formatNum(data.kpis.totalStockValue)}
+                </div>
+                <div
+                  className={`mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-300/80 px-2 py-0.5 text-[10.5px] font-extrabold text-[#0E6A34] ${t.isUr ? 'font-urdu' : ''}`}
+                >
+                  <TrendingUp className="w-3 h-3 shrink-0" />
+                  <span>
+                    {t.isUr ? 'اسٹاک منافع:' : 'Stock Profit:'} {currency} {formatNum(data.kpis.potentialStockProfit)}
+                  </span>
                 </div>
               </div>
             </div>
@@ -571,6 +592,9 @@ export function ShopRegisterClient({
                   <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thProfit}</th>
                   <th className="py-2.5 px-2.5 text-center bg-[#197B48] border-r border-white/15">{t.thMargin}</th>
                   <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thCurrentStock}</th>
+                  <th className="py-2.5 px-2.5 text-center bg-[#0f6b47] border-r border-white/15">
+                    {t.isUr ? 'اسٹاک منافع' : 'Stock Profit'}
+                  </th>
                   <th className="py-2.5 px-2.5 text-center no-print">{t.thAction}</th>
                 </tr>
               </thead>
@@ -580,7 +604,7 @@ export function ShopRegisterClient({
                   <TableRowsSkeleton rows={6} />
                 ) : filteredRows.length === 0 ? (
                   <tr>
-                    <td colSpan={12} className="py-8 text-center text-slate-500">
+                    <td colSpan={13} className="py-8 text-center text-slate-500">
                       No entries on {formatTableDate(selectedDate)}. Click{' '}
                       <span className="font-bold text-[#0F4C81]">&ldquo;+ Add Item&rdquo;</span> or{' '}
                       <span className="font-bold text-[#0F4C81]">&ldquo;Sales&rdquo;</span> to add entries.
@@ -622,6 +646,11 @@ export function ShopRegisterClient({
                               {t.soldLabel}: {formatQty(row.soldQty)} {row.unit}
                             </div>
                           )}
+                          {(row.udhaarQty ?? 0) > 0 && (
+                            <div className="text-[10px] font-bold text-amber-700">
+                              {t.isUr ? 'ادھار:' : 'Udhaar:'} {formatQty(row.udhaarQty ?? 0)} {row.unit}
+                            </div>
+                          )}
                         </td>
                         <td className="py-1.5 px-2.5 text-center text-slate-800 border-r border-slate-200">
                           {currency} {formatNum(row.purchaseRate)}
@@ -645,6 +674,12 @@ export function ShopRegisterClient({
                         </td>
                         <td className={`py-1.5 px-2.5 text-center font-bold border-r border-slate-200 ${isLowStock ? 'text-rose-600 bg-rose-50' : 'text-slate-800'}`}>
                           {formatQty(row.currentStock)} {row.unit}
+                        </td>
+                        <td className="py-1.5 px-2.5 text-center font-bold text-[#0f6b47] bg-emerald-50/70 border-r border-slate-200 whitespace-nowrap">
+                          {currency}{' '}
+                          {formatNum(
+                            Math.max(0, row.currentStock) * (row.sellingRate - row.purchaseRate)
+                          )}
                         </td>
                         <td className="py-1.5 px-2.5 text-center no-print" onClick={(e) => e.stopPropagation()}>
                           <div className="inline-flex items-center gap-2">
@@ -716,7 +751,11 @@ export function ShopRegisterClient({
                   <td className="py-2 px-2.5 text-center bg-[#CEEFDB] text-[#0E6A34]">
                     {tableTotalMargin.toFixed(2)}%
                   </td>
-                  <td colSpan={2} />
+                  <td />
+                  <td className="py-2 px-2.5 text-center bg-[#DFF4E6] text-[#0f6b47] whitespace-nowrap">
+                    {currency} {formatNum(tableTotals.stockProfit)}
+                  </td>
+                  <td />
                 </tr>
               </tfoot>
             </table>
@@ -810,6 +849,17 @@ export function ShopRegisterClient({
                       </div>
                     </div>
                   </div>
+                  <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200/80">
+                    <Coins className="w-4 h-4 text-[#B46909]" />
+                    <div>
+                      <div className={`text-[11px] text-slate-600 font-semibold ${t.isUr ? 'font-urdu' : ''}`}>
+                        {t.isUr ? 'آج کا خالص منافع' : "Today's Profit (Net)"}
+                      </div>
+                      <div className="font-extrabold text-[#B46909]">
+                        {currency} {formatNum(data.todayDetails.netProfit)}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -819,68 +869,14 @@ export function ShopRegisterClient({
               </div>
             </div>
 
-            {/* Panel 2: Weekly Summary (Grouped Bar Chart) */}
-            <div className="glass-card rounded-2xl overflow-hidden flex flex-col justify-between">
-              <div className="glass-panel-head text-white px-4 py-2.5 flex items-center justify-between text-xs font-bold">
-                <span className={`inline-flex items-center gap-1.5 ${t.isUr ? 'font-urdu' : ''}`}>
-                  <BarChart3 className="w-4 h-4 text-sky-200" />
-                  <span>{t.weeklySummary}</span>
-                </span>
-              </div>
-
-              <div className="p-3.5 flex-1 flex flex-col justify-between">
-                <div className={`flex items-center justify-center gap-5 text-xs font-semibold mb-2 ${t.isUr ? 'font-urdu' : ''}`}>
-                  <span className="inline-flex items-center gap-1.5 text-slate-700">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#1F75FE]" />
-                    <span>{t.purchaseLegend}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-slate-700">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#22A85A]" />
-                    <span>{t.saleLegend}</span>
-                  </span>
-                </div>
-
-                <div className="flex items-end justify-around h-36 border-b border-slate-200 px-2 pt-5 gap-2">
-                  {data.weeklySummary.map((day) => {
-                    const pHeight = Math.max(
-                      day.purchase > 0 ? 12 : 3,
-                      Math.round((day.purchase / maxWeeklyVal) * 95)
-                    );
-                    const sHeight = Math.max(
-                      day.sale > 0 ? 12 : 3,
-                      Math.round((day.sale / maxWeeklyVal) * 95)
-                    );
-                    return (
-                      <div key={day.date} className="flex flex-col items-center gap-1 flex-1">
-                        <div className="flex items-end gap-1 h-28">
-                          <div className="flex flex-col items-center justify-end h-full">
-                            <span className="text-[9px] font-bold text-slate-700 mb-0.5">
-                              {formatBarK(day.purchase)}
-                            </span>
-                            <div
-                              style={{ height: `${pHeight}%` }}
-                              className="w-3.5 sm:w-4 bg-[#1F75FE] rounded-t"
-                              title={`Purchase: ${currency} ${formatNum(day.purchase)}`}
-                            />
-                          </div>
-                          <div className="flex flex-col items-center justify-end h-full">
-                            <span className="text-[9px] font-bold text-slate-700 mb-0.5">
-                              {formatBarK(day.sale)}
-                            </span>
-                            <div
-                              style={{ height: `${sHeight}%` }}
-                              className="w-3.5 sm:w-4 bg-[#22A85A] rounded-t"
-                              title={`Sale: ${currency} ${formatNum(day.sale)}`}
-                            />
-                          </div>
-                        </div>
-                        <span className="text-[11px] font-bold text-slate-700">{day.label}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
+            {/* Panel 2: Sales Overview (Dual-Line Area Chart replacing Weekly Summary) */}
+            <SalesOverviewChart
+              tenantId={tenantId}
+              selectedDate={selectedDate}
+              initialWeekPoints={salesOverviewWeek}
+              currency={currency}
+              lang={lang}
+            />
 
             {/* Panel 3: Today's Details */}
             <div className="glass-card rounded-2xl overflow-hidden flex flex-col justify-between">
@@ -909,6 +905,17 @@ export function ShopRegisterClient({
                     {currency} {formatNum(data.todayDetails.totalSalesAmount)}
                   </div>
                 </div>
+
+                {data.todayDetails.khataPaymentsToday > 0 && (
+                  <div className="px-3.5 py-2 flex items-center justify-between bg-sky-50/90">
+                    <div className={`font-bold text-[#0d4bb5] ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr ? 'کھاتہ وصولی (آج شامل)' : 'Khata Payments (Incl.)'}
+                    </div>
+                    <div className="font-extrabold text-xs text-[#0d4bb5]">
+                      + {currency} {formatNum(data.todayDetails.khataPaymentsToday)}
+                    </div>
+                  </div>
+                )}
 
                 <div className="px-3.5 py-2.5 flex items-center justify-between bg-[#E3F6EA]/90">
                   <div className={`font-bold text-[#117C3E] ${t.isUr ? 'font-urdu' : ''}`}>
@@ -1019,6 +1026,13 @@ export function ShopRegisterClient({
             </div>
           </div>
         </div>
+
+        {/* 6. BOTTOM MODULE NAVBAR (Vendor, Khata, Daily Reports, Safe & Secure, Status) */}
+        <ShopBottomNav
+          active="register"
+          supportShopId={supportShopId}
+          lang={lang}
+        />
       </div>
 
       {/* Modals */}
@@ -1058,7 +1072,19 @@ export function ShopRegisterClient({
           preSelectedId={salePreSelectedId}
           lang={lang}
           onClose={() => { setShowSaleModal(false); setSalePreSelectedId(null); }}
-          onSaved={() => { showNotify('Sale recorded.'); fetchRegister(selectedDate); }}
+          onSaved={(meta) => {
+            setSalePreSelectedId(null);
+            if (meta?.isCredit) {
+              showNotify(
+                lang === 'ur'
+                  ? 'ادھار فروخت کھاتے (Customers Directory) میں محفوظ ہو گئی — نام بعد میں شامل کر سکتے ہیں۔'
+                  : 'Udhaar sale saved to Khata (Customers Directory) — edit name anytime.'
+              );
+            } else {
+              showNotify(lang === 'ur' ? 'فروخت محفوظ ہو گئی۔' : 'Sale recorded.');
+            }
+            fetchRegister(selectedDate);
+          }}
         />
       )}
 

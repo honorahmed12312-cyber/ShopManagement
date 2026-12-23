@@ -27,6 +27,8 @@ export interface RegisterRow {
   currentStock: number;
   lowStockAlert: number | null;
   hasPastHistory?: boolean;
+  udhaarQty?: number;
+  udhaarAmount?: number;
 }
 
 export interface ProductItem {
@@ -40,6 +42,8 @@ export interface ProductItem {
   currentStock: number;
   lowStockAlert: number | null;
   hasPastHistory?: boolean;
+  udhaarQty?: number;
+  udhaarAmount?: number;
 }
 
 export interface RegisterResponse {
@@ -49,6 +53,9 @@ export interface RegisterResponse {
     todayPurchase: number;
     todayPurchaseCount: number;
     todaySale: number;
+    todayProductSale: number;
+    todayKhataPayments: number;
+    todayUdhaarSales: number;
     todaySaleCost: number;
     todayProfit: number;
     todayMarginPct: number;
@@ -63,10 +70,14 @@ export interface RegisterResponse {
     label: string;
     purchase: number;
     sale: number;
+    profit: number;
   }>;
   todayDetails: {
     totalPurchaseCost: number;
     totalSalesAmount: number;
+    productSalesAmount: number;
+    khataPaymentsToday: number;
+    udhaarSalesToday: number;
     grossProfit: number;
     otherExpenses: number;
     netProfit: number;
