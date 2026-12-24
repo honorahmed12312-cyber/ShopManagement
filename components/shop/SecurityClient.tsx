@@ -108,11 +108,11 @@ export function SecurityClient({
     counts.customerTransactions;
 
   return (
-    <div className="min-h-screen py-3 px-2.5 sm:px-5 relative overflow-x-hidden">
+    <div className="min-h-screen w-full p-0 relative">
       <div className="pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full bg-emerald-400/22 blur-3xl no-print" />
       <div className="pointer-events-none fixed -bottom-28 right-1/4 w-96 h-96 rounded-full bg-sky-400/20 blur-3xl no-print" />
 
-      <div className="relative z-10 max-w-[1460px] mx-auto glass-shell rounded-[26px] overflow-hidden print-clean">
+      <div className="relative z-10 w-full min-h-screen glass-shell rounded-none border-x-0 border-t-0 overflow-x-clip print-clean">
         <ShopSubHeader
           shopName={shop.name}
           pageTitle={isUr ? 'محفوظ اور سیکیور' : 'Safe & Secure'}

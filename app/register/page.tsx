@@ -12,6 +12,11 @@ import {
   ShieldCheck,
   Store,
 } from 'lucide-react';
+import {
+  SHOP_CATEGORY_PRESETS,
+  getShopCategoryPreset,
+  isPresetCategory,
+} from '@/lib/shop-category-presets';
 
 type Lang = 'en' | 'ur';
 
@@ -24,7 +29,8 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [newShopName, setNewShopName] = useState('');
   const [city, setCity] = useState('');
-  const [category, setCategory] = useState('Tuck Shop');
+  const [category, setCategory] = useState('General Store');
+  const [customCategory, setCustomCategory] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState<{
@@ -38,6 +44,16 @@ export default function RegisterPage() {
     if (saved === 'en' || saved === 'ur') {
       setLang(saved);
     }
+    const params = new URLSearchParams(window.location.search);
+    const presetCat = params.get('category')?.trim();
+    if (presetCat) {
+      if (isPresetCategory(presetCat)) {
+        setCategory(presetCat);
+      } else {
+        setCategory('Other');
+        setCustomCategory(presetCat);
+      }
+    }
   }, []);
 
   function switchLang(next: Lang) {
@@ -46,6 +62,10 @@ export default function RegisterPage() {
   }
 
   const isUr = lang === 'ur';
+
+  const resolvedCategory =
+    category === 'Other' ? customCategory.trim() || 'Other' : category;
+  const activeCategoryPreset = getShopCategoryPreset(resolvedCategory);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -63,7 +83,7 @@ export default function RegisterPage() {
           password,
           newShopName,
           city,
-          category,
+          category: resolvedCategory,
         }),
       });
       const data = await res.json();
@@ -488,7 +508,7 @@ export default function RegisterPage() {
                           required
                           value={newShopName}
                           onChange={(e) => setNewShopName(e.target.value)}
-                          placeholder="e.g. Bilal Tuck Shop"
+                          placeholder={activeCategoryPreset.shopNamePlaceholder}
                           className="liquid-glass-input w-full px-3 py-2 rounded-xl text-base sm:text-sm font-medium"
                         />
                       </div>
@@ -521,17 +541,44 @@ export default function RegisterPage() {
                             isUr ? 'font-urdu text-right' : ''
                           }`}
                         >
-                          {isUr ? 'قسم' : 'Category'}
+                          {isUr ? 'دکان کی قسم *' : 'Shop Type *'}
                         </label>
-                        <input
+                        <select
                           id="category"
-                          type="text"
                           value={category}
                           onChange={(e) => setCategory(e.target.value)}
-                          placeholder="Tuck Shop"
                           className="liquid-glass-input w-full px-3 py-2 rounded-xl text-base sm:text-sm font-medium"
-                        />
+                        >
+                          {SHOP_CATEGORY_PRESETS.map((preset) => (
+                            <option key={preset.value} value={preset.value}>
+                              {isUr ? preset.labelUr : preset.labelEn}
+                            </option>
+                          ))}
+                        </select>
                       </div>
+
+                      {category === 'Other' && (
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor="customCategory"
+                            dir={isUr ? 'rtl' : 'ltr'}
+                            className={`block text-[11px] font-semibold text-[#181b22] mb-1 ${
+                              isUr ? 'font-urdu text-right' : ''
+                            }`}
+                          >
+                            {isUr ? 'اپنے کاروبار کا نام لکھیں *' : 'Enter Your Shop Type *'}
+                          </label>
+                          <input
+                            id="customCategory"
+                            type="text"
+                            required
+                            value={customCategory}
+                            onChange={(e) => setCustomCategory(e.target.value)}
+                            placeholder={isUr ? 'مثال: فرنیچر / پرفیوم / آپٹیکل' : 'e.g. Furniture / Optical / Pet Shop'}
+                            className="liquid-glass-input w-full px-3 py-2 rounded-xl text-base sm:text-sm font-medium"
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -573,11 +620,48 @@ export default function RegisterPage() {
                     {isUr ? 'پہلے سے اکاؤنٹ ہے؟ لاگ ان' : 'Already have an account? Log in'}
                   </Link>
                 </div>
+
+                {/* Direct Contact Line */}
+                <div className="mt-2 text-center text-[10.5px] text-[#2a303b]/85 flex flex-wrap items-center justify-center gap-x-3 gap-y-1" dir="ltr">
+                  <a
+                    href="https://wa.me/923155063557?text=Assalam%20o%20Alaikum!%20Main%20ne%20Hisab%20Portal%20par%20shop%20register%20karni%20hai."
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-bold text-[#0c5e2c] hover:underline"
+                  >
+                    WhatsApp: 0315-5063557
+                  </a>
+                  <span aria-hidden="true">•</span>
+                  <a
+                    href="mailto:uzairahmed1231@gmail.com"
+                    className="font-semibold hover:underline"
+                  >
+                    uzairahmed1231@gmail.com
+                  </a>
+                </div>
               </>
             )}
           </div>
         </section>
       </div>
+
+      {/* Floating WhatsApp Support Button (Bottom-Right) */}
+      <a
+        href="https://wa.me/923155063557?text=Assalam%20o%20Alaikum!%20Main%20ne%20Hisab%20Portal%20par%20shop%20register%20karni%20hai."
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Chat on WhatsApp 0315-5063557"
+        title="WhatsApp: 0315-5063557"
+        dir="ltr"
+        className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-[#25D366] hover:bg-[#1ebe5a] text-white p-3.5 sm:px-4 sm:py-3 shadow-[0_14px_34px_-8px_rgba(37,211,102,0.8)] transition-all duration-200 hover:scale-105 active:scale-95"
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 shrink-0" aria-hidden="true">
+          <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm5.8 14.12c-.24.68-1.42 1.3-1.95 1.38-.5.08-1.14.11-1.84-.12-.43-.14-.98-.32-1.69-.63-2.98-1.29-4.92-4.3-5.07-4.5-.15-.2-1.21-1.61-1.21-3.07 0-1.46.76-2.18 1.03-2.48.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.84 2.04.91 2.19.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.44.52-.15.15-.3.31-.13.6.17.3.77 1.27 1.65 2.06 1.13 1.01 2.09 1.32 2.39 1.47.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.72.81 2.02.96.3.15.5.22.57.35.07.12.07.72-.17 1.4Z" />
+        </svg>
+        <span className="hidden sm:inline text-xs font-extrabold tracking-tight pr-0.5">
+          {isUr ? 'واٹس ایپ رابطہ' : 'WhatsApp'}
+        </span>
+      </a>
     </main>
   );
 }

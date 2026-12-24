@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { hashPassword } from '@/lib/password';
-import { seedDefaultProductsForShop } from '@/lib/starter-products';
 
 function slugify(input: string): string {
   const base = input
@@ -138,19 +137,17 @@ export async function POST(request: Request) {
         },
       });
 
-      const seededCount = await seedDefaultProductsForShop(tx, shop.id);
-
       await tx.auditLog.create({
         data: {
           actorUserId: user.id,
           shopId: shop.id,
           action: 'REGISTER_USER',
-          details: `Self-registered "${fullName}" (${email}) for shop "${shop.name}" with ${seededCount} default products — pending activation`,
+          details: `Self-registered "${fullName}" (${email}) for shop "${shop.name}" — pending activation`,
         },
       });
 
-      return { user, shop, seededCount };
-    }, { timeout: 20000 });
+      return { user, shop };
+    });
 
     return NextResponse.json(
       {
@@ -162,7 +159,6 @@ export async function POST(request: Request) {
           fullName: created.user.fullName,
           shopName: created.shop.name,
           isActive: created.user.isActive,
-          defaultProductsAdded: created.seededCount,
         },
       },
       { status: 201 }

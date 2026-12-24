@@ -18,6 +18,10 @@ import {
   Mail,
   Sparkles,
 } from 'lucide-react';
+import {
+  SHOP_CATEGORY_PRESETS,
+  getShopCategoryPreset,
+} from '@/lib/shop-category-presets';
 
 export interface AdminUserRow {
   id: string;
@@ -648,13 +652,13 @@ function CreateUserModal({
   const [shopMode, setShopMode] = useState<'new' | 'existing'>('new');
   const [newShopName, setNewShopName] = useState('');
   const [city, setCity] = useState('');
-  const [category, setCategory] = useState('Tuck Shop');
+  const [category, setCategory] = useState('General Store');
+  const [customCategory, setCustomCategory] = useState('');
   const [planId, setPlanId] = useState(plans[0]?.id ?? '');
-  const [templateId, setTemplateId] = useState(
-    templates.find((t) => t.name === 'Tuck Shop Starter Pack')?.id ??
-      templates[0]?.id ??
-      'none'
-  );
+  const resolvedCategory =
+    category === 'Other' ? customCategory.trim() || 'Other' : category;
+  const categoryPreset = getShopCategoryPreset(resolvedCategory);
+  const [templateId, setTemplateId] = useState('');
   const [existingShopId, setExistingShopId] = useState(shops[0]?.id ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -678,7 +682,7 @@ function CreateUserModal({
           shopMode,
           newShopName,
           city,
-          category,
+          category: resolvedCategory,
           planId: planId || null,
           templateId: templateId || null,
           shopId: existingShopId,
@@ -869,7 +873,7 @@ function CreateUserModal({
                       required
                       value={newShopName}
                       onChange={(e) => setNewShopName(e.target.value)}
-                      placeholder="e.g. Bilal Tuck Shop"
+                      placeholder={categoryPreset.shopNamePlaceholder}
                       className="admin-input w-full px-3 py-2 rounded-xl text-sm"
                     />
                   </div>
@@ -888,16 +892,36 @@ function CreateUserModal({
                     </div>
                     <div>
                       <label className="block text-xs font-bold admin-text-muted mb-1">
-                        Category
+                        Shop Type *
                       </label>
-                      <input
-                        type="text"
+                      <select
                         value={category}
                         onChange={(e) => setCategory(e.target.value)}
                         className="admin-input w-full px-3 py-2 rounded-xl text-sm"
-                      />
+                      >
+                        {SHOP_CATEGORY_PRESETS.map((preset) => (
+                          <option key={preset.value} value={preset.value}>
+                            {preset.labelEn}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
+                  {category === 'Other' && (
+                    <div>
+                      <label className="block text-xs font-bold admin-text-muted mb-1">
+                        Custom Shop Type *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={customCategory}
+                        onChange={(e) => setCustomCategory(e.target.value)}
+                        placeholder="e.g. Furniture / Optical / Salon"
+                        className="admin-input w-full px-3 py-2 rounded-xl text-sm"
+                      />
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold admin-text-muted mb-1">
@@ -917,19 +941,19 @@ function CreateUserModal({
                     </div>
                     <div>
                       <label className="block text-xs font-bold admin-text-muted mb-1">
-                        Starter Product Pack (Default)
+                        Starter Product Pack (Optional)
                       </label>
                       <select
                         value={templateId}
                         onChange={(e) => setTemplateId(e.target.value)}
                         className="admin-input w-full px-3 py-2 rounded-xl text-sm"
                       >
+                        <option value="">Empty Shop (0 items)</option>
                         {templates.map((t) => (
                           <option key={t.id} value={t.id}>
                             {t.name} ({t._count.items} items)
                           </option>
                         ))}
-                        <option value="none">Empty Shop (0 items)</option>
                       </select>
                     </div>
                   </div>

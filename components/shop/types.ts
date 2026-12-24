@@ -2,6 +2,7 @@ export interface ShopInfo {
   id: string;
   name: string;
   subtitle: string;
+  category?: string;
   currencySymbol: string;
   lowStockThreshold: number;
   bilingualMode: boolean;

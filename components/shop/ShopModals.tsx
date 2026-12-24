@@ -21,6 +21,11 @@ import type { ProductItem, RegisterResponse, ReportResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
 import { formatNum, formatQty, formatSubUnit, round2 } from '@/lib/format';
 import { useShopText, type Lang } from './lang';
+import {
+  SHOP_CATEGORY_PRESETS,
+  getShopCategoryPreset,
+  isPresetCategory,
+} from '@/lib/shop-category-presets';
 
 function ModalShell({
   title,
@@ -63,6 +68,7 @@ function ModalShell({
 
 export function AddItemModal({
   shopId,
+  shopCategory,
   date,
   currency,
   supportQuery,
@@ -71,6 +77,7 @@ export function AddItemModal({
   onSaved,
 }: {
   shopId: string;
+  shopCategory?: string;
   date: string;
   currency: string;
   supportQuery: string;
@@ -79,9 +86,10 @@ export function AddItemModal({
   onSaved: () => void;
 }) {
   const t = useShopText(lang);
+  const preset = getShopCategoryPreset(shopCategory);
   const [nameEn, setNameEn] = useState('');
   const [nameUr, setNameUr] = useState('');
-  const [unit, setUnit] = useState('Pcs');
+  const [unit, setUnit] = useState(preset.defaultUnit);
   const [purchaseRate, setPurchaseRate] = useState('');
   const [sellingRate, setSellingRate] = useState('');
   const [purchaseQty, setPurchaseQty] = useState('');
@@ -189,7 +197,7 @@ export function AddItemModal({
                 required
                 value={nameEn}
                 onChange={(e) => setNameEn(e.target.value)}
-                placeholder="e.g. Sugar"
+                placeholder={preset.productEnPlaceholder}
                 dir="ltr"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#134D85]/40"
               />
@@ -202,7 +210,7 @@ export function AddItemModal({
                 type="text"
                 value={nameUr}
                 onChange={(e) => setNameUr(e.target.value)}
-                placeholder="مثال: چینی"
+                placeholder={preset.productUrPlaceholder}
                 dir="rtl"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-urdu focus:outline-none focus:ring-2 focus:ring-[#134D85]/40"
               />
@@ -240,6 +248,9 @@ export function AddItemModal({
                 <option value="Cup">{t.isUr ? 'کپ (Cup)' : 'Cup'}</option>
                 <option value="Set">{t.isUr ? 'سیٹ (Set)' : 'Set'}</option>
                 <option value="Pair">{t.isUr ? 'جوڑا (Pair)' : 'Pair'}</option>
+                <option value="Suit">{t.isUr ? 'سوٹ (Suit)' : 'Suit'}</option>
+                <option value="Meter">{t.isUr ? 'میٹر (Meter)' : 'Meter'}</option>
+                <option value="Length">{t.isUr ? 'لینتھ (Length)' : 'Length'}</option>
               </select>
             </div>
           </div>
@@ -262,7 +273,7 @@ export function AddItemModal({
                 required
                 value={purchaseRate}
                 onChange={(e) => setPurchaseRate(e.target.value)}
-                placeholder="150"
+                placeholder={preset.purchaseRatePlaceholder}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#134D85]/40"
               />
             </div>
@@ -277,7 +288,7 @@ export function AddItemModal({
                 required
                 value={sellingRate}
                 onChange={(e) => setSellingRate(e.target.value)}
-                placeholder="170"
+                placeholder={preset.sellingRatePlaceholder}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               />
             </div>
@@ -292,7 +303,7 @@ export function AddItemModal({
                 required
                 value={purchaseQty}
                 onChange={(e) => setPurchaseQty(e.target.value)}
-                placeholder="50"
+                placeholder={preset.qtyPlaceholder}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-sky-300 bg-sky-50/70 text-sm font-extrabold text-[#0A53A8] focus:outline-none focus:ring-2 focus:ring-sky-500/40"
               />
             </div>
@@ -308,7 +319,11 @@ export function AddItemModal({
               step="any"
               value={lowStockAlert}
               onChange={(e) => setLowStockAlert(e.target.value)}
-              placeholder={t.isUr ? 'مثال: 5' : 'e.g. 5 (Default)'}
+              placeholder={
+                t.isUr
+                  ? `مثال: ${preset.lowStockPlaceholder}`
+                  : `e.g. ${preset.lowStockPlaceholder} (Default)`
+              }
               className="w-full sm:w-56 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm"
             />
           </div>
@@ -546,6 +561,9 @@ export function EditProductModal({
                 <option value="Cup">{t.isUr ? 'کپ (Cup)' : 'Cup'}</option>
                 <option value="Set">{t.isUr ? 'سیٹ (Set)' : 'Set'}</option>
                 <option value="Pair">{t.isUr ? 'جوڑا (Pair)' : 'Pair'}</option>
+                <option value="Suit">{t.isUr ? 'سوٹ (Suit)' : 'Suit'}</option>
+                <option value="Meter">{t.isUr ? 'میٹر (Meter)' : 'Meter'}</option>
+                <option value="Length">{t.isUr ? 'لینتھ (Length)' : 'Length'}</option>
               </select>
             </div>
           </div>
@@ -1510,6 +1528,7 @@ export function ProductsInventoryModal({
 
 export function ExpensesModal({
   shopId,
+  shopCategory,
   date,
   currency,
   expenses,
@@ -1519,6 +1538,7 @@ export function ExpensesModal({
   onSaved,
 }: {
   shopId: string;
+  shopCategory?: string;
   date: string;
   currency: string;
   expenses: RegisterResponse['todayDetails']['expenses'];
@@ -1528,6 +1548,7 @@ export function ExpensesModal({
   onSaved: () => void;
 }) {
   const t = useShopText(lang);
+  const preset = getShopCategoryPreset(shopCategory);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [saving, setSaving] = useState(false);
@@ -1571,7 +1592,7 @@ export function ExpensesModal({
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Electricity / Tea"
+            placeholder={preset.expensePlaceholder}
             className="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-300 text-sm"
           />
           <div className="flex gap-2">
@@ -1950,6 +1971,13 @@ export function ShopSettingsModal({
 }) {
   const t = useShopText(lang);
   const [subtitle, setSubtitle] = useState(shop.subtitle);
+  const initialCat = shop.category || 'General Store';
+  const [category, setCategory] = useState(
+    isPresetCategory(initialCat) ? initialCat : 'Other'
+  );
+  const [customCategory, setCustomCategory] = useState(
+    isPresetCategory(initialCat) ? '' : initialCat
+  );
   const [lowStockThreshold, setLowStockThreshold] = useState(String(shop.lowStockThreshold));
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -1963,6 +1991,8 @@ export function ShopSettingsModal({
     setMsg('');
     setSaving(true);
     try {
+      const resolvedCategory =
+        category === 'Other' ? customCategory.trim() || 'Other' : category;
       const res = await shopFetch(
         shop.id,
         `/api/shop/settings${supportQuery}`,
@@ -1972,6 +2002,7 @@ export function ShopSettingsModal({
           body: JSON.stringify({
             tenantId: shop.id,
             subtitle,
+            category: resolvedCategory,
             lowStockThreshold: Number(lowStockThreshold),
             ...(currentPassword && newPassword ? { currentPassword, newPassword } : {}),
           }),
@@ -2002,6 +2033,36 @@ export function ShopSettingsModal({
         {msg && (
           <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm px-3 py-2 rounded-lg">
             {msg}
+          </div>
+        )}
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1">
+            {t.isUr ? 'دکان کی قسم (پلیس ہولڈر اس کے مطابق بدلیں گے)' : 'Shop Type (Adapts all form examples)'}
+          </label>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+          >
+            {SHOP_CATEGORY_PRESETS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {t.isUr ? p.labelUr : p.labelEn}
+              </option>
+            ))}
+          </select>
+        </div>
+        {category === 'Other' && (
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              {t.isUr ? 'کسٹم کاروبار کی قسم' : 'Custom Shop Type'}
+            </label>
+            <input
+              type="text"
+              value={customCategory}
+              onChange={(e) => setCustomCategory(e.target.value)}
+              placeholder="e.g. Furniture / Optical / Salon"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
           </div>
         )}
         <div>

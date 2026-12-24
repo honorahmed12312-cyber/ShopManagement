@@ -335,6 +335,7 @@ export async function getShopRegisterData(
       id: shop.id,
       name: shop.name,
       subtitle: shop.subtitle,
+      category: shop.category,
       currencySymbol: shop.currencySymbol,
       lowStockThreshold: shop.lowStockThreshold,
       bilingualMode: shop.bilingualMode,

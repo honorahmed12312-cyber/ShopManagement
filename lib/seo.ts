@@ -5,21 +5,28 @@ export const SITE_URL = (
 export const SITE_NAME = 'Hisab Portal';
 export const SITE_TAGLINE = '1 Month Free Daily Hisab & Shop Management System';
 export const SITE_TITLE =
-  'Hisab Portal — 1 Month Free Daily Hisab & Shop Management App (EN/Urdu)';
+  'Hisab Portal — 1 Month Free Daily Hisab & Shop Software for Every Business (EN/Urdu)';
 export const SITE_DESCRIPTION =
-  'Start 1 month completely FREE (Rs. 0)! Easy English & Urdu daily hisab, digital khata, stock alerts, sales, expenses & live profit app for kiryana stores, tuck shops & retail businesses in Pakistan. Then just Rs. 1,500/month.';
+  'Start 1 month completely FREE (Rs. 0)! Easy English & Urdu daily hisab, stock, sales, digital khata & supplier ledger for Mobile Shops, Kiryana Stores, Medical Stores, Garments, Hardware, Tuck Shops & any retail business in Pakistan. Then just Rs. 1,500/month.';
 
 // High-intent 2026 search tags across English, Roman Urdu & Urdu (SEO / GEO / AEO / AIO)
 export const SITE_KEYWORDS = [
-  // High-intent commercial & Pakistani local terms
+  // Multi-business & Pakistani local terms
   'Hisab Portal',
   'daily hisab app Pakistan',
   'digital khata app Pakistan',
+  'mobile shop management software Pakistan',
+  'mobile accessories POS software',
   'kiryana store software Pakistan',
+  'medical store inventory software Pakistan',
+  'garments shop billing software Pakistan',
+  'hardware store software Pakistan',
+  'electronics shop POS Pakistan',
   'tuck shop management software',
   'general store billing software',
   'dukan hisab kitab app',
   'udhaar khata alternative',
+  'supplier vendor ledger app',
   'shop management system free trial',
   'retail POS software Pakistan',
   'cloud billing software Pakistan',
@@ -33,14 +40,15 @@ export const SITE_KEYWORDS = [
   'multi-tenant shop management SaaS',
   'best shop software in Pakistan 2026',
   'affordable POS system Rs 1500 month',
-  'kacha pakka hisab digital register',
-  'easy grocery store inventory app',
   'low stock alert app for shops',
   'paperless shop register Pakistan',
   // High-intent Urdu search terms
   'دکان کا حساب کتاب',
+  'موبائل شاپ سافٹ ویئر',
   'ڈیجیٹل کھاتہ ایپ',
   'کریانہ اسٹور سافٹ ویئر',
+  'میڈیکل اسٹور سافٹ ویئر',
+  'گارمنٹس شاپ سافٹ ویئر',
   'روزانہ سیل رجسٹر',
   'اسٹاک مینجمنٹ سسٹم',
   'منافع اور نقصان حساب',
@@ -92,6 +100,8 @@ export function getRootJsonLd() {
         '@id': `${SITE_URL}/#organization`,
         name: SITE_NAME,
         url: SITE_URL,
+        email: 'uzairahmed1231@gmail.com',
+        telephone: '+92-315-5063557',
         logo: {
           '@type': 'ImageObject',
           url: absoluteUrl('/opengraph-image'),
@@ -106,10 +116,13 @@ export function getRootJsonLd() {
         knowsLanguage: ['en', 'ur'],
         knowsAbout: [
           'Daily Hisab Software',
-          'Kiryana Store Management',
-          'Tuck Shop Inventory Control',
-          'Bilingual Retail Billing',
-          'Multi-Tenant SaaS POS',
+          'Mobile Shop & Accessories POS',
+          'Kiryana & General Store Management',
+          'Medical Store & Pharmacy Inventory',
+          'Garments & Retail Stock Control',
+          'Hardware & Electronics Billing',
+          'Customer Udhaar Khata & Supplier Ledger',
+          'Bilingual English & Urdu Retail Software',
         ],
       },
       {
@@ -215,14 +228,15 @@ export function getRootJsonLd() {
           ],
         },
         featureList: [
+          'Works for Mobile Shops, Kiryana, Medical, Garments, Hardware, Electronics & Tuck Shops',
           'Bilingual English & Urdu interface with RTL support',
-          'Daily sales tracking by quantity or rupee amount',
-          'Live inventory stock deduction and low-stock alerts',
+          'Daily sales tracking by quantity, rupee amount, or khata/udhaar',
+          'Live inventory stock deduction, stock profit value & low-stock alerts',
+          'Customer Khata (Udhaar) & Vendor (Supplier) ledger management',
           'Daily purchases and miscellaneous expenses ledger',
           'Automatic cost, revenue, and net profit calculation',
           'Multi-tenant PostgreSQL data isolation per shop',
-          'Super Admin SaaS dashboard for approvals, tenants, and billing',
-          'Print-friendly A4 daily hisab register layout',
+          'Print-friendly A4 daily hisab register & visual sales overview charts',
           'Easypaisa, JazzCash, Bank Transfer, and Cash billing support',
         ],
         provider: {

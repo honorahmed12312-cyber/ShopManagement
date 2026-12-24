@@ -31,6 +31,7 @@ import { formatNum, formatQty } from '@/lib/format';
 import { pickName, useShopText, type Lang } from './lang';
 import { TableRowsSkeleton } from './ShopSkeleton';
 import { ShopBottomNav } from './ShopBottomNav';
+import { ShopThemeSelect } from './ShopThemeSelect';
 import { SalesOverviewChart } from './SalesOverviewChart';
 import {
   AddItemModal,
@@ -264,13 +265,13 @@ export function ShopRegisterClient({
   }));
 
   return (
-    <div className="min-h-screen py-3 px-2.5 sm:px-5 relative overflow-x-hidden">
+    <div className="min-h-screen w-full p-0 relative">
       {/* Ambient floating light orbs for true glassmorphism depth */}
       <div className="pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full bg-sky-400/25 blur-3xl no-print" />
       <div className="pointer-events-none fixed top-12 -right-24 w-96 h-96 rounded-full bg-indigo-400/22 blur-3xl no-print" />
       <div className="pointer-events-none fixed -bottom-28 left-1/3 w-96 h-96 rounded-full bg-emerald-400/18 blur-3xl no-print" />
 
-      <div className="relative z-10 max-w-[1460px] mx-auto glass-shell rounded-[26px] overflow-hidden print-clean">
+      <div className="relative z-10 w-full min-h-screen glass-shell rounded-none border-x-0 border-t-0 overflow-x-clip print-clean">
         {/* Toast Notification */}
         {notify && (
           <div className={`fixed top-5 right-5 z-[100] px-4 py-3 rounded-2xl shadow-2xl border border-white/30 backdrop-blur-xl text-sm font-semibold flex items-center gap-2 transition-all ${notify.type === 'error'
@@ -313,17 +314,17 @@ export function ShopRegisterClient({
           </div>
         )}
 
-        {/* 1. TOP NAVY GLASS HEADER */}
-        <header className="glass-header text-white px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl glass-pill-btn flex items-center justify-center">
-              <Store className="w-6 h-6 text-[#FFD166] drop-shadow" />
+        {/* 1. FIXED STICKY TOP NAVBAR */}
+        <header className="sticky top-0 z-40 glass-header text-white px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[0_6px_22px_-10px_rgba(10,48,85,0.5)]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl glass-pill-btn flex items-center justify-center shrink-0">
+              <Store className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-[#FFD166] drop-shadow" />
             </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-[#FFD166] tracking-tight leading-none drop-shadow-sm">
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg lg:text-xl font-extrabold text-[#FFD166] tracking-tight leading-none truncate drop-shadow-sm">
                 {data.shop.name}
               </h1>
-              <p className="text-[11.5px] text-sky-100/90 mt-1 font-medium">
+              <p className="text-[10.5px] sm:text-[11px] text-sky-100/90 mt-0.5 font-medium truncate">
                 {data.shop.subtitle}
                 {ownerLabel ? ` • ${ownerLabel}` : ''}
               </p>
@@ -331,18 +332,18 @@ export function ShopRegisterClient({
           </div>
 
           {/* Center Date Picker */}
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-sky-100/95">
-              <Calendar className="w-4 h-4 text-amber-300" />
+          <div className="flex items-center gap-1.5">
+            <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-sky-100/95">
+              <Calendar className="w-3.5 h-3.5 text-amber-300" />
               <span className={t.isUr ? 'font-urdu' : ''}>{t.date}</span>
             </span>
             <button
               type="button"
               onClick={() => dateInputRef.current?.showPicker()}
-              className="relative inline-flex items-center gap-2 bg-white/95 backdrop-blur text-slate-800 px-4 py-1.5 rounded-xl text-sm font-bold shadow-[0_6px_18px_-6px_rgba(0,0,0,0.35)] border border-white cursor-pointer hover:bg-white hover:-translate-y-0.5 transition"
+              className="relative inline-flex items-center gap-1.5 bg-white/95 backdrop-blur text-slate-800 px-3 py-1 rounded-xl text-xs sm:text-[13px] font-bold shadow-[0_6px_18px_-6px_rgba(0,0,0,0.35)] border border-white cursor-pointer hover:bg-white transition"
             >
               <span>{formatDisplayDate(selectedDate)}</span>
-              <Calendar className="w-4 h-4 text-[#134D85]" />
+              <Calendar className="w-3.5 h-3.5 text-[#134D85]" />
             </button>
             <input
               ref={dateInputRef}
@@ -354,14 +355,17 @@ export function ShopRegisterClient({
           </div>
 
           {/* Right Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2 no-print">
+          <div className="flex flex-wrap items-center gap-1.5 no-print">
+            {/* Theme Switcher Dropdown */}
+            <ShopThemeSelect lang={lang} />
+
             {/* Language Toggle (Separated EN | اردو) */}
             <div className="inline-flex items-center rounded-xl glass-pill-btn p-0.5 gap-0.5" title="Switch Language">
-              <Globe className="w-3.5 h-3.5 text-amber-300 mx-1.5" />
+              <Globe className="w-3.5 h-3.5 text-amber-300 mx-1" />
               <button
                 type="button"
                 onClick={() => toggleLang('en')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition ${
+                className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold cursor-pointer transition ${
                   lang === 'en'
                     ? 'bg-white text-[#0A3055] shadow-sm'
                     : 'text-sky-100 hover:bg-white/10'
@@ -372,7 +376,7 @@ export function ShopRegisterClient({
               <button
                 type="button"
                 onClick={() => toggleLang('ur')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold font-urdu cursor-pointer transition ${
+                className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold font-urdu cursor-pointer transition ${
                   lang === 'ur'
                     ? 'bg-white text-[#0A3055] shadow-sm'
                     : 'text-sky-100 hover:bg-white/10'
@@ -385,18 +389,18 @@ export function ShopRegisterClient({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 glass-pill-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 glass-pill-btn px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-semibold cursor-pointer"
             >
-              <Printer className="w-4 h-4" />
-              <span className={t.isUr ? 'font-urdu' : ''}>{t.print}</span>
+              <Printer className="w-3.5 h-3.5" />
+              <span className={`hidden sm:inline ${t.isUr ? 'font-urdu' : ''}`}>{t.print}</span>
             </button>
             <button
               type="button"
               onClick={() => setShowSettingsModal(true)}
-              className="inline-flex items-center gap-1.5 glass-pill-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 glass-pill-btn px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-semibold cursor-pointer"
             >
-              <Settings className="w-4 h-4" />
-              <span className={t.isUr ? 'font-urdu' : ''}>{t.settings}</span>
+              <Settings className="w-3.5 h-3.5" />
+              <span className={`hidden sm:inline ${t.isUr ? 'font-urdu' : ''}`}>{t.settings}</span>
             </button>
             <button
               type="button"
@@ -405,125 +409,115 @@ export function ShopRegisterClient({
                 setSelectedDate(todayIso);
                 fetchRegister(todayIso);
               }}
-              className="inline-flex items-center gap-1.5 glass-pill-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 glass-pill-btn px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-semibold cursor-pointer"
             >
-              <Home className="w-4 h-4" />
-              <span className={t.isUr ? 'font-urdu' : ''}>{t.home}</span>
+              <Home className="w-3.5 h-3.5" />
+              <span className={`hidden md:inline ${t.isUr ? 'font-urdu' : ''}`}>{t.home}</span>
             </button>
             <button
               type="button"
               onClick={handleLogout}
               title="Logout"
-              className="inline-flex items-center gap-1 bg-rose-500/90 hover:bg-rose-600 border border-white/25 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-md cursor-pointer transition"
+              className="inline-flex items-center gap-1 bg-rose-500/90 hover:bg-rose-600 border border-white/25 px-2.5 py-1.5 rounded-xl text-xs font-semibold shadow-md cursor-pointer transition"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-3.5 h-3.5" />
             </button>
           </div>
         </header>
 
-        <div className="p-3.5 sm:p-5 space-y-4">
-          {/* 2. TOP 4 BILINGUAL GLASS KPI CARDS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="px-2 sm:px-3 py-2.5 space-y-2.5 w-full">
+          {/* 2. ULTRA-COMPACT RESPONSIVE KPI BOXES */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2">
             {/* Today Purchase */}
-            <div className="rounded-2xl bg-gradient-to-br from-sky-100/80 via-white/75 to-blue-100/70 backdrop-blur-lg border border-white/90 px-4 py-3 flex items-center gap-3.5 shadow-[0_12px_28px_-14px_rgba(14,83,168,0.35)] hover:-translate-y-0.5 transition">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#1d74d8] to-[#0a4c9a] flex items-center justify-center text-white shrink-0 shadow-md">
-                <ShoppingCart className="w-6 h-6" />
+            <div className="shop-kpi-box rounded-lg px-2.5 py-1.5 flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#1d4ed8]/10 text-[#1d4ed8] border border-[#1d4ed8]/20 flex items-center justify-center shrink-0">
+                <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
-              <div className="flex-1 text-center">
-                <div className={`text-xs font-bold text-[#0F3C6E] ${t.isUr ? 'font-urdu' : ''}`}>
-                  {t.todayPurchase}
+              <div className="flex-1 min-w-0 text-left">
+                <div className={`flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-600 leading-none ${t.isUr ? 'font-urdu flex-row-reverse' : ''}`}>
+                  <span className="truncate">{t.todayPurchase}</span>
+                  <span className="text-[9px] font-bold text-[#1d4ed8] bg-[#1d4ed8]/10 rounded px-1 shrink-0">
+                    {data.kpis.todayPurchaseCount}
+                  </span>
                 </div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#0A53A8] leading-tight mt-0.5 tracking-tight">
+                <div className="text-sm sm:text-[15px] xl:text-base font-extrabold text-slate-900 leading-tight mt-0.5 truncate">
                   {currency} {formatNum(data.kpis.todayPurchase)}
-                </div>
-                <div className={`text-[11px] font-semibold text-slate-600 ${t.isUr ? 'font-urdu' : ''}`}>
-                  {t.productsCount(data.kpis.todayPurchaseCount)}
                 </div>
               </div>
             </div>
 
             {/* Today Sale */}
-            <div className="rounded-2xl bg-gradient-to-br from-emerald-100/80 via-white/75 to-green-100/70 backdrop-blur-lg border border-white/90 px-4 py-3 flex items-center gap-3.5 shadow-[0_12px_28px_-14px_rgba(17,124,62,0.35)] hover:-translate-y-0.5 transition">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#20a757] to-[#0f7438] flex items-center justify-center text-white shrink-0 shadow-md">
-                <BarChart2 className="w-6 h-6" />
+            <div className="shop-kpi-box rounded-lg px-2.5 py-1.5 flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-600/10 text-emerald-700 border border-emerald-600/20 flex items-center justify-center shrink-0">
+                <BarChart2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
-              <div className="flex-1 text-center">
-                <div className={`text-xs font-bold text-[#10532C] ${t.isUr ? 'font-urdu' : ''}`}>
-                  {t.todaySale}
+              <div className="flex-1 min-w-0 text-left">
+                <div className={`flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-600 leading-none ${t.isUr ? 'font-urdu flex-row-reverse' : ''}`}>
+                  <span className="truncate">{t.todaySale}</span>
+                  {data.kpis.todayKhataPayments > 0 ? (
+                    <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1 truncate">
+                      +{formatNum(data.kpis.todayKhataPayments)}
+                    </span>
+                  ) : data.kpis.todayUdhaarSales > 0 ? (
+                    <span className="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1 truncate">
+                      {t.isUr ? 'ادھار' : 'Cr'}: {formatNum(data.kpis.todayUdhaarSales)}
+                    </span>
+                  ) : null}
                 </div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#117C3E] leading-tight mt-0.5 tracking-tight">
+                <div className="text-sm sm:text-[15px] xl:text-base font-extrabold text-emerald-800 leading-tight mt-0.5 truncate">
                   {currency} {formatNum(data.kpis.todaySale)}
                 </div>
-                {data.kpis.todayKhataPayments > 0 && (
-                  <div className={`text-[10.5px] font-bold text-[#0d4bb5] mt-0.5 ${t.isUr ? 'font-urdu' : ''}`}>
-                    {t.isUr
-                      ? `(کھاتہ وصولی شامل: ${currency} ${formatNum(data.kpis.todayKhataPayments)})`
-                      : `Incl. Khata: ${currency} ${formatNum(data.kpis.todayKhataPayments)}`}
-                  </div>
-                )}
-                {data.kpis.todayUdhaarSales > 0 && (
-                  <div className={`text-[10.5px] font-bold text-amber-700 mt-0.5 ${t.isUr ? 'font-urdu' : ''}`}>
-                    {t.isUr
-                      ? `ادھار پر گیا (الگ): ${currency} ${formatNum(data.kpis.todayUdhaarSales)}`
-                      : `Udhaar (in Khata): ${currency} ${formatNum(data.kpis.todayUdhaarSales)}`}
-                  </div>
-                )}
               </div>
             </div>
 
             {/* Today Profit */}
-            <div className="rounded-2xl bg-gradient-to-br from-amber-100/85 via-white/75 to-yellow-100/70 backdrop-blur-lg border border-white/90 px-4 py-3 flex items-center gap-3.5 shadow-[0_12px_28px_-14px_rgba(196,126,10,0.35)] hover:-translate-y-0.5 transition">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#f59e0b] to-[#b46909] flex items-center justify-center text-white shrink-0 shadow-md">
-                <Coins className="w-6 h-6" />
+            <div className="shop-kpi-box rounded-lg px-2.5 py-1.5 flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-500/12 text-amber-700 border border-amber-500/25 flex items-center justify-center shrink-0">
+                <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
-              <div className="flex-1 text-center">
-                <div className={`text-xs font-bold text-[#6E4704] ${t.isUr ? 'font-urdu' : ''}`}>
-                  {t.todayProfit}
+              <div className="flex-1 min-w-0 text-left">
+                <div className={`flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-600 leading-none ${t.isUr ? 'font-urdu flex-row-reverse' : ''}`}>
+                  <span className="truncate">{t.todayProfit}</span>
+                  <span className="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1 shrink-0">
+                    {data.kpis.todayMarginPct.toFixed(1)}%
+                  </span>
                 </div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#B46909] leading-tight mt-0.5 tracking-tight">
+                <div className="text-sm sm:text-[15px] xl:text-base font-extrabold text-amber-900 leading-tight mt-0.5 truncate">
                   {currency} {formatNum(data.kpis.todayProfit)}
-                </div>
-                <div className={`text-[11px] font-semibold text-slate-600 ${t.isUr ? 'font-urdu' : ''}`}>
-                  {t.marginLabel(data.kpis.todayMarginPct.toFixed(2))}
                 </div>
               </div>
             </div>
 
             {/* Total Stock Value & Stock Profit */}
-            <div className="rounded-2xl bg-gradient-to-br from-violet-100/85 via-white/80 to-emerald-50/75 backdrop-blur-lg border border-white/90 px-4 py-3 flex items-center gap-3.5 shadow-[0_12px_28px_-14px_rgba(109,40,217,0.32)] hover:-translate-y-0.5 transition">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#7c3aed] to-[#5b21b6] flex items-center justify-center text-white shrink-0 shadow-md">
-                <Package className="w-6 h-6" />
+            <div className="shop-kpi-box rounded-lg px-2.5 py-1.5 flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-700/10 text-slate-700 border border-slate-300 flex items-center justify-center shrink-0">
+                <Package className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
-              <div className="flex-1 text-center min-w-0">
-                <div className={`text-xs font-bold text-[#3E1D70] ${t.isUr ? 'font-urdu' : ''}`}>
-                  {t.totalStockValue}
-                </div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#6D28D9] leading-tight mt-0.5 tracking-tight truncate">
-                  {currency} {formatNum(data.kpis.totalStockValue)}
-                </div>
-                <div
-                  className={`mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-300/80 px-2 py-0.5 text-[10.5px] font-extrabold text-[#0E6A34] ${t.isUr ? 'font-urdu' : ''}`}
-                >
-                  <TrendingUp className="w-3 h-3 shrink-0" />
-                  <span>
-                    {t.isUr ? 'اسٹاک منافع:' : 'Stock Profit:'} {currency} {formatNum(data.kpis.potentialStockProfit)}
+              <div className="flex-1 min-w-0 text-left">
+                <div className={`flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-600 leading-none ${t.isUr ? 'font-urdu flex-row-reverse' : ''}`}>
+                  <span className="truncate">{t.totalStockValue}</span>
+                  <span className="text-[9px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1 truncate max-w-[90px]">
+                    +{formatNum(data.kpis.potentialStockProfit)}
                   </span>
+                </div>
+                <div className="text-sm sm:text-[15px] xl:text-base font-extrabold text-slate-900 leading-tight mt-0.5 truncate">
+                  {currency} {formatNum(data.kpis.totalStockValue)}
                 </div>
               </div>
             </div>
           </div>
 
           {/* 3. SEARCH & ACTION TOOLBAR */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 no-print">
+          <div className="flex flex-wrap items-center justify-between gap-2 no-print">
             <div className="relative flex-1 min-w-[220px] max-w-sm">
-              <Search className="w-4 h-4 text-[#0F4C81] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="shop-search-icon w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t.searchPlaceholder}
                 dir={t.dir}
-                className={`w-full bg-white pl-10 pr-8 py-2.5 rounded-2xl border-2 border-[#0F4C81]/30 shadow-[0_6px_18px_-6px_rgba(15,76,129,0.28)] text-sm font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-[#0F4C81] focus:ring-4 focus:ring-[#0F4C81]/15 transition ${t.isUr ? 'font-urdu' : ''}`}
+                className={`shop-search-input w-full pl-10 pr-8 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none transition ${t.isUr ? 'font-urdu' : ''}`}
               />
               {search && (
                 <button
@@ -536,31 +530,31 @@ export function ShopRegisterClient({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => setShowProductsModal(true)}
-                className={`inline-flex items-center gap-2 bg-gradient-to-b from-[#1a5da0] to-[#0f4075] hover:from-[#1f6ab5] hover:to-[#124b88] text-white px-4 py-2.5 rounded-2xl text-xs font-bold shadow-[0_8px_20px_-8px_rgba(15,64,117,0.65)] border border-white/20 cursor-pointer hover:-translate-y-0.5 transition ${t.isUr ? 'font-urdu' : ''}`}
+                className={`shop-btn-tool inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
               >
-                <Package className="w-4 h-4 text-sky-200" />
+                <Package className="w-3.5 h-3.5 text-white/85" />
                 <span>{t.productsBtn}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowSaleModal(true)}
-                className={`inline-flex items-center gap-2 bg-gradient-to-b from-[#1a5da0] to-[#0f4075] hover:from-[#1f6ab5] hover:to-[#124b88] text-white px-4 py-2.5 rounded-2xl text-xs font-bold shadow-[0_8px_20px_-8px_rgba(15,64,117,0.65)] border border-white/20 cursor-pointer hover:-translate-y-0.5 transition ${t.isUr ? 'font-urdu' : ''}`}
+                className={`shop-btn-tool inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
               >
-                <Tag className="w-4 h-4 text-emerald-300" />
+                <Tag className="w-3.5 h-3.5 text-emerald-300" />
                 <span>{t.salesBtn}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowReportsModal(true)}
-                className={`inline-flex items-center gap-2 bg-gradient-to-b from-[#1a5da0] to-[#0f4075] hover:from-[#1f6ab5] hover:to-[#124b88] text-white px-4 py-2.5 rounded-2xl text-xs font-bold shadow-[0_8px_20px_-8px_rgba(15,64,117,0.65)] border border-white/20 cursor-pointer hover:-translate-y-0.5 transition ${t.isUr ? 'font-urdu' : ''}`}
+                className={`shop-btn-tool inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
               >
-                <BarChart3 className="w-4 h-4 text-amber-300" />
+                <BarChart3 className="w-3.5 h-3.5 text-amber-300" />
                 <span>{t.reportsBtn}</span>
               </button>
             </div>
@@ -568,9 +562,9 @@ export function ShopRegisterClient({
             <button
               type="button"
               onClick={() => setShowAddItem(true)}
-              className={`inline-flex items-center gap-2 bg-gradient-to-r from-[#1d74d8] to-[#0ea5e9] hover:from-[#1764be] hover:to-[#0284c7] text-white px-5 py-2.5 rounded-2xl text-xs font-bold shadow-[0_10px_24px_-8px_rgba(14,116,216,0.65)] border border-white/25 cursor-pointer hover:-translate-y-0.5 transition ${t.isUr ? 'font-urdu' : ''}`}
+              className={`shop-btn-add inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
             >
-              <Plus className="w-5 h-5" />
+              <Plus className="w-4 h-4" />
               <span>{t.addItemBtn}</span>
             </button>
           </div>
@@ -1039,6 +1033,7 @@ export function ShopRegisterClient({
       {showAddItem && (
         <AddItemModal
           shopId={tenantId}
+          shopCategory={data.shop.category}
           date={selectedDate}
           currency={currency}
           supportQuery={tenantQuery}
@@ -1105,6 +1100,7 @@ export function ShopRegisterClient({
       {showExpensesModal && (
         <ExpensesModal
           shopId={tenantId}
+          shopCategory={data.shop.category}
           date={selectedDate}
           currency={currency}
           expenses={data.todayDetails.expenses}

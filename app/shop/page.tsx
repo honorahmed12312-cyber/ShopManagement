@@ -31,6 +31,7 @@ async function ShopPortalContent({
       id: true,
       name: true,
       subtitle: true,
+      category: true,
       currencySymbol: true,
       lowStockThreshold: true,
       bilingualMode: true,

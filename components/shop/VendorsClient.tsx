@@ -26,6 +26,7 @@ import type { ShopInfo } from './types';
 import { ShopSubHeader } from './ShopSubHeader';
 import { ShopBottomNav } from './ShopBottomNav';
 import { PhonePopupModal } from './PhonePopupModal';
+import { getShopCategoryPreset } from '@/lib/shop-category-presets';
 
 interface VendorTx {
   id: string;
@@ -195,11 +196,11 @@ export function VendorsClient({
   const selectedVendor = vendors.find((v) => v.id === selectedId) ?? null;
 
   return (
-    <div className="min-h-screen py-3 px-2.5 sm:px-5 relative overflow-x-hidden">
+    <div className="min-h-screen w-full p-0 relative">
       <div className="pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full bg-sky-400/20 blur-3xl no-print" />
       <div className="pointer-events-none fixed -bottom-28 right-1/4 w-96 h-96 rounded-full bg-blue-400/20 blur-3xl no-print" />
 
-      <div className="relative z-10 max-w-[1460px] mx-auto glass-shell rounded-[26px] overflow-hidden print-clean">
+      <div className="relative z-10 w-full min-h-screen glass-shell rounded-none border-x-0 border-t-0 overflow-x-clip print-clean">
         {notify && (
           <div
             className={`fixed top-5 right-5 z-[100] px-4 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-2 ${
@@ -667,6 +668,7 @@ export function VendorsClient({
           tenantId={tenantId}
           tq={tq}
           vendor={editingVendor}
+          shopCategory={shop.category}
           lang={lang}
           onClose={() => setShowVendorModal(false)}
           onSaved={() => {
@@ -686,6 +688,7 @@ export function VendorsClient({
           type={txModal.type}
           defaultDate={todayIso}
           currency={currency}
+          shopCategory={shop.category}
           lang={lang}
           onClose={() => setTxModal(null)}
           onSaved={() => {
@@ -711,6 +714,7 @@ function VendorFormModal({
   tenantId,
   tq,
   vendor,
+  shopCategory,
   lang,
   onClose,
   onSaved,
@@ -718,11 +722,13 @@ function VendorFormModal({
   tenantId: string;
   tq: string;
   vendor: VendorRow | null;
+  shopCategory?: string;
   lang: Lang;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const isUr = lang === 'ur';
+  const preset = getShopCategoryPreset(shopCategory);
   const [name, setName] = useState(vendor?.name ?? '');
   const [companyName, setCompanyName] = useState(vendor?.companyName ?? '');
   const [phone, setPhone] = useState(vendor?.phone ?? '');
@@ -804,7 +810,7 @@ function VendorFormModal({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Usman Traders"
+                placeholder={preset.vendorNamePlaceholder}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
             </div>
@@ -816,7 +822,7 @@ function VendorFormModal({
                 type="text"
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="e.g. Nestle Agency"
+                placeholder={preset.vendorCompanyPlaceholder}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
             </div>
@@ -852,7 +858,7 @@ function VendorFormModal({
                 type="text"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                placeholder="Drinks / Grocery"
+                placeholder={preset.vendorCategoryPlaceholder}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
             </div>
@@ -922,6 +928,7 @@ function VendorTxModal({
   type,
   defaultDate,
   currency,
+  shopCategory,
   lang,
   onClose,
   onSaved,
@@ -932,11 +939,13 @@ function VendorTxModal({
   type: 'PURCHASE' | 'PAYMENT';
   defaultDate: string;
   currency: string;
+  shopCategory?: string;
   lang: Lang;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const isUr = lang === 'ur';
+  const preset = getShopCategoryPreset(shopCategory);
   const [amount, setAmount] = useState('');
   const [entryDate, setEntryDate] = useState(defaultDate);
   const [referenceNo, setReferenceNo] = useState('');
@@ -1056,7 +1065,7 @@ function VendorTxModal({
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. 10 cartons milk pack"
+              placeholder={preset.vendorTxNotePlaceholder}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
             />
           </div>

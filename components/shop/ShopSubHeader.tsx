@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ArrowLeft, Globe, LogOut, Store } from 'lucide-react';
 import type { Lang } from './lang';
+import { ShopThemeSelect } from './ShopThemeSelect';
 
 export function ShopSubHeader({
   shopName,
@@ -48,7 +49,7 @@ export function ShopSubHeader({
 
       <header
         dir={isUr ? 'rtl' : 'ltr'}
-        className="glass-header text-white px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3"
+        className="sticky top-0 z-40 glass-header text-white px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[0_6px_22px_-10px_rgba(10,48,85,0.5)]"
       >
         <div className="flex items-center gap-3 min-w-0">
           <Link
@@ -79,8 +80,9 @@ export function ShopSubHeader({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 no-print">
+        <div className="flex flex-wrap items-center gap-1.5 no-print">
           {rightSlot}
+          <ShopThemeSelect lang={lang} />
           <div className="inline-flex items-center rounded-xl glass-pill-btn p-0.5 gap-0.5">
             <Globe className="w-3.5 h-3.5 text-amber-300 mx-1.5" />
             <button

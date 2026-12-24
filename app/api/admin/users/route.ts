@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireSuperAdmin } from '@/lib/admin-context';
 import { hashPassword } from '@/lib/password';
-import { seedDefaultProductsForShop } from '@/lib/starter-products';
 
 function slugify(input: string): string {
   const base = input
@@ -192,7 +191,25 @@ export async function POST(request: Request) {
           targetShopId = newShop.id;
           createdShopName = newShop.name;
 
-          await seedDefaultProductsForShop(tx, newShop.id, templateId);
+          if (templateId && templateId !== 'none') {
+            const templateItems = await tx.starterTemplateItem.findMany({
+              where: { templateId },
+            });
+            if (templateItems.length > 0) {
+              await tx.product.createMany({
+                data: templateItems.map((item) => ({
+                  shopId: newShop.id,
+                  nameEn: item.nameEn,
+                  nameUr: item.nameUr,
+                  unit: item.unit,
+                  purchaseRate: item.purchaseRate,
+                  sellingRate: item.sellingRate,
+                  currentStock: item.defaultStock,
+                })),
+                skipDuplicates: true,
+              });
+            }
+          }
         }
       }
 
@@ -235,7 +252,7 @@ export async function POST(request: Request) {
       });
 
       return user;
-    }, { timeout: 20000 });
+    });
 
     return NextResponse.json({ ok: true, user: created }, { status: 201 });
   } catch (error) {

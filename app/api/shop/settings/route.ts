@@ -19,9 +19,15 @@ export async function PATCH(request: NextRequest) {
 
     const { shopId, session } = context;
 
-    if (body?.subtitle !== undefined || body?.lowStockThreshold !== undefined) {
+    if (
+      body?.subtitle !== undefined ||
+      body?.lowStockThreshold !== undefined ||
+      body?.category !== undefined
+    ) {
       const subtitle =
         body?.subtitle !== undefined ? String(body.subtitle).trim() : undefined;
+      const category =
+        body?.category !== undefined ? String(body.category).trim() : undefined;
       const lowStockThreshold =
         body?.lowStockThreshold !== undefined
           ? Math.max(0, Number(body.lowStockThreshold))
@@ -31,6 +37,7 @@ export async function PATCH(request: NextRequest) {
         where: { id: shopId },
         data: {
           ...(subtitle ? { subtitle } : {}),
+          ...(category ? { category } : {}),
           ...(lowStockThreshold !== undefined && !Number.isNaN(lowStockThreshold)
             ? { lowStockThreshold }
             : {}),

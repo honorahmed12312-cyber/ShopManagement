@@ -10,6 +10,7 @@ export interface ShopContext {
     id: string;
     name: string;
     subtitle: string;
+    category: string;
     currencySymbol: string;
     lowStockThreshold: number;
     bilingualMode: boolean;
@@ -92,6 +93,7 @@ export async function requireShopContext(
         id: true,
         name: true,
         subtitle: true,
+        category: true,
         currencySymbol: true,
         lowStockThreshold: true,
         bilingualMode: true,

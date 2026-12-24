@@ -88,7 +88,7 @@ export function ShopBottomNav({
     <nav
       aria-label="Shop modules"
       dir={isUr ? 'rtl' : 'ltr'}
-      className="no-print mx-3.5 sm:mx-5 mb-4 mt-2 rounded-2xl bg-gradient-to-r from-[#f4f8ff] via-white to-[#f1faf4] border border-[#d8e6f5] shadow-[0_8px_28px_-14px_rgba(15,64,120,0.22)] px-2.5 py-2.5"
+      className="no-print mx-2 sm:mx-3 mb-3 mt-1 rounded-xl bg-gradient-to-r from-[#f4f8ff] via-white to-[#f1faf4] border border-[#d8e6f5] shadow-[0_8px_28px_-14px_rgba(15,64,120,0.22)] px-2.5 py-2"
     >
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 xl:gap-0 flex-1 items-center">

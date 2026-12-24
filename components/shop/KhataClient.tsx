@@ -26,6 +26,7 @@ import type { ShopInfo } from './types';
 import { ShopSubHeader } from './ShopSubHeader';
 import { ShopBottomNav } from './ShopBottomNav';
 import { PhonePopupModal } from './PhonePopupModal';
+import { getShopCategoryPreset } from '@/lib/shop-category-presets';
 
 interface CustomerTx {
   id: string;
@@ -201,11 +202,11 @@ export function KhataClient({
   const selectedCustomer = customers.find((c) => c.id === selectedId) ?? null;
 
   return (
-    <div className="min-h-screen py-3 px-2.5 sm:px-5 relative overflow-x-hidden">
+    <div className="min-h-screen w-full p-0 relative">
       <div className="pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full bg-sky-400/20 blur-3xl no-print" />
       <div className="pointer-events-none fixed -bottom-28 right-1/4 w-96 h-96 rounded-full bg-emerald-400/18 blur-3xl no-print" />
 
-      <div className="relative z-10 max-w-[1460px] mx-auto glass-shell rounded-[26px] overflow-hidden print-clean">
+      <div className="relative z-10 w-full min-h-screen glass-shell rounded-none border-x-0 border-t-0 overflow-x-clip print-clean">
         {notify && (
           <div
             className={`fixed top-5 right-5 z-[100] px-4 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-2 ${
@@ -712,6 +713,7 @@ export function KhataClient({
           type={txModal.type}
           defaultDate={todayIso}
           currency={currency}
+          shopCategory={shop.category}
           lang={lang}
           onClose={() => setTxModal(null)}
           onSaved={(res) => {
@@ -968,6 +970,7 @@ function CustomerTxModal({
   type,
   defaultDate,
   currency,
+  shopCategory,
   lang,
   onClose,
   onSaved,
@@ -978,11 +981,13 @@ function CustomerTxModal({
   type: 'CREDIT' | 'PAYMENT';
   defaultDate: string;
   currency: string;
+  shopCategory?: string;
   lang: Lang;
   onClose: () => void;
   onSaved: (res: { autoCleared?: boolean; balanceDue?: number }) => void;
 }) {
   const isUr = lang === 'ur';
+  const preset = getShopCategoryPreset(shopCategory);
   const [amount, setAmount] = useState('');
   const [entryDate, setEntryDate] = useState(defaultDate);
   const [referenceNo, setReferenceNo] = useState('');
@@ -1105,7 +1110,7 @@ function CustomerTxModal({
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. 2kg sugar, 1 oil"
+              placeholder={preset.customerTxNotePlaceholder}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
             />
           </div>
