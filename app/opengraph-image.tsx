@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og';
 
 export const alt =
-  'Hisab Portal — 1 Month Free Bilingual Daily Hisab & Shop Management System';
+  'onlinekhataapp — 1 Month Free Bilingual Daily Hisab & Shop Management System';
 export const size = {
   width: 1200,
   height: 630,
@@ -53,7 +53,7 @@ export default function OpenGraphImage() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               <span style={{ fontSize: '32px', fontWeight: 800, letterSpacing: '-0.02em' }}>
-                Hisab Portal
+                onlinekhataapp
               </span>
               <span
                 style={{
@@ -115,7 +115,7 @@ export default function OpenGraphImage() {
             'EN + Urdu (RTL)',
             'Live Stock Alerts',
             'Auto Profit Calc',
-            'A4 Print Ready',
+            'Thermal Print Ready',
             '100% Isolated Data',
           ].map((label) => (
             <div

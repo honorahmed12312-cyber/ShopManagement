@@ -9,6 +9,7 @@ const CRAWLER_AND_ASSET_PATHS = new Set([
   '/robots.txt',
   '/sitemap.xml',
   '/manifest.webmanifest',
+  '/sw.js',
   '/opengraph-image',
   '/twitter-image',
   '/llms.txt',

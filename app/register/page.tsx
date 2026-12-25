@@ -10,13 +10,13 @@ import {
   EyeOff,
   Loader2,
   ShieldCheck,
-  Store,
 } from 'lucide-react';
 import {
   SHOP_CATEGORY_PRESETS,
   getShopCategoryPreset,
   isPresetCategory,
 } from '@/lib/shop-category-presets';
+import { HisabLogo } from '@/components/landing/HisabLogo';
 
 type Lang = 'en' | 'ur';
 
@@ -153,14 +153,7 @@ export default function RegisterPage() {
         <section className="order-2 lg:order-1 liquid-glass-left relative z-10 rounded-[19px] sm:rounded-[24px] p-5 sm:p-6 lg:p-7 flex flex-col justify-between text-white min-w-0">
           {/* Desktop Brand Header */}
           <div className="hidden lg:flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-full bg-white text-[#121418] flex items-center justify-center shadow-[0_6px_18px_-4px_rgba(0,0,0,0.3)] shrink-0">
-                <Store className="w-4 h-4" />
-              </div>
-              <span className="text-[14.5px] xl:text-[15px] font-bold tracking-tight text-white drop-shadow-sm truncate">
-                Hisab Portal
-              </span>
-            </div>
+            <HisabLogo size="sm" tone="light" showSub={false} />
 
             <div className="inline-flex items-center rounded-full liquid-glass-pill p-0.5 gap-0.5 shrink-0">
               <button
@@ -266,14 +259,7 @@ export default function RegisterPage() {
         <section className="order-1 lg:order-2 relative z-10 rounded-[19px] sm:rounded-[24px] px-4 py-5 sm:px-6 sm:py-5 lg:px-7 lg:py-5 flex flex-col justify-center bg-gradient-to-br from-white/44 via-white/28 to-white/18 min-w-0 overflow-y-auto">
           {/* Mobile / Tablet Header */}
           <div className="flex lg:hidden items-center justify-between gap-2 mb-3.5 pb-3 border-b border-black/10">
-            <div className="inline-flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#111318] text-white flex items-center justify-center shadow-sm shrink-0">
-                <Store className="w-4 h-4" />
-              </div>
-              <span className="text-sm font-bold tracking-tight text-[#111318] truncate">
-                Hisab Portal
-              </span>
-            </div>
+            <HisabLogo size="sm" tone="dark" showSub={false} />
             {langToggleLight}
           </div>
 
@@ -624,7 +610,7 @@ export default function RegisterPage() {
                 {/* Direct Contact Line */}
                 <div className="mt-2 text-center text-[10.5px] text-[#2a303b]/85 flex flex-wrap items-center justify-center gap-x-3 gap-y-1" dir="ltr">
                   <a
-                    href="https://wa.me/923155063557?text=Assalam%20o%20Alaikum!%20Main%20ne%20Hisab%20Portal%20par%20shop%20register%20karni%20hai."
+                    href="https://wa.me/923155063557?text=Assalam%20o%20Alaikum!%20Main%20ne%20onlinekhataapp%20par%20shop%20register%20karni%20hai."
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-bold text-[#0c5e2c] hover:underline"
@@ -647,7 +633,7 @@ export default function RegisterPage() {
 
       {/* Floating WhatsApp Support Button (Bottom-Right) */}
       <a
-        href="https://wa.me/923155063557?text=Assalam%20o%20Alaikum!%20Main%20ne%20Hisab%20Portal%20par%20shop%20register%20karni%20hai."
+        href="https://wa.me/923155063557?text=Assalam%20o%20Alaikum!%20Main%20ne%20onlinekhataapp%20par%20shop%20register%20karni%20hai."
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat on WhatsApp 0315-5063557"

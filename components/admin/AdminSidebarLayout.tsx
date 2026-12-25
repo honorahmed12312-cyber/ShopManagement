@@ -130,7 +130,7 @@ export function AdminSidebarLayout({
             </div>
             <div className="min-w-0">
               <div className="font-extrabold text-[15px] tracking-tight truncate">
-                Hisab Admin
+                onlinekhataapp Admin
               </div>
               <div className="text-[11px] admin-sidebar-muted truncate">
                 SaaS Control Center
@@ -313,7 +313,7 @@ export function AdminSidebarLayout({
           </div>
           <div className="min-w-0">
             <div className="text-sm font-extrabold leading-tight truncate">
-              Hisab Admin
+              onlinekhataapp Admin
             </div>
             <div className="text-[10.5px] admin-sidebar-muted truncate">
               {activePath === '/admin' ? 'Overview' : 'Users & Tenants'}

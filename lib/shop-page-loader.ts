@@ -1,7 +1,36 @@
 import { redirect } from 'next/navigation';
 import { getSession, type SessionPayload } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { prisma, withDbRetry } from '@/lib/prisma';
 import type { ShopInfo } from '@/components/shop/types';
+
+const PAGE_SHOP_CACHE_TTL_MS = 20_000;
+const pageShopCache = new Map<
+  string,
+  {
+    shop: {
+      id: string;
+      name: string;
+      subtitle: string;
+      category: string;
+      currencySymbol: string;
+      lowStockThreshold: number;
+      bilingualMode: boolean;
+      showOtherExpenses: boolean;
+      printFormat: string;
+      status: 'TRIAL' | 'ACTIVE' | 'SUSPENDED';
+      planExpiresAt: Date | null;
+    };
+    expiresAt: number;
+  }
+>();
+
+export function invalidatePageShopCache(shopId?: string) {
+  if (shopId) {
+    pageShopCache.delete(shopId);
+  } else {
+    pageShopCache.clear();
+  }
+}
 
 export interface LoadedShopPageContext {
   session: SessionPayload;
@@ -26,28 +55,51 @@ export async function loadShopPageContext(searchParams: {
     redirect(isSuperAdminSupport ? '/admin' : '/login');
   }
 
-  const shop = await prisma.shop.findUnique({
-    where: { id: targetShopId },
-    select: {
-      id: true,
-      name: true,
-      subtitle: true,
-      category: true,
-      currencySymbol: true,
-      lowStockThreshold: true,
-      bilingualMode: true,
-      showOtherExpenses: true,
-      printFormat: true,
-      status: true,
-      planExpiresAt: true,
-    },
-  });
+  const now = Date.now();
+  const cached = pageShopCache.get(targetShopId);
+  let shop = cached && cached.expiresAt > now ? cached.shop : null;
+
+  if (!shop) {
+    shop = await withDbRetry(() =>
+      prisma.shop.findUnique({
+        where: { id: targetShopId },
+        select: {
+          id: true,
+          name: true,
+          subtitle: true,
+          category: true,
+          currencySymbol: true,
+          lowStockThreshold: true,
+          bilingualMode: true,
+          showOtherExpenses: true,
+          printFormat: true,
+          status: true,
+          planExpiresAt: true,
+        },
+      })
+    );
+    if (shop) {
+      pageShopCache.set(targetShopId, {
+        shop,
+        expiresAt: now + PAGE_SHOP_CACHE_TTL_MS,
+      });
+    }
+  }
 
   if (!shop) {
     redirect(isSuperAdminSupport ? '/admin' : '/suspended');
   }
 
   if (session.role === 'SHOP_OWNER') {
+    const dbUser = await withDbRetry(() =>
+      prisma.user.findUnique({
+        where: { id: session.userId },
+        select: { isActive: true },
+      })
+    );
+    if (!dbUser || !dbUser.isActive) {
+      redirect('/suspended');
+    }
     const isExpired =
       shop.planExpiresAt && shop.planExpiresAt.getTime() < Date.now();
     if (shop.status === 'SUSPENDED' || isExpired) {

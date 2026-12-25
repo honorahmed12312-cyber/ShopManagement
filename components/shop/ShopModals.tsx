@@ -22,6 +22,12 @@ import { shopFetch } from '@/lib/shop-client-fetch';
 import { formatNum, formatQty, formatSubUnit, round2 } from '@/lib/format';
 import { useShopText, type Lang } from './lang';
 import {
+  DEFAULT_VISIBLE_COLUMNS,
+  TABLE_COLUMN_DEFINITIONS,
+  saveVisibleColumns,
+  type VisibleColumns,
+} from './column-visibility';
+import {
   SHOP_CATEGORY_PRESETS,
   getShopCategoryPreset,
   isPresetCategory,
@@ -1960,12 +1966,16 @@ export function ShopSettingsModal({
   shop,
   supportQuery,
   lang = 'en',
+  visibleCols,
+  onColumnsChange,
   onClose,
   onSaved,
 }: {
   shop: RegisterResponse['shop'];
   supportQuery: string;
   lang?: Lang;
+  visibleCols?: VisibleColumns;
+  onColumnsChange?: (next: VisibleColumns) => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -1979,6 +1989,9 @@ export function ShopSettingsModal({
     isPresetCategory(initialCat) ? '' : initialCat
   );
   const [lowStockThreshold, setLowStockThreshold] = useState(String(shop.lowStockThreshold));
+  const [printFormat, setPrintFormat] = useState<'THERMAL_80' | 'THERMAL_58'>(
+    shop.printFormat === 'THERMAL_58' ? 'THERMAL_58' : 'THERMAL_80'
+  );
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [msg, setMsg] = useState('');
@@ -2003,6 +2016,7 @@ export function ShopSettingsModal({
             tenantId: shop.id,
             subtitle,
             category: resolvedCategory,
+            printFormat,
             lowStockThreshold: Number(lowStockThreshold),
             ...(currentPassword && newPassword ? { currentPassword, newPassword } : {}),
           }),
@@ -2088,6 +2102,89 @@ export function ShopSettingsModal({
             className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
           />
         </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1">
+            {t.isUr ? 'تھرمل پرنٹر پیپر سائز' : 'Thermal Printer Paper Width'}
+          </label>
+          <select
+            value={printFormat}
+            onChange={(e) =>
+              setPrintFormat(e.target.value === 'THERMAL_58' ? 'THERMAL_58' : 'THERMAL_80')
+            }
+            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white font-semibold"
+          >
+            <option value="THERMAL_80">80mm Thermal Receipt (Standard)</option>
+            <option value="THERMAL_58">58mm Thermal Receipt (Mini)</option>
+          </select>
+        </div>
+
+        {/* Table Column Visibility Radio Controls */}
+        {visibleCols && onColumnsChange && (
+          <div className="border-t border-slate-200 pt-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className={`text-xs font-bold uppercase text-slate-600 ${t.isUr ? 'font-urdu normal-case' : ''}`}>
+                {t.isUr ? 'ٹیبل کالمز (دکھائیں / چھپائیں)' : 'Table Columns (Show / Hide)'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const allOn = { ...DEFAULT_VISIBLE_COLUMNS };
+                  saveVisibleColumns(shop.id, allOn);
+                  onColumnsChange(allOn);
+                }}
+                className="text-[11px] font-bold text-[#0F4C81] hover:underline cursor-pointer"
+              >
+                {t.isUr ? 'سب دکھائیں' : 'Show All'}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
+              {TABLE_COLUMN_DEFINITIONS.map((col) => {
+                const shown = visibleCols[col.key];
+                return (
+                  <div
+                    key={col.key}
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50/70 text-xs"
+                  >
+                    <span className={`font-bold text-slate-800 truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr ? col.labelUr : col.labelEn}
+                    </span>
+                    <div className="inline-flex items-center gap-2 shrink-0 text-[11px] font-semibold">
+                      <label className="inline-flex items-center gap-1 cursor-pointer text-emerald-700">
+                        <input
+                          type="radio"
+                          name={`col-vis-${col.key}`}
+                          checked={shown}
+                          onChange={() => {
+                            const next = { ...visibleCols, [col.key]: true };
+                            saveVisibleColumns(shop.id, next);
+                            onColumnsChange(next);
+                          }}
+                          className="accent-emerald-600 cursor-pointer"
+                        />
+                        <span>{t.isUr ? 'ہاں' : 'Show'}</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1 cursor-pointer text-rose-600">
+                        <input
+                          type="radio"
+                          name={`col-vis-${col.key}`}
+                          checked={!shown}
+                          onChange={() => {
+                            const next = { ...visibleCols, [col.key]: false };
+                            saveVisibleColumns(shop.id, next);
+                            onColumnsChange(next);
+                          }}
+                          className="accent-rose-600 cursor-pointer"
+                        />
+                        <span>{t.isUr ? 'نہیں' : 'Hide'}</span>
+                      </label>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="border-t border-slate-200 pt-3 space-y-2.5">
           <div className="text-xs font-bold uppercase text-slate-500 flex items-center gap-1.5">

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
-import { getSession, type SessionPayload } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { getSession, SESSION_COOKIE_NAME, type SessionPayload } from '@/lib/auth';
+import { prisma, withDbRetry } from '@/lib/prisma';
 
 export interface ShopContext {
   session: SessionPayload;
@@ -22,9 +22,14 @@ export interface ShopContext {
 }
 
 const SHOP_CACHE_TTL_MS = 15_000;
+const USER_ACTIVE_CACHE_TTL_MS = 10_000;
 const shopCache = new Map<
   string,
   { shop: ShopContext['shop']; expiresAt: number }
+>();
+const userActiveCache = new Map<
+  string,
+  { isActive: boolean; expiresAt: number }
 >();
 
 export function invalidateShopCache(shopId?: string) {
@@ -32,6 +37,14 @@ export function invalidateShopCache(shopId?: string) {
     shopCache.delete(shopId);
   } else {
     shopCache.clear();
+  }
+}
+
+export function invalidateUserStatusCache(userId?: string) {
+  if (userId) {
+    userActiveCache.delete(userId);
+  } else {
+    userActiveCache.clear();
   }
 }
 
@@ -87,22 +100,24 @@ export async function requireShopContext(
   let shop = cached && cached.expiresAt > nowMs ? cached.shop : null;
 
   if (!shop) {
-    shop = await prisma.shop.findUnique({
-      where: { id: resolvedShopId },
-      select: {
-        id: true,
-        name: true,
-        subtitle: true,
-        category: true,
-        currencySymbol: true,
-        lowStockThreshold: true,
-        bilingualMode: true,
-        showOtherExpenses: true,
-        printFormat: true,
-        status: true,
-        planExpiresAt: true,
-      },
-    });
+    shop = await withDbRetry(() =>
+      prisma.shop.findUnique({
+        where: { id: resolvedShopId },
+        select: {
+          id: true,
+          name: true,
+          subtitle: true,
+          category: true,
+          currencySymbol: true,
+          lowStockThreshold: true,
+          bilingualMode: true,
+          showOtherExpenses: true,
+          printFormat: true,
+          status: true,
+          planExpiresAt: true,
+        },
+      })
+    );
     if (shop) {
       shopCache.set(resolvedShopId, {
         shop,
@@ -134,12 +149,53 @@ export async function requireShopContext(
   }
 
   if (session.role === 'SHOP_OWNER') {
+    const nowCheck = Date.now();
+    const cachedUser = userActiveCache.get(session.userId);
+    let isActive =
+      cachedUser && cachedUser.expiresAt > nowCheck
+        ? cachedUser.isActive
+        : null;
+
+    if (isActive === null) {
+      const dbUser = await withDbRetry(() =>
+        prisma.user.findUnique({
+          where: { id: session.userId },
+          select: { isActive: true },
+        })
+      );
+      isActive = Boolean(dbUser?.isActive);
+      userActiveCache.set(session.userId, {
+        isActive,
+        expiresAt: nowCheck + USER_ACTIVE_CACHE_TTL_MS,
+      });
+    }
+
+    if (!isActive) {
+      const blockedRes = NextResponse.json(
+        {
+          error: 'Your account has been deactivated by Admin.',
+          code: 'ACCOUNT_BLOCKED',
+        },
+        { status: 403 }
+      );
+      blockedRes.cookies.set(SESSION_COOKIE_NAME, '', {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 0,
+      });
+      return { errorResponse: blockedRes };
+    }
+
     const isExpired =
       shop.planExpiresAt && shop.planExpiresAt.getTime() < Date.now();
     if (shop.status === 'SUSPENDED' || isExpired) {
       return {
         errorResponse: NextResponse.json(
-          { error: 'Subscription expired or shop suspended.' },
+          {
+            error: 'Subscription expired or shop suspended.',
+            code: 'SHOP_SUSPENDED',
+          },
           { status: 403 }
         ),
       };

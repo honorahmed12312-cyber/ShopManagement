@@ -20,6 +20,7 @@ import type { Lang } from './lang';
 import type { ShopInfo } from './types';
 import { ShopSubHeader } from './ShopSubHeader';
 import { ShopBottomNav } from './ShopBottomNav';
+import { ThermalReportReceipt, triggerThermalPrint } from './ThermalReceipt';
 
 interface DailyReportRow {
   date: string;
@@ -124,12 +125,25 @@ export function ReportsPageClient({
   const totals = report?.totals;
 
   return (
-    <div className="min-h-screen w-full p-0 relative">
+    <div className="min-h-screen w-full p-0 relative has-thermal-receipt">
+      {report && totals && (
+        <ThermalReportReceipt
+          shopName={shop.name}
+          currency={currency}
+          from={from}
+          to={to}
+          totals={totals}
+          snapshot={snap}
+          dailyRows={report.dailyRows}
+        />
+      )}
+      <div className="screen-only-print-hide">
       <div className="pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full bg-emerald-400/20 blur-3xl no-print" />
       <div className="pointer-events-none fixed -bottom-28 right-1/4 w-96 h-96 rounded-full bg-sky-400/20 blur-3xl no-print" />
 
       <div className="relative z-10 w-full min-h-screen glass-shell rounded-none border-x-0 border-t-0 overflow-x-clip print-clean">
         <ShopSubHeader
+          shopId={tenantId}
           shopName={shop.name}
           pageTitle={isUr ? 'ڈیلی رپورٹس' : 'Daily Reports'}
           pageSubtitle={isUr ? 'سیل، منافع اور اسٹاک کا مکمل خلاصہ' : 'Sales, Profit, Stock & Khata summary'}
@@ -140,11 +154,11 @@ export function ReportsPageClient({
           rightSlot={
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={() => triggerThermalPrint(shop.printFormat)}
               className="inline-flex items-center gap-1.5 glass-pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
             >
               <Printer className="w-4 h-4" />
-              <span className="hidden sm:inline">{isUr ? 'A4 پرنٹ' : 'Print A4'}</span>
+              <span className="hidden sm:inline">{isUr ? 'تھرمل پرنٹ' : 'Thermal Print'}</span>
             </button>
           }
         />
@@ -400,6 +414,7 @@ export function ReportsPageClient({
         </div>
 
         <ShopBottomNav active="reports" supportShopId={supportShopId} lang={lang} />
+      </div>
       </div>
     </div>
   );

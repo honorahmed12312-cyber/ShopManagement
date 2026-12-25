@@ -1391,24 +1391,82 @@ html {
   }
 }
 
+.thermal-only {
+  display: none;
+}
+
+@page {
+  size: 80mm auto;
+  margin: 2mm;
+}
+
+@page thermal58 {
+  size: 58mm auto;
+  margin: 1.5mm;
+}
+
 @media print {
+  html,
   body {
     background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 80mm !important;
+  }
+  html[data-thermal-width="58"],
+  html[data-thermal-width="58"] body {
+    width: 58mm !important;
+  }
+  .thermal-only {
+    display: block !important;
+    width: 76mm !important;
+    max-width: 76mm !important;
+    margin: 0 auto !important;
+    padding: 2mm 1mm !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+  }
+  html[data-thermal-width="58"] .thermal-only {
+    page: thermal58;
+    width: 54mm !important;
+    max-width: 54mm !important;
+    font-size: 9px !important;
+  }
+  .has-thermal-receipt .screen-only-print-hide {
+    display: none !important;
   }
   .glass-shell,
-  .glass-card {
+  .glass-card,
+  .shop-kpi-box {
     background: #ffffff !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     box-shadow: none !important;
-    border-color: #cbd5e1 !important;
+    border-color: #000000 !important;
   }
   .no-print {
     display: none !important;
   }
   .print-clean {
     box-shadow: none !important;
-    border-color: #cbd5e1 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  /* Compact fallback for Khata/Vendor thermal print */
+  .print-clean table {
+    font-size: 9px !important;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  .print-clean th,
+  .print-clean td {
+    padding: 2px 3px !important;
+    color: #000000 !important;
+    border-color: #000000 !important;
   }
 }
 

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireSuperAdmin } from '@/lib/admin-context';
 import { hashPassword } from '@/lib/password';
+import { invalidateUserStatusCache } from '@/lib/shop-context';
 
 export async function PATCH(
   request: Request,
@@ -138,6 +139,7 @@ export async function PATCH(
       return user;
     });
 
+    invalidateUserStatusCache(userId);
     return NextResponse.json({ ok: true, user: updated });
   } catch (error) {
     console.error('Update user error:', error);
@@ -178,5 +180,6 @@ export async function DELETE(
     });
   });
 
+  invalidateUserStatusCache(userId);
   return NextResponse.json({ ok: true });
 }

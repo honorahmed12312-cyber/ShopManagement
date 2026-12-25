@@ -25,6 +25,7 @@ import type { Lang } from './lang';
 import type { ShopInfo } from './types';
 import { ShopSubHeader } from './ShopSubHeader';
 import { ShopBottomNav } from './ShopBottomNav';
+import { triggerThermalPrint } from './ThermalReceipt';
 import { PhonePopupModal } from './PhonePopupModal';
 import { getShopCategoryPreset } from '@/lib/shop-category-presets';
 
@@ -219,6 +220,7 @@ export function VendorsClient({
         )}
 
         <ShopSubHeader
+          shopId={tenantId}
           shopName={shop.name}
           pageTitle={isUr ? 'وینڈرز / سپلائرز' : 'Vendor (Supplier)'}
           pageSubtitle={isUr ? 'سپلائرز اور خریداری کا کھاتہ' : 'Manage your suppliers & payables'}
@@ -229,11 +231,11 @@ export function VendorsClient({
           rightSlot={
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={() => triggerThermalPrint(shop.printFormat)}
               className="inline-flex items-center gap-1.5 glass-pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
             >
               <Printer className="w-4 h-4" />
-              <span className="hidden sm:inline">{isUr ? 'پرنٹ' : 'Print'}</span>
+              <span className="hidden sm:inline">{isUr ? 'تھرمل پرنٹ' : 'Thermal Print'}</span>
             </button>
           }
         />

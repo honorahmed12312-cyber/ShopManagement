@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { ArrowLeft, Globe, LogOut, Store } from 'lucide-react';
 import type { Lang } from './lang';
 import { ShopThemeSelect } from './ShopThemeSelect';
+import { ShopPwaControls } from './ShopPwaControls';
 
 export function ShopSubHeader({
+  shopId,
   shopName,
   pageTitle,
   pageSubtitle,
@@ -15,6 +17,7 @@ export function ShopSubHeader({
   onToggleLang,
   rightSlot,
 }: {
+  shopId?: string;
   shopName: string;
   pageTitle: string;
   pageSubtitle: string;
@@ -82,6 +85,7 @@ export function ShopSubHeader({
 
         <div className="flex flex-wrap items-center gap-1.5 no-print">
           {rightSlot}
+          {shopId && <ShopPwaControls shopId={shopId} lang={lang} />}
           <ShopThemeSelect lang={lang} />
           <div className="inline-flex items-center rounded-xl glass-pill-btn p-0.5 gap-0.5">
             <Globe className="w-3.5 h-3.5 text-amber-300 mx-1.5" />

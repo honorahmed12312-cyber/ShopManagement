@@ -9,9 +9,9 @@ import {
   EyeOff,
   Loader2,
   ShieldCheck,
-  Store,
   UserPlus,
 } from 'lucide-react';
+import { HisabLogo } from '@/components/landing/HisabLogo';
 
 type Lang = 'en' | 'ur';
 const REMEMBER_KEY = 'hisab_remember_identifier';
@@ -127,14 +127,7 @@ export default function LoginPage() {
         <section className="order-2 lg:order-1 liquid-glass-left relative z-10 rounded-[19px] sm:rounded-[24px] p-5 sm:p-6 lg:p-7 flex flex-col justify-between text-white min-w-0">
           {/* Desktop Top Bar: Brand + Language Switch */}
           <div className="hidden lg:flex items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-full bg-white text-[#121418] flex items-center justify-center shadow-[0_6px_18px_-4px_rgba(0,0,0,0.3)] shrink-0">
-                <Store className="w-4 h-4" />
-              </div>
-              <span className="text-[14.5px] xl:text-[15px] font-bold tracking-tight text-white drop-shadow-sm truncate">
-                Hisab Portal
-              </span>
-            </div>
+            <HisabLogo size="sm" tone="light" showSub={false} />
             {langToggle}
           </div>
 
@@ -226,14 +219,7 @@ export default function LoginPage() {
         <section className="order-1 lg:order-2 relative z-10 rounded-[19px] sm:rounded-[24px] px-4 py-5 sm:px-7 sm:py-6 lg:px-8 lg:py-6 flex flex-col justify-center bg-gradient-to-br from-white/44 via-white/28 to-white/18 min-w-0 overflow-y-auto">
           {/* Mobile / Tablet Brand & Language Header */}
           <div className="flex lg:hidden items-center justify-between gap-2 mb-4 pb-3 border-b border-black/10">
-            <div className="inline-flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#111318] text-white flex items-center justify-center shadow-sm shrink-0">
-                <Store className="w-4 h-4" />
-              </div>
-              <span className="text-sm font-bold tracking-tight text-[#111318] truncate">
-                Hisab Portal
-              </span>
-            </div>
+            <HisabLogo size="sm" tone="dark" showSub={false} />
             <div className="inline-flex items-center rounded-full bg-white/50 border border-white/75 p-0.5 gap-0.5 shrink-0 shadow-xs">
               <button
                 type="button"
@@ -406,7 +392,7 @@ export default function LoginPage() {
               dir={isUr ? 'rtl' : 'ltr'}
             >
               <span className={isUr ? 'font-urdu' : ''}>
-                {isUr ? 'کیا آپ نئے ہیں؟ ' : 'New to Hisab Portal? '}
+                {isUr ? 'کیا آپ نئے ہیں؟ ' : 'New to onlinekhataapp? '}
               </span>
               <Link
                 href="/register"

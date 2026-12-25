@@ -114,6 +114,7 @@ export function SecurityClient({
 
       <div className="relative z-10 w-full min-h-screen glass-shell rounded-none border-x-0 border-t-0 overflow-x-clip print-clean">
         <ShopSubHeader
+          shopId={shop.id}
           shopName={shop.name}
           pageTitle={isUr ? 'محفوظ اور سیکیور' : 'Safe & Secure'}
           pageSubtitle={isUr ? 'آپ کی دکان کا ڈیٹا 100% محفوظ ہے' : 'Backup, isolation & account protection'}

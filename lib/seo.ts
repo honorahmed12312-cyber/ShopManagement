@@ -2,17 +2,18 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || 'https://shop-management-lyart-five.vercel.app'
 ).replace(/\/+$/, '');
 
-export const SITE_NAME = 'Hisab Portal';
+export const SITE_NAME = 'onlinekhataapp';
 export const SITE_TAGLINE = '1 Month Free Daily Hisab & Shop Management System';
 export const SITE_TITLE =
-  'Hisab Portal — 1 Month Free Daily Hisab & Shop Software for Every Business (EN/Urdu)';
+  'onlinekhataapp — 1 Month Free Daily Hisab & Shop Software for Every Business (EN/Urdu)';
 export const SITE_DESCRIPTION =
   'Start 1 month completely FREE (Rs. 0)! Easy English & Urdu daily hisab, stock, sales, digital khata & supplier ledger for Mobile Shops, Kiryana Stores, Medical Stores, Garments, Hardware, Tuck Shops & any retail business in Pakistan. Then just Rs. 1,500/month.';
 
 // High-intent 2026 search tags across English, Roman Urdu & Urdu (SEO / GEO / AEO / AIO)
 export const SITE_KEYWORDS = [
   // Multi-business & Pakistani local terms
-  'Hisab Portal',
+  'onlinekhataapp',
+  'online khata app Pakistan',
   'daily hisab app Pakistan',
   'digital khata app Pakistan',
   'mobile shop management software Pakistan',
@@ -36,7 +37,9 @@ export const SITE_KEYWORDS = [
   'bilingual shop software Urdu English',
   'profit and loss calculator for shopkeepers',
   'mobile hisab register app',
-  'daily closing register A4 print',
+  'thermal receipt printing POS Pakistan',
+  'offline shop management app Pakistan',
+  'offline POS software with cloud sync',
   'multi-tenant shop management SaaS',
   'best shop software in Pakistan 2026',
   'affordable POS system Rs 1500 month',
@@ -83,6 +86,11 @@ export const SEO_FAQS = [
     question: 'Can other shopkeepers see my prices or daily sales?',
     answer:
       'Never. Every shop runs inside a completely isolated database workspace. Only your login (and Super Admin support when needed) can access your register.',
+  },
+  {
+    question: 'Can I use it offline without internet?',
+    answer:
+      'Yes! Install onlinekhataapp once on your phone or laptop (via the Install App button). After your first online login, your shop panel works completely offline — add, edit, or delete products, record sales, expenses, reports, and print thermal receipts with zero internet. As soon as Wi-Fi or mobile data reconnects, everything auto-syncs safely to the cloud.',
   },
   {
     question: 'How can I pay after the free month ends?',
@@ -183,6 +191,7 @@ export function getRootJsonLd() {
         '@id': `${SITE_URL}/#software`,
         name: SITE_NAME,
         alternateName: [
+          'Online Khata App',
           'Daily Hisab Portal',
           'Multi-Tenant Shop Management System',
           'Digital Khata & Stock Register',
@@ -207,7 +216,7 @@ export function getRootJsonLd() {
               price: '0',
               priceCurrency: 'PKR',
               description:
-                'Full 30-day free trial with complete access to sales, stock, expenses, bilingual UI, and A4 reports.',
+                'Full 30-day free trial with complete access to sales, stock, expenses, offline PWA mode, bilingual UI, and thermal receipt printing.',
             },
             {
               '@type': 'Offer',
@@ -236,7 +245,8 @@ export function getRootJsonLd() {
           'Daily purchases and miscellaneous expenses ledger',
           'Automatic cost, revenue, and net profit calculation',
           'Multi-tenant PostgreSQL data isolation per shop',
-          'Print-friendly A4 daily hisab register & visual sales overview charts',
+          'Offline-first installable PWA with automatic cloud sync',
+          'Thermal receipt printing (80mm / 58mm roll support)',
           'Easypaisa, JazzCash, Bank Transfer, and Cash billing support',
         ],
         provider: {
@@ -258,7 +268,7 @@ export function getRootJsonLd() {
       {
         '@type': 'HowTo',
         '@id': `${SITE_URL}/#howto-onboard`,
-        name: 'Start Using Hisab Portal Free for 1 Month',
+        name: 'Start Using onlinekhataapp Free for 1 Month',
         description:
           'Three easy steps to move your retail shop from paper registers to a smart bilingual daily hisab system.',
         totalTime: 'PT2M',

@@ -31,6 +31,7 @@ import {
   Store,
   TrendingUp,
   Wallet,
+  Wifi,
   Wrench,
   X,
   Zap,
@@ -45,7 +46,7 @@ const CONTACT_EMAIL = 'uzairahmed1231@gmail.com';
 const CONTACT_WHATSAPP_URL =
   'https://wa.me/923155063557?text=' +
   encodeURIComponent(
-    'Assalam o Alaikum! Mujhe Hisab Portal (1 Month Free) apni shop ke liye chahiye.'
+    'Assalam o Alaikum! Mujhe onlinekhataapp (1 Month Free) apni shop ke liye chahiye.'
   );
 
 interface DemoItem {
@@ -338,7 +339,7 @@ const BUSINESS_CARDS: Array<{
     titleUr: 'میڈیکل اسٹور اور فارمیسی',
     descEn: 'Keep stock alerts before medicines run out, log distributor payments & clean daily reports.',
     descUr: 'دوائیاں ختم ہونے سے پہلے لو اسٹاک الرٹ، ڈسٹری بیوٹر کھاتہ اور صاف رپورٹس۔',
-    tagsEn: ['Low Alerts', 'Tablets', 'Distributors', 'A4 Print'],
+    tagsEn: ['Low Alerts', 'Tablets', 'Distributors', 'Thermal Print'],
     tagsUr: ['لو الرٹ', 'ادویات', 'سپلائر بل', 'پرنٹ'],
   },
   {
@@ -431,6 +432,9 @@ const COPY = {
       'Tuck Shops & Bakeries',
       'Customer Khata (Udhaar)',
       'Vendor / Supplier Ledger',
+      'Online & Offline Mode',
+      'Installable App (PWA)',
+      '80mm / 58mm Thermal Print',
       'English & Urdu RTL',
       '1st Month 100% Free',
     ],
@@ -482,12 +486,12 @@ const COPY = {
       card5Tag: 'Bilingual EN ↔ اردو',
       card5Title: 'Switch Language Anytime',
       card5Desc: 'Clean English and authentic RTL Urdu labels across your entire shop panel for owners and counter staff.',
-      card6Tag: 'Reports, Charts & A4 Print',
-      card6Title: 'Sales Overview Charts & Clean A4 Printable Register',
-      card6Desc: 'Switch between This Week, This Month & This Year to compare sales vs. profit, inspect daily reports, or print a crisp A4 sheet in one tap. Every shop stays locked inside its own private PostgreSQL workspace.',
+      card6Tag: 'Reports, Charts & Thermal Print',
+      card6Title: 'Sales Overview Charts & Instant 80mm / 58mm Thermal Receipts',
+      card6Desc: 'Switch between This Week, This Month & This Year to compare sales vs. profit, inspect daily reports, or print crisp 80mm/58mm thermal receipts even offline. Every shop stays locked inside its own private PostgreSQL workspace.',
     },
     compare: {
-      heading: 'Old Paper Notebook vs. Hisab Portal',
+      heading: 'Old Paper Notebook vs. onlinekhataapp',
       sub: 'Whatever you sell — phones, groceries, medicines, or clothes — close your day cleanly in minutes.',
       oldTitle: 'Old Paper Register',
       oldItems: [
@@ -496,12 +500,12 @@ const COPY = {
         'No idea which item is running low until the shelf is empty',
         'Takes 30–60 minutes every night to add up sales & expenses',
       ],
-      newTitle: 'With Hisab Portal',
+      newTitle: 'With onlinekhataapp',
       newItems: [
         'Exact sales, cost, expenses & net profit calculated automatically',
         'Clean Customer Khata & Supplier Ledger in one organized place',
         'Live stock deduction, stock profit & low-stock alerts',
-        'Close your entire day in under 3 minutes & print A4 sheets',
+        'Close your entire day in under 3 minutes & print thermal receipts',
       ],
     },
     steps: {
@@ -541,9 +545,10 @@ const COPY = {
             'Custom products & units for any shop type',
             'Sell by quantity, rupee amount, or khata/udhaar',
             'Customer Khata & Vendor (Supplier) ledgers',
+            'Online + Offline Mode (installable app with auto-sync)',
             'Live stock profit & low-stock alerts',
             'Bilingual English & Urdu (RTL) interface',
-            'Sales charts & A4 printable reports',
+            'Sales charts & 80mm/58mm thermal receipt print',
           ],
           cta: 'Claim 1 Month Free',
           highlighted: true,
@@ -628,6 +633,10 @@ const COPY = {
           a: 'Never. Every shop runs inside a completely isolated database workspace. Only your login (and Super Admin support when needed) can access your register.',
         },
         {
+          q: 'Can I use it offline without internet?',
+          a: 'Yes! Install onlinekhataapp once on your phone or laptop (via the Install App button). After your first online login, your shop panel works completely offline — add, edit, or delete products, record sales, expenses, reports, and print thermal receipts with zero internet. As soon as Wi-Fi or mobile data reconnects, everything auto-syncs safely to the cloud.',
+        },
+        {
           q: 'How can I pay after the free month ends?',
           a: 'Renewal is simple and local-friendly via Cash, Easypaisa, JazzCash, or Bank Transfer.',
         },
@@ -684,6 +693,9 @@ const COPY = {
       'ٹک شاپ اور بیکری',
       'کسٹمر ادھار کھاتہ',
       'سپلائر / وینڈر لیجر',
+      'آن لائن اور آف لائن موڈ',
+      'ایپ انسٹال کریں (PWA)',
+      'تھرمل رسید پرنٹ',
       'اردو اور انگریزی RTL',
       'پہلا مہینہ 100% فری',
     ],
@@ -735,12 +747,12 @@ const COPY = {
       card5Tag: 'دو زبانیں EN ↔ اردو',
       card5Title: 'جب چاہیں زبان بدلیں',
       card5Desc: 'مالک اور عملے دونوں کے لیے صاف اردو RTL فونٹ اور انگریزی موڈ پورے سسٹم میں۔',
-      card6Tag: 'چارٹس، رپورٹس اور A4 پرنٹ',
-      card6Title: 'سیلز گراف اور ایک کلک میں A4 پرنٹ ایبل رجسٹر',
-      card6Desc: 'ہفتہ، مہینہ اور سال کے سیل بمقابلہ منافع چارٹس دیکھیں، روزانہ رپورٹس چیک کریں یا ایک کلک میں صاف A4 شیٹ پرنٹ کریں۔ ہر دکان کا ڈیٹا الگ محفوظ رہتا ہے۔',
+      card6Tag: 'چارٹس، رپورٹس اور تھرمل پرنٹ',
+      card6Title: 'سیلز گراف اور فوری 80mm / 58mm تھرمل رسید پرنٹ',
+      card6Desc: 'ہفتہ، مہینہ اور سال کے سیل بمقابلہ منافع چارٹس دیکھیں، روزانہ رپورٹس چیک کریں یا آف لائن بھی صاف تھرمل رسید پرنٹ کریں۔ ہر دکان کا ڈیٹا الگ محفوظ رہتا ہے۔',
     },
     compare: {
-      heading: 'پرانا کاغذی رجسٹر بمقابلہ حساب پورٹل',
+      heading: 'پرانا کاغذی رجسٹر بمقابلہ onlinekhataapp',
       sub: 'چاہے موبائل بیچیں، راشن، دوائیاں یا کپڑے — دن کا حساب منٹوں میں مکمل کریں۔',
       oldTitle: 'پرانا کاغذی رجسٹر',
       oldItems: [
@@ -749,12 +761,12 @@ const COPY = {
         'مال ختم ہونے تک اسٹاک کا صحیح پتا نہیں چلتا',
         'ہر رات حساب بند کرنے میں 30 سے 60 منٹ ضائع',
       ],
-      newTitle: 'حساب پورٹل کے ساتھ',
+      newTitle: 'onlinekhataapp کے ساتھ',
       newItems: [
         'سیل، لاگت، اخراجات اور خالص منافع خودکار درست حساب',
         'منظم کسٹمر کھاتہ اور سپلائر لیجر ایک ہی جگہ',
         'لائیو اسٹاک کٹوتی، اسٹاک منافع اور لو اسٹاک الرٹ',
-        'صرف 3 منٹ میں دن کا حساب بند اور A4 پرنٹ تیار',
+        'صرف 3 منٹ میں دن کا حساب بند اور تھرمل رسید پرنٹ تیار',
       ],
     },
     steps: {
@@ -794,9 +806,10 @@ const COPY = {
             'ہر دکان کے لیے اپنے پروڈکٹس اور یونٹ',
             'مقدار، رقم یا کھاتہ / ادھار سے فروخت',
             'کسٹمر کھاتہ اور سپلائر (وینڈر) لیجر',
+            'آن لائن اور آف لائن موڈ (خودکار کلاؤڈ سنک کے ساتھ)',
             'لائیو اسٹاک منافع اور کم اسٹاک الرٹ',
             'اردو اور انگریزی (RTL) دونوں زبانیں',
-            'سیلز چارٹس اور A4 پرنٹ ایبل رپورٹس',
+            'سیلز چارٹس اور تھرمل رسید پرنٹ',
           ],
           cta: '1 مہینہ فری حاصل کریں',
           highlighted: true,
@@ -881,6 +894,10 @@ const COPY = {
           a: 'Never. Every shop runs inside a completely isolated database workspace. Only your login (and Super Admin support when needed) can access your register.',
         },
         {
+          q: 'Can I use it offline without internet?',
+          a: 'Yes! Install onlinekhataapp once on your phone or laptop (via the Install App button). After your first online login, your shop panel works completely offline — add, edit, or delete products, record sales, expenses, reports, and print thermal receipts with zero internet. As soon as Wi-Fi or mobile data reconnects, everything auto-syncs safely to the cloud.',
+        },
+        {
           q: 'How can I pay after the free month ends?',
           a: 'Renewal is simple and local-friendly via Cash, Easypaisa, JazzCash, or Bank Transfer.',
         },
@@ -918,6 +935,10 @@ const UR_FAQ_DISPLAY = [
   {
     q: 'کیا کوئی اور دکاندار میرا ریٹ یا سیل دیکھ سکتا ہے؟',
     a: 'بالکل نہیں۔ ہر دکان کا ڈیٹا مکمل طور پر الگ اور پرائیویٹ ہوتا ہے۔ صرف آپ اپنے لاگ ان سے دیکھ سکتے ہیں۔',
+  },
+  {
+    q: 'کیا انٹرنیٹ نہ ہو تب بھی آف لائن چل سکتا ہے؟',
+    a: 'جی ہاں! بس ایک بار اپنے موبائل یا لیپ ٹاپ میں Install App بٹن سے ایپ انسٹال کریں۔ پہلی لاگ ان کے بعد انٹرنیٹ بند ہونے پر بھی آئٹمز شامل، تبدیل، حذف، فروخت، اخراجات، رپورٹس اور تھرمل رسید پرنٹ سب آف لائن چلے گا۔ جیسے ہی نیٹ واپس آئے گا، تمام ڈیٹا خودکار کلاؤڈ پر سنک ہو جائے گا۔',
   },
   {
     q: 'فری مہینے کے بعد ادائیگی کیسے ہوگی؟',
@@ -1061,7 +1082,7 @@ export function LandingClient() {
             href="/"
             onClick={() => setMobileMenuOpen(false)}
             className="shrink-0"
-            aria-label="Hisab Portal Home"
+            aria-label="onlinekhataapp Home"
           >
             <HisabLogo size="sm" tone="dark" />
           </Link>
@@ -1334,6 +1355,10 @@ export function LandingClient() {
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#0f6960]" />
+                    <span>{isUr ? 'آن لائن + آف لائن' : 'Online + Offline Ready'}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0f6960]" />
                     <span>{isUr ? 'بعد میں صرف Rs. 1,500/ماہ' : 'Rs. 1,500/mo after'}</span>
                   </span>
                 </div>
@@ -1350,7 +1375,7 @@ export function LandingClient() {
               <div className="relative rounded-[28px] overflow-hidden border-2 border-white shadow-[0_32px_70px_-28px_rgba(15,45,40,0.36)] bg-[#eef0e6]">
                 <img
                   src="/landing-shop-bg.jpg"
-                  alt="Modern retail shop counter powered by Hisab Portal for mobile, kiryana, medical, garments and general stores"
+                  alt="Modern retail shop counter powered by onlinekhataapp for mobile, kiryana, medical, garments and general stores"
                   className="w-full h-[270px] sm:h-[360px] lg:h-[420px] object-cover object-center"
                 />
                 <div className="absolute top-3.5 left-3.5 bg-white border border-[#e3e5da] rounded-full px-3 py-1.5 shadow-md flex items-center gap-2">
@@ -1969,7 +1994,54 @@ export function LandingClient() {
               </p>
             </div>
 
-            {/* Full-Width Card 6: A4 Sheet + Multi-Shop Security */}
+            {/* Dedicated Full-Width Online + Offline Feature Highlight */}
+            <div className="landing-reveal md:col-span-12 rounded-[28px] bg-gradient-to-r from-[#0b4f48] via-[#0f6960] to-[#115e56] text-white p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 shadow-[0_24px_54px_-24px_rgba(11,79,72,0.65)]">
+              <div className="space-y-3 max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ffce44] text-[#10201d] text-[10.5px] font-extrabold uppercase tracking-wider">
+                    <Wifi className="w-3.5 h-3.5" />
+                    <span className={isUr ? 'font-urdu normal-case tracking-normal text-xs' : ''}>
+                      {isUr ? 'آن لائن + آف لائن سروس' : 'Online + Offline Service'}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-white text-[10.5px] font-bold">
+                    <Smartphone className="w-3.5 h-3.5 text-[#ffce44]" />
+                    <span>{isUr ? 'ایپ انسٹال کریں' : 'Installable App (PWA)'}</span>
+                  </span>
+                </div>
+                <h3 className={`text-xl sm:text-2xl lg:text-[1.7rem] font-extrabold leading-tight ${isUr ? 'font-urdu leading-[1.4]' : ''}`}>
+                  {isUr
+                    ? 'انٹرنیٹ بند ہو جائے؟ کوئی فکر نہیں — دکان کا حساب پھر بھی چلتا رہے گا!'
+                    : 'No Internet? Your Shop Still Runs Smoothly Offline — Then Auto-Syncs.'}
+                </h3>
+                <p className={`text-sm text-white/90 leading-relaxed ${isUr ? 'font-urdu' : ''}`}>
+                  {isUr
+                    ? 'بس ایک بار موبائل یا لیپ ٹاپ پر ایپ انسٹال کریں۔ لائٹ یا نیٹ چلا جائے تو بھی آئٹم شامل/ایڈٹ/ڈیلیٹ، سیل، اخراجات، رپورٹس اور تھرمل پرنٹ سب آف لائن کام کرے گا۔ جیسے ہی نیٹ واپس آئے گا، سارا ڈیٹا خودکار کلاؤڈ پر محفوظ (سنک) ہو جائے گا!'
+                    : 'Install onlinekhataapp once on Android, Windows, or Chrome. Even when Wi-Fi or mobile data drops, add/edit/delete items, record cash or udhaar sales, expenses, reports & print thermal receipts locally. When internet returns, every entry auto-syncs to the cloud.'}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 w-full lg:w-auto lg:min-w-[340px] shrink-0">
+                {[
+                  { en: 'Offline Sales & Stock', ur: 'آف لائن سیل اور اسٹاک' },
+                  { en: 'Auto Cloud Sync', ur: 'خودکار کلاؤڈ سنک' },
+                  { en: 'Install on Phone & PC', ur: 'موبائل اور پی سی ایپ' },
+                  { en: 'Offline Thermal Print', ur: 'آف لائن تھرمل پرنٹ' },
+                ].map((chip) => (
+                  <div
+                    key={chip.en}
+                    className="rounded-2xl bg-white/12 border border-white/20 px-3.5 py-3 flex items-center gap-2 text-xs font-extrabold text-white"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-[#ffce44] shrink-0" />
+                    <span className={isUr ? 'font-urdu text-[13px]' : ''}>
+                      {isUr ? chip.ur : chip.en}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Full-Width Card 6: Thermal Receipt + Multi-Shop Security */}
             <div className="landing-reveal md:col-span-12 rounded-[28px] bg-white border border-[#e3e5da] p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6">
               <div className="space-y-3 max-w-xl">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f4f5ee] border border-[#dfe2d5] text-[#0f6960] text-[10.5px] font-extrabold uppercase tracking-wider">
@@ -1990,7 +2062,7 @@ export function LandingClient() {
 
               <div className="w-full max-w-md rounded-2xl bg-[#f8f8f2] border border-[#d6d8cb] shadow-[0_18px_40px_-20px_rgba(16,42,38,0.22)] p-4 sm:p-5 space-y-2.5 shrink-0" dir="ltr">
                 <div className="flex items-center justify-between border-b border-[#e5e7dc] pb-2">
-                  <div className="text-xs font-extrabold text-[#0f6960]">DAILY HISAB — A4 SHEET</div>
+                  <div className="text-xs font-extrabold text-[#0f6960]">THERMAL RECEIPT — 80mm / 58mm</div>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
                     PRINT READY
                   </span>
@@ -2413,7 +2485,7 @@ export function LandingClient() {
 
         <div className="border-t border-[#eceee6]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#5b6f6b]">
-            <span>© {currentYear} Hisab Portal. {t.footer.rights}</span>
+            <span>© {currentYear} onlinekhataapp. {t.footer.rights}</span>
             <span className="inline-flex items-center gap-1.5 font-semibold text-[#0f6960]">
               <Smartphone className="w-3.5 h-3.5" />
               <span>Mobile, Tablet &amp; Desktop Ready</span>

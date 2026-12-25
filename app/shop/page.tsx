@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { prisma, withDbRetry } from '@/lib/prisma';
 import { formatDateIso, parseEntryDate } from '@/lib/shop-context';
 import { getShopRegisterData } from '@/lib/shop-register-service';
 import { ShopRegisterClient } from '@/components/shop/ShopRegisterClient';
@@ -25,28 +25,39 @@ async function ShopPortalContent({
     redirect(isSuperAdminSupport ? '/admin' : '/login');
   }
 
-  const shop = await prisma.shop.findUnique({
-    where: { id: targetShopId },
-    select: {
-      id: true,
-      name: true,
-      subtitle: true,
-      category: true,
-      currencySymbol: true,
-      lowStockThreshold: true,
-      bilingualMode: true,
-      showOtherExpenses: true,
-      printFormat: true,
-      status: true,
-      planExpiresAt: true,
-    },
-  });
+  const shop = await withDbRetry(() =>
+    prisma.shop.findUnique({
+      where: { id: targetShopId },
+      select: {
+        id: true,
+        name: true,
+        subtitle: true,
+        category: true,
+        currencySymbol: true,
+        lowStockThreshold: true,
+        bilingualMode: true,
+        showOtherExpenses: true,
+        printFormat: true,
+        status: true,
+        planExpiresAt: true,
+      },
+    })
+  );
 
   if (!shop) {
     redirect(isSuperAdminSupport ? '/admin' : '/suspended');
   }
 
   if (session.role === 'SHOP_OWNER') {
+    const dbUser = await withDbRetry(() =>
+      prisma.user.findUnique({
+        where: { id: session.userId },
+        select: { isActive: true },
+      })
+    );
+    if (!dbUser || !dbUser.isActive) {
+      redirect('/suspended');
+    }
     const isExpired =
       shop.planExpiresAt && shop.planExpiresAt.getTime() < Date.now();
     if (shop.status === 'SUSPENDED' || isExpired) {

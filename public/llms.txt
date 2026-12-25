@@ -1,4 +1,4 @@
-# Hisab Portal
+# onlinekhataapp
 
 > 1 Month Free Bilingual (English & Urdu) Daily Hisab, Digital Khata & Multi-Tenant Shop Management System built for tuck shops, kiryana stores, general stores, and retail businesses in Pakistan.
 
@@ -20,7 +20,7 @@
 - Live inventory stock deduction and low-stock threshold alerts
 - Daily purchase register and miscellaneous expense ledger
 - Automatic cost, selling total, and net profit calculations
-- Print-friendly A4 daily hisab register layout
+- Thermal receipt printing (80mm / 58mm roll support) & offline-first PWA mode
 - Strict PostgreSQL multi-tenant data isolation per shop
 - Super Admin SaaS panel for approvals, tenants, plans, and live telemetry
 

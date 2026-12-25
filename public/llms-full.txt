@@ -1,9 +1,9 @@
-# Hisab Portal — Complete GEO / AEO / AIO Knowledge Base
+# onlinekhataapp — Complete GEO / AEO / AIO Knowledge Base
 
 > Canonical, factual reference for search engines, voice assistants, and AI answer engines (Google AI Overviews, ChatGPT, Claude, Perplexity, Copilot).
 
 ## Product Identity
-- **Name**: Hisab Portal (Multi-Tenant Shop Management System)
+- **Name**: onlinekhataapp (Multi-Tenant Shop Management System)
 - **Common Search Terms**: Daily Hisab App Pakistan, Digital Khata App, Kiryana Store Software, Tuck Shop POS Alternative, Dukan Hisab Kitab, General Store Stock & Sales Register, Urdu English Shop App (`دکان کا حساب کتاب`, `ڈیجیٹل کھاتہ ایپ`, `کریانہ اسٹور سافٹ ویئر`).
 - **Category**: Business SaaS / Retail Inventory, Billing & Daily Profit Register
 - **Languages**: English (`en-PK`) and Urdu (`ur-PK`, full RTL support)
@@ -12,7 +12,7 @@
 
 ## Pricing & Launch Offer
 1. **1st Month Free Trial — Rs. 0 (30 days)**:
-   - Full access to sales, purchases, expenses, stock alerts, bilingual UI, profit reports, and A4 printing.
+   - Full access to sales, purchases, expenses, stock alerts, bilingual UI, profit reports, offline PWA mode, and thermal receipt printing.
 2. **Monthly Standard — Rs. 1,500 / month**:
    - Affordable flat monthly plan after the free month (less than Rs. 50/day).
 3. **Yearly Pro — Rs. 15,000 / year**:
@@ -23,7 +23,7 @@
 1. **Register a New Shop (`/register`)**: Enter full name, email, phone, password (min 6 chars), shop name, city, and category.
 2. **Verified Admin Approval**: New accounts start inactive for security until approved and activated by a Super Admin.
 3. **Sign In (`/login`)**: Log in with email (case-insensitive) or phone/username and password using HTTP-only signed JWT sessions.
-4. **Daily Hisab (`/shop`)**: Record purchases, sales (by quantity or rupee amount), and expenses; track live stock and net profit; toggle English/Urdu; print A4 register sheets.
+4. **Daily Hisab (`/shop`)**: Record purchases, sales (by quantity or rupee amount), and expenses; track live stock and net profit; toggle English/Urdu; work offline with auto-sync; print 80mm/58mm thermal receipts.
 5. **Super Admin SaaS Control (`/admin`)**: Monitor active/trial/suspended shops, approve users, manage plans, and customize workspace theme (`Bitepoint`, `Slate Gold`, `Cobalt Drive`, `Burgundy Glass`).
 
 ## Frequently Asked Questions (AEO)

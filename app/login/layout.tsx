@@ -4,7 +4,7 @@ import { SITE_NAME } from '@/lib/seo';
 export const metadata: Metadata = {
   title: 'Sign In — Daily Hisab & Digital Khata Portal',
   description:
-    'Sign in to Hisab Portal to track daily sales, stock inventory, expenses & live net profit in English and Urdu. Fast, private & mobile-friendly.',
+    'Sign in to onlinekhataapp to track daily sales, stock inventory, expenses & live net profit in English and Urdu. Fast, private & mobile-friendly.',
   alternates: {
     canonical: '/login',
     languages: {

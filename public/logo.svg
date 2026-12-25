@@ -1,0 +1,75 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="okBg" x1="40" y1="24" x2="472" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#179386" />
+      <stop offset="48%" stop-color="#0f6960" />
+      <stop offset="100%" stop-color="#073934" />
+    </linearGradient>
+    <radialGradient id="okGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(150 96) rotate(42) scale(340)">
+      <stop offset="0%" stop-color="#45d3c2" stop-opacity="0.38" />
+      <stop offset="100%" stop-color="#0f6960" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="okGold" x1="256" y1="112" x2="404" y2="270" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffe175" />
+      <stop offset="55%" stop-color="#ffce44" />
+      <stop offset="100%" stop-color="#e8a40d" />
+    </linearGradient>
+    <linearGradient id="okLeftPage" x1="108" y1="168" x2="256" y2="386" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#e6f2ef" />
+    </linearGradient>
+    <linearGradient id="okRightPage" x1="256" y1="168" x2="404" y2="386" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f6fbfa" />
+      <stop offset="100%" stop-color="#d4e7e3" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded App Icon Tile -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#okBg)" />
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#okGlow)" />
+  <rect x="22" y="22" width="468" height="468" rx="106" stroke="#ffce44" stroke-opacity="0.38" stroke-width="5" />
+
+  <!-- Subtle Khata Book Back Cover (Gold edge) -->
+  <path
+    d="M104 202C104 185 117 172 134 172H232C244 172 252 180 256 190C260 180 268 172 280 172H378C395 172 408 185 408 202V362C408 378 395 391 378 391H280C268 391 260 398 256 408C252 398 244 391 232 391H134C117 391 104 378 104 362V202Z"
+    fill="#e5a710"
+    fill-opacity="0.92"
+  />
+
+  <!-- Left Open Ledger Page -->
+  <path
+    d="M118 184C118 172 128 162 140 162H224C240 162 254 174 256 190V376C247 368 235 364 222 364H140C128 364 118 354 118 342V184Z"
+    fill="url(#okLeftPage)"
+  />
+
+  <!-- Right Open Ledger Page -->
+  <path
+    d="M394 184C394 172 384 162 372 162H288C272 162 258 174 256 190V376C265 368 277 364 290 364H372C384 364 394 354 394 342V184Z"
+    fill="url(#okRightPage)"
+  />
+
+  <!-- Center Spine Accent -->
+  <path d="M256 188V377" stroke="#0f6960" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round" />
+
+  <!-- Ledger Lines (Left Page) -->
+  <rect x="144" y="204" width="84" height="17" rx="8.5" fill="#0f6960" />
+  <rect x="144" y="242" width="66" height="16" rx="8" fill="#179386" fill-opacity="0.72" />
+  <rect x="144" y="279" width="82" height="16" rx="8" fill="#0a4640" fill-opacity="0.88" />
+  <rect x="144" y="316" width="52" height="16" rx="8" fill="#ffce44" />
+
+  <!-- Rising Profit Bars (Right Page) -->
+  <rect x="284" y="294" width="24" height="40" rx="8" fill="#179386" fill-opacity="0.58" />
+  <rect x="317" y="264" width="24" height="70" rx="8" fill="#0f6960" fill-opacity="0.88" />
+  <rect x="350" y="226" width="24" height="108" rx="8" fill="url(#okGold)" />
+
+  <!-- Dynamic Verified / Growth Badge Spark (Top Right overlapping book) -->
+  <circle cx="378" cy="148" r="50" fill="#093f39" />
+  <circle cx="378" cy="148" r="41" fill="url(#okGold)" />
+  <path
+    d="M359 149L372 162L399 134"
+    stroke="#083a35"
+    stroke-width="11"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

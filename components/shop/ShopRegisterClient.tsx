@@ -11,7 +11,6 @@ import {
   BarChart2,
   Coins,
   Package,
-  Search,
   Tag,
   BarChart3,
   Plus,
@@ -22,16 +21,35 @@ import {
   TrendingUp,
   ClipboardList,
   LogOut,
-  X,
   Globe,
 } from 'lucide-react';
 import type { ProductItem, RegisterResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
-import { formatNum, formatQty } from '@/lib/format';
+import { formatNum, formatQty, round2 } from '@/lib/format';
 import { pickName, useShopText, type Lang } from './lang';
 import { TableRowsSkeleton } from './ShopSkeleton';
 import { ShopBottomNav } from './ShopBottomNav';
 import { ShopThemeSelect } from './ShopThemeSelect';
+import { ShopPwaControls } from './ShopPwaControls';
+import {
+  ThermalRegisterReceipt,
+  ThermalCustomerSaleReceipt,
+  triggerThermalPrint,
+  applyThermalWidthAttr,
+  type CustomerReceiptData,
+} from './ThermalReceipt';
+import {
+  ProductSearchSelect,
+  CustomerCartBox,
+  type PosCartItem,
+  type SafeSearchProduct,
+} from './PosSearchCart';
+import {
+  DEFAULT_VISIBLE_COLUMNS,
+  loadVisibleColumns,
+  type VisibleColumns,
+} from './column-visibility';
+import { putRegisterCache } from '@/lib/offline-db';
 import { SalesOverviewChart } from './SalesOverviewChart';
 import {
   AddItemModal,
@@ -123,9 +141,68 @@ export function ShopRegisterClient({
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [dismissedAnnouncementId, setDismissedAnnouncementId] = useState<string | null>(null);
+  const [visibleCols, setVisibleCols] = useState<VisibleColumns>(DEFAULT_VISIBLE_COLUMNS);
+  const [cartItems, setCartItems] = useState<PosCartItem[]>([]);
+  const [customerReceipt, setCustomerReceipt] = useState<CustomerReceiptData | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const tenantId = data.shop.id;
   const tenantQuery = `?tenantId=${encodeURIComponent(tenantId)}`;
+
+  // Global ESC shortcut: clears search field & closes/empties Customer Cart (when no modal is open)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const anyModalOpen =
+        showAddItem ||
+        showSaleModal ||
+        showProductsModal ||
+        showReportsModal ||
+        showExpensesModal ||
+        showSettingsModal ||
+        Boolean(editingProduct) ||
+        Boolean(deleteTarget);
+      if (anyModalOpen) return;
+
+      if (search !== '' || cartItems.length > 0) {
+        e.preventDefault();
+        setSearch('');
+        setCartItems([]);
+        searchInputRef.current?.blur();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    search,
+    cartItems.length,
+    showAddItem,
+    showSaleModal,
+    showProductsModal,
+    showReportsModal,
+    showExpensesModal,
+    showSettingsModal,
+    editingProduct,
+    deleteTarget,
+  ]);
+
+  // Load saved table column visibility per shop (works 100% offline)
+  useEffect(() => {
+    setVisibleCols(loadVisibleColumns(initialData.shop.id));
+  }, [initialData.shop.id]);
+
+  // Clear temporary customer sale receipt after print dialog closes
+  useEffect(() => {
+    const onAfterPrint = () => setCustomerReceipt(null);
+    window.addEventListener('afterprint', onAfterPrint);
+    return () => window.removeEventListener('afterprint', onAfterPrint);
+  }, []);
+
+  // Prime IndexedDB cache immediately with SSR initialData & apply thermal paper width
+  useEffect(() => {
+    putRegisterCache(initialData.shop.id, initialData.date, initialData).catch(() => {});
+    applyThermalWidthAttr(initialData.shop.printFormat);
+  }, [initialData]);
 
   const fetchRegister = useCallback(
     async (dateStr: string) => {
@@ -256,6 +333,56 @@ export function ShopRegisterClient({
   const purchaseDash = purchaseRatio * circumference;
   const currentDash = donutSum > 0 ? circumference - purchaseDash : 0;
 
+  const visibleColCount =
+    3 + // #, Date, Current Stock
+    Object.values(visibleCols).filter(Boolean).length;
+  const footerLeadingColSpan =
+    2 + // #, Date
+    (visibleCols.product ? 1 : 0) +
+    (visibleCols.qty ? 1 : 0) +
+    (visibleCols.purchaseRate ? 1 : 0) +
+    (visibleCols.sellingRate ? 1 : 0);
+  const showPosCart = cartItems.length > 0;
+
+  function handleSelectSearchProduct(p: SafeSearchProduct) {
+    if (p.currentStock <= 0) {
+      showNotify(
+        lang === 'ur' ? `"${p.nameEn}" کا اسٹاک ختم ہے۔` : `"${p.nameEn}" is out of stock.`,
+        'error'
+      );
+      return;
+    }
+    setCartItems((prev) => {
+      const existing = prev.find((c) => c.productId === p.id);
+      if (existing) {
+        if (existing.quantity + 1 > p.currentStock) {
+          showNotify(
+            lang === 'ur'
+              ? `مزید اسٹاک موجود نہیں (${formatQty(p.currentStock)} ${p.unit})`
+              : `Max available stock: ${formatQty(p.currentStock)} ${p.unit}.`,
+            'error'
+          );
+          return prev;
+        }
+        return prev.map((c) =>
+          c.productId === p.id ? { ...c, quantity: round2(c.quantity + 1) } : c
+        );
+      }
+      return [
+        ...prev,
+        {
+          productId: p.id,
+          nameEn: p.nameEn,
+          nameUr: p.nameUr,
+          unit: p.unit,
+          sellingRate: p.sellingRate,
+          maxStock: p.currentStock,
+          quantity: p.currentStock >= 1 ? 1 : round2(p.currentStock),
+        },
+      ];
+    });
+  }
+
   // Weekly Sales & Profit points for SalesOverviewChart
   const salesOverviewWeek = data.weeklySummary.map((d) => ({
     key: d.date,
@@ -265,7 +392,15 @@ export function ShopRegisterClient({
   }));
 
   return (
-    <div className="min-h-screen w-full p-0 relative">
+    <div className="min-h-screen w-full p-0 relative has-thermal-receipt">
+      {/* Dedicated Thermal Receipt (80mm / 58mm): Customer Sale Receipt OR Daily Closing Receipt */}
+      {customerReceipt ? (
+        <ThermalCustomerSaleReceipt receipt={customerReceipt} />
+      ) : (
+        <ThermalRegisterReceipt data={data} dateLabel={formatDisplayDate(selectedDate)} />
+      )}
+
+      <div className="screen-only-print-hide">
       {/* Ambient floating light orbs for true glassmorphism depth */}
       <div className="pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full bg-sky-400/25 blur-3xl no-print" />
       <div className="pointer-events-none fixed top-12 -right-24 w-96 h-96 rounded-full bg-indigo-400/22 blur-3xl no-print" />
@@ -356,6 +491,13 @@ export function ShopRegisterClient({
 
           {/* Right Action Buttons */}
           <div className="flex flex-wrap items-center gap-1.5 no-print">
+            {/* Offline Status / Auto-Sync / Install App */}
+            <ShopPwaControls
+              shopId={tenantId}
+              lang={lang}
+              onSynced={() => fetchRegister(selectedDate)}
+            />
+
             {/* Theme Switcher Dropdown */}
             <ShopThemeSelect lang={lang} />
 
@@ -388,11 +530,14 @@ export function ShopRegisterClient({
 
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={() => triggerThermalPrint(data.shop.printFormat)}
+              title={t.isUr ? 'تھرمل رسید پرنٹ (80mm / 58mm)' : 'Thermal Receipt Print (80mm / 58mm)'}
               className="inline-flex items-center gap-1 glass-pill-btn px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-semibold cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span className={`hidden sm:inline ${t.isUr ? 'font-urdu' : ''}`}>{t.print}</span>
+              <span className={`hidden sm:inline ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr ? 'تھرمل پرنٹ' : 'Receipt'}
+              </span>
             </button>
             <button
               type="button"
@@ -507,28 +652,21 @@ export function ShopRegisterClient({
             </div>
           </div>
 
-          {/* 3. SEARCH & ACTION TOOLBAR */}
+          {/* 3. SEARCH (SELECT DROPDOWN) & ACTION TOOLBAR */}
           <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-            <div className="relative flex-1 min-w-[220px] max-w-sm">
-              <Search className="shop-search-icon w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t.searchPlaceholder}
-                dir={t.dir}
-                className={`shop-search-input w-full pl-10 pr-8 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none transition ${t.isUr ? 'font-urdu' : ''}`}
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+            <ProductSearchSelect
+              shopId={tenantId}
+              currency={currency}
+              lang={lang}
+              value={search}
+              inputRef={searchInputRef}
+              onChange={setSearch}
+              onSelectProduct={handleSelectSearchProduct}
+              onEscapeClear={() => {
+                setSearch('');
+                setCartItems([]);
+              }}
+            />
 
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
@@ -569,27 +707,83 @@ export function ShopRegisterClient({
             </button>
           </div>
 
-          {/* 4. MAIN BILINGUAL GLASS TABLE */}
+          {/* 4. CUSTOMER CART (when items selected) OR MAIN REGISTER TABLE */}
+          {showPosCart ? (
+            <CustomerCartBox
+              shopId={tenantId}
+              shopName={data.shop.name}
+              shopSubtitle={data.shop.subtitle}
+              date={selectedDate}
+              currency={currency}
+              lang={lang}
+              cart={cartItems}
+              onCartChange={setCartItems}
+              onCloseCart={() => {
+                setCartItems([]);
+                setSearch('');
+              }}
+              onFocusSearch={() => {
+                searchInputRef.current?.focus();
+              }}
+              onSalePrinted={(receipt, count, isCredit) => {
+                setSearch('');
+                setCustomerReceipt(receipt);
+                showNotify(
+                  isCredit
+                    ? lang === 'ur'
+                      ? `${count} آئٹمز کھاتے میں محفوظ اور پرنٹ تیار!`
+                      : `${count} item(s) saved to Khata — printing receipt!`
+                    : lang === 'ur'
+                      ? `${count} آئٹمز فروخت ہو گئے — تھرمل رسید پرنٹ ہو رہی ہے!`
+                      : `${count} item(s) sold — printing thermal receipt!`
+                );
+                fetchRegister(selectedDate);
+                setTimeout(() => {
+                  triggerThermalPrint(data.shop.printFormat);
+                }, 120);
+              }}
+            />
+          ) : (
           <div className="glass-card rounded-2xl overflow-hidden">
             <div className="overflow-x-auto overflow-y-auto max-h-[420px]">
-            <table dir={t.dir} className="w-full text-xs sm:text-[13px] border-collapse min-w-[1020px]">
+            <table dir={t.dir} className="w-full text-xs sm:text-[13px] border-collapse min-w-[680px]">
               <thead>
                 <tr className={`glass-panel-head text-white sticky top-0 z-10 ${t.isUr ? 'font-urdu' : ''}`}>
                   <th className="py-2.5 px-2.5 text-center border-r border-white/15">#</th>
                   <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thDate}</th>
-                  <th className={`py-2.5 px-3 border-r border-white/15 ${t.isUr ? 'text-right' : 'text-left'}`}>{t.thProduct}</th>
-                  <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thQty}</th>
-                  <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thPurchaseRate}</th>
-                  <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thSellingRate}</th>
-                  <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thTotalCost}</th>
-                  <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thTotalSelling}</th>
-                  <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thProfit}</th>
-                  <th className="py-2.5 px-2.5 text-center bg-[#197B48] border-r border-white/15">{t.thMargin}</th>
+                  {visibleCols.product && (
+                    <th className={`py-2.5 px-3 border-r border-white/15 ${t.isUr ? 'text-right' : 'text-left'}`}>{t.thProduct}</th>
+                  )}
+                  {visibleCols.qty && (
+                    <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thQty}</th>
+                  )}
+                  {visibleCols.purchaseRate && (
+                    <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thPurchaseRate}</th>
+                  )}
+                  {visibleCols.sellingRate && (
+                    <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thSellingRate}</th>
+                  )}
+                  {visibleCols.totalCost && (
+                    <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thTotalCost}</th>
+                  )}
+                  {visibleCols.totalSelling && (
+                    <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thTotalSelling}</th>
+                  )}
+                  {visibleCols.profit && (
+                    <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thProfit}</th>
+                  )}
+                  {visibleCols.marginPct && (
+                    <th className="py-2.5 px-2.5 text-center bg-[#197B48] border-r border-white/15">{t.thMargin}</th>
+                  )}
                   <th className="py-2.5 px-2.5 text-center border-r border-white/15">{t.thCurrentStock}</th>
-                  <th className="py-2.5 px-2.5 text-center bg-[#0f6b47] border-r border-white/15">
-                    {t.isUr ? 'اسٹاک منافع' : 'Stock Profit'}
-                  </th>
-                  <th className="py-2.5 px-2.5 text-center no-print">{t.thAction}</th>
+                  {visibleCols.stockProfit && (
+                    <th className="py-2.5 px-2.5 text-center bg-[#0f6b47] border-r border-white/15">
+                      {t.isUr ? 'اسٹاک منافع' : 'Stock Profit'}
+                    </th>
+                  )}
+                  {visibleCols.action && (
+                    <th className="py-2.5 px-2.5 text-center no-print">{t.thAction}</th>
+                  )}
                 </tr>
               </thead>
 
@@ -598,7 +792,7 @@ export function ShopRegisterClient({
                   <TableRowsSkeleton rows={6} />
                 ) : filteredRows.length === 0 ? (
                   <tr>
-                    <td colSpan={13} className="py-8 text-center text-slate-500">
+                    <td colSpan={visibleColCount} className="py-8 text-center text-slate-500">
                       No entries on {formatTableDate(selectedDate)}. Click{' '}
                       <span className="font-bold text-[#0F4C81]">&ldquo;+ Add Item&rdquo;</span> or{' '}
                       <span className="font-bold text-[#0F4C81]">&ldquo;Sales&rdquo;</span> to add entries.
@@ -627,101 +821,121 @@ export function ShopRegisterClient({
                         <td className="py-1.5 px-2.5 text-center text-slate-700 border-r border-slate-200 whitespace-nowrap">
                           {formatTableDate(row.date)}
                         </td>
-                        <td
-                          dir={t.isUr ? 'rtl' : 'ltr'}
-                          className={`py-1.5 px-3 font-semibold text-slate-900 border-r border-slate-200 ${t.isUr ? 'font-urdu text-right' : 'text-left'}`}
-                        >
-                          {pickName(lang, row.nameEn, row.nameUr)}
-                        </td>
-                        <td className="py-1.5 px-2.5 text-center font-medium text-slate-800 border-r border-slate-200">
-                          <div>{qtyDisplay}</div>
-                          {row.purchasedQty > 0 && row.soldQty > 0 && (
-                            <div className="text-[10.5px] font-semibold text-emerald-700">
-                              {t.soldLabel}: {formatQty(row.soldQty)} {row.unit}
-                            </div>
-                          )}
-                          {(row.udhaarQty ?? 0) > 0 && (
-                            <div className="text-[10px] font-bold text-amber-700">
-                              {t.isUr ? 'ادھار:' : 'Udhaar:'} {formatQty(row.udhaarQty ?? 0)} {row.unit}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-1.5 px-2.5 text-center text-slate-800 border-r border-slate-200">
-                          {currency} {formatNum(row.purchaseRate)}
-                          {row.unit === 'kg' ? '/kg' : ''}
-                        </td>
-                        <td className="py-1.5 px-2.5 text-center text-slate-800 border-r border-slate-200">
-                          {currency} {formatNum(row.sellingRate)}
-                          {row.unit === 'kg' ? '/kg' : ''}
-                        </td>
-                        <td className="py-1.5 px-2.5 text-center font-semibold text-slate-900 border-r border-slate-200">
-                          {currency} {formatNum(row.totalCost)}
-                        </td>
-                        <td className="py-1.5 px-2.5 text-center font-semibold text-slate-900 border-r border-slate-200">
-                          {currency} {formatNum(row.totalSelling)}
-                        </td>
-                        <td className="py-1.5 px-2.5 text-center font-bold text-[#117C3E] border-r border-slate-200">
-                          {currency} {formatNum(row.profit)}
-                        </td>
-                        <td className="py-1.5 px-2.5 text-center font-bold text-[#117C3E] bg-[#E3F6EA] border-r border-slate-200">
-                          {row.marginPct.toFixed(2)}%
-                        </td>
+                        {visibleCols.product && (
+                          <td
+                            dir={t.isUr ? 'rtl' : 'ltr'}
+                            className={`py-1.5 px-3 font-semibold text-slate-900 border-r border-slate-200 ${t.isUr ? 'font-urdu text-right' : 'text-left'}`}
+                          >
+                            {pickName(lang, row.nameEn, row.nameUr)}
+                          </td>
+                        )}
+                        {visibleCols.qty && (
+                          <td className="py-1.5 px-2.5 text-center font-medium text-slate-800 border-r border-slate-200">
+                            <div>{qtyDisplay}</div>
+                            {row.purchasedQty > 0 && row.soldQty > 0 && (
+                              <div className="text-[10.5px] font-semibold text-emerald-700">
+                                {t.soldLabel}: {formatQty(row.soldQty)} {row.unit}
+                              </div>
+                            )}
+                            {(row.udhaarQty ?? 0) > 0 && (
+                              <div className="text-[10px] font-bold text-amber-700">
+                                {t.isUr ? 'ادھار:' : 'Udhaar:'} {formatQty(row.udhaarQty ?? 0)} {row.unit}
+                              </div>
+                            )}
+                          </td>
+                        )}
+                        {visibleCols.purchaseRate && (
+                          <td className="py-1.5 px-2.5 text-center text-slate-800 border-r border-slate-200">
+                            {currency} {formatNum(row.purchaseRate)}
+                            {row.unit === 'kg' ? '/kg' : ''}
+                          </td>
+                        )}
+                        {visibleCols.sellingRate && (
+                          <td className="py-1.5 px-2.5 text-center text-slate-800 border-r border-slate-200">
+                            {currency} {formatNum(row.sellingRate)}
+                            {row.unit === 'kg' ? '/kg' : ''}
+                          </td>
+                        )}
+                        {visibleCols.totalCost && (
+                          <td className="py-1.5 px-2.5 text-center font-semibold text-slate-900 border-r border-slate-200">
+                            {currency} {formatNum(row.totalCost)}
+                          </td>
+                        )}
+                        {visibleCols.totalSelling && (
+                          <td className="py-1.5 px-2.5 text-center font-semibold text-slate-900 border-r border-slate-200">
+                            {currency} {formatNum(row.totalSelling)}
+                          </td>
+                        )}
+                        {visibleCols.profit && (
+                          <td className="py-1.5 px-2.5 text-center font-bold text-[#117C3E] border-r border-slate-200">
+                            {currency} {formatNum(row.profit)}
+                          </td>
+                        )}
+                        {visibleCols.marginPct && (
+                          <td className="py-1.5 px-2.5 text-center font-bold text-[#117C3E] bg-[#E3F6EA] border-r border-slate-200">
+                            {row.marginPct.toFixed(2)}%
+                          </td>
+                        )}
                         <td className={`py-1.5 px-2.5 text-center font-bold border-r border-slate-200 ${isLowStock ? 'text-rose-600 bg-rose-50' : 'text-slate-800'}`}>
                           {formatQty(row.currentStock)} {row.unit}
                         </td>
-                        <td className="py-1.5 px-2.5 text-center font-bold text-[#0f6b47] bg-emerald-50/70 border-r border-slate-200 whitespace-nowrap">
-                          {currency}{' '}
-                          {formatNum(
-                            Math.max(0, row.currentStock) * (row.sellingRate - row.purchaseRate)
-                          )}
-                        </td>
-                        <td className="py-1.5 px-2.5 text-center no-print" onClick={(e) => e.stopPropagation()}>
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => matchedProduct && setEditingProduct(matchedProduct)}
-                              title="Edit Product"
-                              className="text-[#1967B2] hover:bg-sky-100 p-1 rounded cursor-pointer"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleDeleteRow(
-                                  row.productId,
-                                  row.nameEn,
-                                  row.purchasedQty > 0 || row.soldQty > 0,
-                                  Boolean(row.hasPastHistory)
-                                )
-                              }
-                              disabled={
-                                !isViewingToday ||
-                                (Boolean(row.hasPastHistory) &&
-                                  !(row.purchasedQty > 0 || row.soldQty > 0))
-                              }
-                              title={
-                                !isViewingToday
-                                  ? 'Past date data cannot be deleted'
-                                  : row.hasPastHistory &&
-                                      !(row.purchasedQty > 0 || row.soldQty > 0)
-                                    ? 'Past records exist — protected from delete'
-                                    : row.hasPastHistory
-                                      ? "Delete Today's Entry Only"
-                                      : 'Delete Product & Today\'s Data'
-                              }
-                              className={`p-1 rounded ${
-                                !isViewingToday ||
-                                (Boolean(row.hasPastHistory) &&
-                                  !(row.purchasedQty > 0 || row.soldQty > 0))
-                                  ? 'text-slate-300 cursor-not-allowed'
-                                  : 'text-rose-600 hover:bg-rose-100 cursor-pointer'
-                              }`}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
+                        {visibleCols.stockProfit && (
+                          <td className="py-1.5 px-2.5 text-center font-bold text-[#0f6b47] bg-emerald-50/70 border-r border-slate-200 whitespace-nowrap">
+                            {currency}{' '}
+                            {formatNum(
+                              Math.max(0, row.currentStock) * (row.sellingRate - row.purchaseRate)
+                            )}
+                          </td>
+                        )}
+                        {visibleCols.action && (
+                          <td className="py-1.5 px-2.5 text-center no-print" onClick={(e) => e.stopPropagation()}>
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => matchedProduct && setEditingProduct(matchedProduct)}
+                                title="Edit Product"
+                                className="text-[#1967B2] hover:bg-sky-100 p-1 rounded cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDeleteRow(
+                                    row.productId,
+                                    row.nameEn,
+                                    row.purchasedQty > 0 || row.soldQty > 0,
+                                    Boolean(row.hasPastHistory)
+                                  )
+                                }
+                                disabled={
+                                  !isViewingToday ||
+                                  (Boolean(row.hasPastHistory) &&
+                                    !(row.purchasedQty > 0 || row.soldQty > 0))
+                                }
+                                title={
+                                  !isViewingToday
+                                    ? 'Past date data cannot be deleted'
+                                    : row.hasPastHistory &&
+                                        !(row.purchasedQty > 0 || row.soldQty > 0)
+                                      ? 'Past records exist — protected from delete'
+                                      : row.hasPastHistory
+                                        ? "Delete Today's Entry Only"
+                                        : 'Delete Product & Today\'s Data'
+                                }
+                                className={`p-1 rounded ${
+                                  !isViewingToday ||
+                                  (Boolean(row.hasPastHistory) &&
+                                    !(row.purchasedQty > 0 || row.soldQty > 0))
+                                    ? 'text-slate-300 cursor-not-allowed'
+                                    : 'text-rose-600 hover:bg-rose-100 cursor-pointer'
+                                }`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     );
                   })
@@ -730,31 +944,42 @@ export function ShopRegisterClient({
 
               <tfoot>
                 <tr className="bg-[#E6EEF8]/85 border-t-2 border-[#0F4C81] font-bold text-slate-900">
-                  <td colSpan={6} className={`py-2 px-4 text-center text-sm ${t.isUr ? 'font-urdu' : ''}`}>
+                  <td colSpan={footerLeadingColSpan} className={`py-2 px-4 text-center text-sm ${t.isUr ? 'font-urdu' : ''}`}>
                     {t.totalRow}
                   </td>
-                  <td className="py-2 px-2.5 text-center">
-                    {currency} {formatNum(tableTotals.totalCost)}
-                  </td>
-                  <td className="py-2 px-2.5 text-center">
-                    {currency} {formatNum(tableTotals.totalSelling)}
-                  </td>
-                  <td className="py-2 px-2.5 text-center text-[#117C3E]">
-                    {currency} {formatNum(tableTotals.profit)}
-                  </td>
-                  <td className="py-2 px-2.5 text-center bg-[#CEEFDB] text-[#0E6A34]">
-                    {tableTotalMargin.toFixed(2)}%
-                  </td>
+                  {visibleCols.totalCost && (
+                    <td className="py-2 px-2.5 text-center">
+                      {currency} {formatNum(tableTotals.totalCost)}
+                    </td>
+                  )}
+                  {visibleCols.totalSelling && (
+                    <td className="py-2 px-2.5 text-center">
+                      {currency} {formatNum(tableTotals.totalSelling)}
+                    </td>
+                  )}
+                  {visibleCols.profit && (
+                    <td className="py-2 px-2.5 text-center text-[#117C3E]">
+                      {currency} {formatNum(tableTotals.profit)}
+                    </td>
+                  )}
+                  {visibleCols.marginPct && (
+                    <td className="py-2 px-2.5 text-center bg-[#CEEFDB] text-[#0E6A34]">
+                      {tableTotalMargin.toFixed(2)}%
+                    </td>
+                  )}
                   <td />
-                  <td className="py-2 px-2.5 text-center bg-[#DFF4E6] text-[#0f6b47] whitespace-nowrap">
-                    {currency} {formatNum(tableTotals.stockProfit)}
-                  </td>
-                  <td />
+                  {visibleCols.stockProfit && (
+                    <td className="py-2 px-2.5 text-center bg-[#DFF4E6] text-[#0f6b47] whitespace-nowrap">
+                      {currency} {formatNum(tableTotals.stockProfit)}
+                    </td>
+                  )}
+                  {visibleCols.action && <td />}
                 </tr>
               </tfoot>
             </table>
             </div>
           </div>
+          )}
 
           {/* 5. BOTTOM 4 SUMMARY PANELS */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
@@ -1140,10 +1365,13 @@ export function ShopRegisterClient({
           shop={data.shop}
           supportQuery={tenantQuery}
           lang={lang}
+          visibleCols={visibleCols}
+          onColumnsChange={setVisibleCols}
           onClose={() => setShowSettingsModal(false)}
           onSaved={() => { showNotify('Settings saved.'); fetchRegister(selectedDate); }}
         />
       )}
+      </div>
     </div>
   );
 }

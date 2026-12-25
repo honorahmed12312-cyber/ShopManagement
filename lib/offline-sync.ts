@@ -1,0 +1,1269 @@
+'use client';
+
+import type { ProductItem, RegisterResponse, RegisterRow } from '@/components/shop/types';
+import { round2 } from '@/lib/format';
+import {
+  clearShopOfflineData,
+  countSyncQueueForShop,
+  deleteSyncQueueItem,
+  enqueueSyncItem,
+  getAllRegisterCacheForShop,
+  getGenericCache,
+  getIdMapForShop,
+  getRegisterCache,
+  getSyncQueueForShop,
+  putGenericCache,
+  putIdMapping,
+  putRegisterCache,
+  updateSyncQueueItem,
+  type SyncQueueItem,
+} from '@/lib/offline-db';
+
+export interface OfflineStatusEvent {
+  shopId: string;
+  online: boolean;
+  syncing: boolean;
+  pendingCount: number;
+  lastSyncedAt: number | null;
+  lastError: string | null;
+}
+
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_NAMES = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+const syncingLocks = new Map<string, boolean>();
+let lastSyncedAtMap = new Map<string, number>();
+
+export function makeTempId(prefix: 'prod' | 'exp'): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+      : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  return `offline_${prefix}_${rand}`;
+}
+
+export function isOfflineTempId(id?: string | null): boolean {
+  return Boolean(id && (id.startsWith('offline_prod_') || id.startsWith('offline_exp_')));
+}
+
+function getTodayPktIso(): string {
+  const now = new Date();
+  const pkt = new Date(now.getTime() + 5 * 60 * 60 * 1000);
+  const y = pkt.getUTCFullYear();
+  const m = String(pkt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(pkt.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function emitOfflineStatus(
+  shopId: string,
+  partial: Partial<Omit<OfflineStatusEvent, 'shopId'>>
+) {
+  if (typeof window === 'undefined') return;
+  const online = partial.online ?? navigator.onLine;
+  const detail: OfflineStatusEvent = {
+    shopId,
+    online,
+    syncing: partial.syncing ?? Boolean(syncingLocks.get(shopId)),
+    pendingCount: partial.pendingCount ?? 0,
+    lastSyncedAt: partial.lastSyncedAt ?? lastSyncedAtMap.get(shopId) ?? null,
+    lastError: partial.lastError ?? null,
+  };
+  window.dispatchEvent(new CustomEvent('shop-offline-status', { detail }));
+}
+
+export async function refreshOfflineStatus(shopId: string): Promise<number> {
+  try {
+    const pendingCount = await countSyncQueueForShop(shopId);
+    emitOfflineStatus(shopId, { pendingCount, online: navigator.onLine });
+    return pendingCount;
+  } catch {
+    return 0;
+  }
+}
+
+function jsonResponse(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function recalculateRegister(reg: RegisterResponse): RegisterResponse {
+  const todayPurchase = round2(reg.rows.reduce((s, r) => s + r.totalCost - (r.soldQty > 0 ? 0 : 0), 0));
+  // Preserve exact purchase vs sale cost separation cleanly via row math
+  const purchaseTotal = round2(
+    reg.rows.reduce((s, r) => s + round2(r.purchasedQty * r.purchaseRate), 0)
+  );
+  const productSale = round2(reg.rows.reduce((s, r) => s + r.totalSelling, 0));
+  const udhaarSales = round2(reg.rows.reduce((s, r) => s + (r.udhaarAmount ?? 0), 0));
+  const khataPayments = reg.kpis.todayKhataPayments ?? 0;
+  const totalSale = round2(productSale + khataPayments);
+  const saleProfit = round2(reg.rows.reduce((s, r) => s + r.profit, 0));
+  const saleCost = round2(productSale - saleProfit);
+  const marginPct = productSale > 0 ? round2((saleProfit / productSale) * 100) : 0;
+
+  const totalStockPurchaseValue = round2(
+    reg.allProducts.reduce(
+      (s, p) => s + Math.max(0, p.currentStock) * p.purchaseRate,
+      0
+    )
+  );
+  const totalStockValue = round2(
+    reg.allProducts.reduce(
+      (s, p) => s + Math.max(0, p.currentStock) * p.sellingRate,
+      0
+    )
+  );
+  const potentialStockProfit = round2(totalStockValue - totalStockPurchaseValue);
+  const potentialStockMargin =
+    totalStockPurchaseValue > 0
+      ? round2((potentialStockProfit / totalStockPurchaseValue) * 100)
+      : 0;
+
+  const otherExpenses = round2(
+    reg.todayDetails.expenses.reduce((s, e) => s + e.amount, 0)
+  );
+  const netProfit = round2(saleProfit - otherExpenses);
+
+  const lowStockAlerts = reg.allProducts
+    .filter((p) => {
+      const limit = p.lowStockAlert ?? reg.shop.lowStockThreshold;
+      return p.currentStock <= limit;
+    })
+    .map((p) => ({
+      id: p.id,
+      shopId: p.shopId,
+      nameEn: p.nameEn,
+      nameUr: p.nameUr,
+      unit: p.unit,
+      currentStock: round2(p.currentStock),
+      threshold: p.lowStockAlert ?? reg.shop.lowStockThreshold,
+    }));
+
+  const weeklySummary = reg.weeklySummary.map((w) =>
+    w.date === reg.date
+      ? {
+          ...w,
+          purchase: purchaseTotal,
+          sale: totalSale,
+          profit: saleProfit,
+        }
+      : w
+  );
+
+  const soldTodayAll = round2(productSale + udhaarSales);
+  void todayPurchase;
+
+  return {
+    ...reg,
+    kpis: {
+      ...reg.kpis,
+      todayPurchase: purchaseTotal,
+      todayPurchaseCount: reg.rows.length,
+      todaySale: totalSale,
+      todayProductSale: productSale,
+      todayKhataPayments: khataPayments,
+      todayUdhaarSales: udhaarSales,
+      todaySaleCost: saleCost,
+      todayProfit: saleProfit,
+      todayMarginPct: marginPct,
+      totalStockValue,
+      totalStockPurchaseValue,
+      potentialStockProfit,
+      potentialStockMargin,
+    },
+    weeklySummary,
+    todayDetails: {
+      ...reg.todayDetails,
+      totalPurchaseCost: purchaseTotal,
+      totalSalesAmount: totalSale,
+      productSalesAmount: productSale,
+      khataPaymentsToday: khataPayments,
+      udhaarSalesToday: udhaarSales,
+      grossProfit: saleProfit,
+      otherExpenses,
+      netProfit,
+    },
+    lowStockAlerts,
+    stockAfterSale: {
+      totalStockBeforeSale: round2(totalStockValue + soldTodayAll),
+      soldToday: soldTodayAll,
+      remainingStock: totalStockValue,
+      remainingStockCost: totalStockPurchaseValue,
+    },
+  };
+}
+
+async function getOrSynthesizeRegister(
+  shopId: string,
+  date: string
+): Promise<RegisterResponse | null> {
+  const exact = await getRegisterCache(shopId, date);
+  if (exact) return structuredClone(exact);
+
+  const all = await getAllRegisterCacheForShop(shopId);
+  if (all.length === 0) return null;
+  all.sort((a, b) => b.updatedAt - a.updatedAt);
+  const latest = all[0].data;
+
+  const target = new Date(`${date}T00:00:00Z`);
+  const weeklySummary = Array.from({ length: 7 }).map((_, i) => {
+    const d = new Date(target);
+    d.setUTCDate(target.getUTCDate() - (6 - i));
+    const iso = d.toISOString().slice(0, 10);
+    const match = all.find((c) => c.date === iso);
+    return {
+      date: iso,
+      label: DAY_NAMES[d.getUTCDay()],
+      purchase: match?.data.kpis.todayPurchase ?? 0,
+      sale: match?.data.kpis.todaySale ?? 0,
+      profit: match?.data.kpis.todayProfit ?? 0,
+    };
+  });
+
+  const rows: RegisterRow[] = latest.allProducts.map((p) => ({
+    shopId,
+    productId: p.id,
+    date,
+    nameEn: p.nameEn,
+    nameUr: p.nameUr,
+    unit: p.unit,
+    purchasedQty: 0,
+    soldQty: 0,
+    purchaseRate: p.purchaseRate,
+    sellingRate: p.sellingRate,
+    totalCost: 0,
+    totalSelling: 0,
+    profit: 0,
+    marginPct:
+      p.purchaseRate > 0
+        ? round2(((p.sellingRate - p.purchaseRate) / p.purchaseRate) * 100)
+        : 0,
+    currentStock: p.currentStock,
+    lowStockAlert: p.lowStockAlert,
+    hasPastHistory: p.hasPastHistory,
+  }));
+
+  return recalculateRegister({
+    ...latest,
+    date,
+    rows,
+    weeklySummary,
+    todayDetails: {
+      totalPurchaseCost: 0,
+      totalSalesAmount: 0,
+      productSalesAmount: 0,
+      khataPaymentsToday: 0,
+      udhaarSalesToday: 0,
+      grossProfit: 0,
+      otherExpenses: 0,
+      netProfit: 0,
+      expenses: [],
+    },
+    kpis: { ...latest.kpis, todayKhataPayments: 0 },
+  });
+}
+
+async function syncProductAcrossCachedDates(
+  shopId: string,
+  updater: (reg: RegisterResponse) => RegisterResponse
+): Promise<void> {
+  const all = await getAllRegisterCacheForShop(shopId);
+  await Promise.all(
+    all.map((entry) => putRegisterCache(shopId, entry.date, updater(structuredClone(entry.data))))
+  );
+}
+
+async function handleOfflineMutation(
+  shopId: string,
+  method: 'POST' | 'PATCH' | 'DELETE',
+  pathname: string,
+  url: URL,
+  body: Record<string, unknown> | null,
+  rawPathWithQuery: string
+): Promise<Response | null> {
+  const dateParam =
+    String(body?.date ?? '').trim() ||
+    url.searchParams.get('date') ||
+    getTodayPktIso();
+
+  // 1. ADD ITEM: POST /api/shop/items
+  if (method === 'POST' && pathname === '/api/shop/items') {
+    const reg = await getOrSynthesizeRegister(shopId, dateParam);
+    if (!reg) return jsonResponse({ error: 'Offline cache not ready yet. Connect once to load shop.' }, 503);
+
+    const nameEn = String(body?.nameEn ?? '').trim();
+    const nameUr = body?.nameUr ? String(body.nameUr).trim() : null;
+    const unit = String(body?.unit ?? 'Pcs').trim() || 'Pcs';
+    const purchaseRate = Number(body?.purchaseRate ?? 0);
+    const sellingRate = Number(body?.sellingRate ?? 0);
+    const purchaseQty = Number(body?.purchaseQty ?? 0);
+    const openingStock = Number(body?.openingStock ?? 0);
+    const lowStockAlert =
+      body?.lowStockAlert !== undefined && body?.lowStockAlert !== '' && body?.lowStockAlert !== null
+        ? Number(body.lowStockAlert)
+        : null;
+
+    if (!nameEn || purchaseRate < 0 || sellingRate < 0 || purchaseQty < 0) {
+      return jsonResponse({ error: 'Please provide valid product name, rates, and quantities.' }, 400);
+    }
+
+    const existing = reg.allProducts.find(
+      (p) => p.nameEn.toLowerCase() === nameEn.toLowerCase()
+    );
+    const tempId = existing ? existing.id : makeTempId('prod');
+    const newStock = round2((existing ? existing.currentStock : Math.max(0, openingStock)) + purchaseQty);
+
+    const updatedProduct: ProductItem = {
+      id: tempId,
+      shopId,
+      nameEn,
+      nameUr: nameUr ?? existing?.nameUr ?? null,
+      unit,
+      purchaseRate: round2(purchaseRate),
+      sellingRate: round2(sellingRate),
+      currentStock: newStock,
+      lowStockAlert,
+      hasPastHistory: existing?.hasPastHistory ?? false,
+    };
+
+    const nextReg = structuredClone(reg);
+    if (existing) {
+      nextReg.allProducts = nextReg.allProducts.map((p) => (p.id === existing.id ? updatedProduct : p));
+    } else {
+      nextReg.allProducts.push(updatedProduct);
+    }
+
+    const existingRow = nextReg.rows.find((r) => r.productId === tempId);
+    const marginPct = purchaseRate > 0 ? round2(((sellingRate - purchaseRate) / purchaseRate) * 100) : 0;
+    if (existingRow) {
+      existingRow.nameEn = nameEn;
+      existingRow.nameUr = updatedProduct.nameUr;
+      existingRow.unit = unit;
+      existingRow.purchaseRate = round2(purchaseRate);
+      existingRow.sellingRate = round2(sellingRate);
+      existingRow.purchasedQty = round2(existingRow.purchasedQty + purchaseQty);
+      existingRow.totalCost = round2(existingRow.totalCost + purchaseQty * purchaseRate);
+      existingRow.currentStock = newStock;
+      existingRow.lowStockAlert = lowStockAlert;
+      existingRow.marginPct = marginPct;
+    } else {
+      nextReg.rows.push({
+        shopId,
+        productId: tempId,
+        date: dateParam,
+        nameEn,
+        nameUr: updatedProduct.nameUr,
+        unit,
+        purchasedQty: round2(purchaseQty),
+        soldQty: 0,
+        purchaseRate: round2(purchaseRate),
+        sellingRate: round2(sellingRate),
+        totalCost: round2(purchaseQty * purchaseRate),
+        totalSelling: 0,
+        profit: 0,
+        marginPct,
+        currentStock: newStock,
+        lowStockAlert,
+        hasPastHistory: false,
+      });
+    }
+
+    await putRegisterCache(shopId, dateParam, recalculateRegister(nextReg));
+    await enqueueSyncItem({
+      shopId,
+      method: 'POST',
+      path: rawPathWithQuery,
+      body,
+      tempId: existing ? null : tempId,
+      tempKind: existing ? null : 'product',
+      label: `Add Item: ${nameEn}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+
+    return jsonResponse({ ok: true, offline: true, tenantId: shopId, product: updatedProduct }, 201);
+  }
+
+  // 2. EDIT ITEM: PATCH /api/shop/items/:productId
+  const itemMatch = pathname.match(/^\/api\/shop\/items\/([^/]+)$/);
+  if (method === 'PATCH' && itemMatch) {
+    const productId = decodeURIComponent(itemMatch[1]);
+    const reg = await getOrSynthesizeRegister(shopId, dateParam);
+    if (!reg) return jsonResponse({ error: 'Offline cache not ready.' }, 503);
+
+    const existing = reg.allProducts.find((p) => p.id === productId);
+    if (!existing) return jsonResponse({ error: 'Product not found in cache.' }, 404);
+
+    const nameEn = String(body?.nameEn ?? existing.nameEn).trim();
+    const nameUr =
+      body?.nameUr !== undefined ? (body.nameUr ? String(body.nameUr).trim() : null) : existing.nameUr;
+    const unit = String(body?.unit ?? existing.unit).trim() || existing.unit;
+    const purchaseRate =
+      body?.purchaseRate !== undefined ? Number(body.purchaseRate) : existing.purchaseRate;
+    const sellingRate =
+      body?.sellingRate !== undefined ? Number(body.sellingRate) : existing.sellingRate;
+    const baseStock =
+      body?.currentStock !== undefined ? Number(body.currentStock) : existing.currentStock;
+    const stockAction =
+      body?.stockAction === 'add' || body?.stockAction === 'minus' ? body.stockAction : null;
+    const stockChangeQty = Number(body?.stockChangeQty ?? 0);
+    const lowStockAlert =
+      body?.lowStockAlert !== undefined
+        ? body.lowStockAlert === '' || body.lowStockAlert === null
+          ? null
+          : Number(body.lowStockAlert)
+        : existing.lowStockAlert;
+
+    let finalStock = baseStock;
+    if (stockAction === 'add' && stockChangeQty > 0) finalStock = baseStock + stockChangeQty;
+    if (stockAction === 'minus' && stockChangeQty > 0) {
+      finalStock = baseStock - stockChangeQty;
+      if (finalStock < 0) {
+        return jsonResponse({ error: 'Minus quantity cannot exceed current stock.' }, 400);
+      }
+    }
+    finalStock = round2(finalStock);
+
+    const nextReg = structuredClone(reg);
+    nextReg.allProducts = nextReg.allProducts.map((p) =>
+      p.id === productId
+        ? { ...p, nameEn, nameUr, unit, purchaseRate: round2(purchaseRate), sellingRate: round2(sellingRate), currentStock: finalStock, lowStockAlert }
+        : p
+    );
+    const row = nextReg.rows.find((r) => r.productId === productId);
+    if (row) {
+      row.nameEn = nameEn;
+      row.nameUr = nameUr;
+      row.unit = unit;
+      row.purchaseRate = round2(purchaseRate);
+      row.sellingRate = round2(sellingRate);
+      row.currentStock = finalStock;
+      row.lowStockAlert = lowStockAlert;
+      if (stockAction === 'add' && stockChangeQty > 0) {
+        row.purchasedQty = round2(row.purchasedQty + stockChangeQty);
+      }
+      row.totalCost = round2(row.purchasedQty * purchaseRate);
+      row.totalSelling = round2(row.soldQty * sellingRate);
+      row.profit = round2(row.totalSelling - row.soldQty * purchaseRate);
+      row.marginPct = purchaseRate > 0 ? round2(((sellingRate - purchaseRate) / purchaseRate) * 100) : 0;
+    }
+
+    await putRegisterCache(shopId, dateParam, recalculateRegister(nextReg));
+    await enqueueSyncItem({
+      shopId,
+      method: 'PATCH',
+      path: rawPathWithQuery,
+      body,
+      label: `Edit Item: ${nameEn}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+
+    return jsonResponse({ ok: true, offline: true, tenantId: shopId, currentStock: finalStock });
+  }
+
+  // 3. DELETE ITEM / DAY ENTRY: DELETE /api/shop/items/:productId
+  if (method === 'DELETE' && itemMatch) {
+    const productId = decodeURIComponent(itemMatch[1]);
+    const scope = url.searchParams.get('scope') || 'day';
+    const reg = await getOrSynthesizeRegister(shopId, dateParam);
+    if (!reg) return jsonResponse({ error: 'Offline cache not ready.' }, 503);
+
+    const existing = reg.allProducts.find((p) => p.id === productId);
+    if (!existing) return jsonResponse({ error: 'Product not found in cache.' }, 404);
+    if (scope === 'product' && existing.hasPastHistory) {
+      return jsonResponse({ error: 'Past records exist — protected from delete.' }, 403);
+    }
+
+    const nextReg = structuredClone(reg);
+    let deletedScope: 'day' | 'product' = scope === 'product' ? 'product' : 'day';
+    if (deletedScope === 'product' || !existing.hasPastHistory) {
+      deletedScope = 'product';
+      nextReg.allProducts = nextReg.allProducts.filter((p) => p.id !== productId);
+      nextReg.rows = nextReg.rows.filter((r) => r.productId !== productId);
+      await syncProductAcrossCachedDates(shopId, (r) => {
+        r.allProducts = r.allProducts.filter((p) => p.id !== productId);
+        r.rows = r.rows.filter((x) => x.productId !== productId);
+        return recalculateRegister(r);
+      });
+    } else {
+      const row = nextReg.rows.find((r) => r.productId === productId);
+      if (row) {
+        const adjStock = Math.max(0, round2(existing.currentStock - row.purchasedQty + row.soldQty));
+        row.purchasedQty = 0;
+        row.soldQty = 0;
+        row.totalCost = 0;
+        row.totalSelling = 0;
+        row.profit = 0;
+        row.udhaarQty = 0;
+        row.udhaarAmount = 0;
+        row.currentStock = adjStock;
+        nextReg.allProducts = nextReg.allProducts.map((p) =>
+          p.id === productId ? { ...p, currentStock: adjStock } : p
+        );
+      }
+      await putRegisterCache(shopId, dateParam, recalculateRegister(nextReg));
+    }
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'DELETE',
+      path: rawPathWithQuery,
+      body: null,
+      label: `Delete: ${existing.nameEn}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+
+    return jsonResponse({ ok: true, offline: true, tenantId: shopId, deletedScope });
+  }
+
+  // 4. RECORD SALE: POST /api/shop/sales
+  if (method === 'POST' && pathname === '/api/shop/sales') {
+    const reg = await getOrSynthesizeRegister(shopId, dateParam);
+    if (!reg) return jsonResponse({ error: 'Offline cache not ready.' }, 503);
+
+    const productId = String(body?.productId ?? '').trim();
+    const isCredit = Boolean(body?.isCredit);
+    const product = reg.allProducts.find((p) => p.id === productId);
+    if (!product) return jsonResponse({ error: 'Product not found in cache.' }, 404);
+
+    const rawQty =
+      body?.quantity !== undefined && body?.quantity !== '' && body?.quantity !== null
+        ? Number(body.quantity)
+        : null;
+    const rawAmt =
+      body?.amount !== undefined && body?.amount !== '' && body?.amount !== null
+        ? Number(body.amount)
+        : null;
+    const isAmountMode = rawAmt !== null;
+    const sellingRate =
+      body?.sellingRate !== undefined && body?.sellingRate !== '' && body?.sellingRate !== null
+        ? Number(body.sellingRate)
+        : product.sellingRate;
+
+    if (isAmountMode && sellingRate <= 0) {
+      return jsonResponse({ error: 'Selling rate must be greater than 0 to sell by amount.' }, 400);
+    }
+
+    const exactQty = isAmountMode ? rawAmt! / sellingRate : rawQty!;
+    const quantity = Math.round((exactQty + Number.EPSILON) * 1000) / 1000;
+    if (!quantity || quantity <= 0) {
+      return jsonResponse({ error: 'Enter a valid quantity or amount.' }, 400);
+    }
+    if (product.currentStock < quantity) {
+      return jsonResponse(
+        { error: `Not enough stock! Available: ${product.currentStock} ${product.unit}.` },
+        400
+      );
+    }
+
+    const totalCost = round2(exactQty * product.purchaseRate);
+    const totalSelling = isAmountMode ? round2(rawAmt!) : round2(exactQty * sellingRate);
+    const profit = round2(totalSelling - totalCost);
+    const newStock = round2(product.currentStock - quantity);
+
+    const nextReg = structuredClone(reg);
+    nextReg.allProducts = nextReg.allProducts.map((p) =>
+      p.id === productId ? { ...p, currentStock: newStock, sellingRate: round2(sellingRate) } : p
+    );
+    let row = nextReg.rows.find((r) => r.productId === productId);
+    if (!row) {
+      row = {
+        shopId,
+        productId,
+        date: dateParam,
+        nameEn: product.nameEn,
+        nameUr: product.nameUr,
+        unit: product.unit,
+        purchasedQty: 0,
+        soldQty: 0,
+        purchaseRate: product.purchaseRate,
+        sellingRate: round2(sellingRate),
+        totalCost: 0,
+        totalSelling: 0,
+        profit: 0,
+        marginPct:
+          product.purchaseRate > 0
+            ? round2(((sellingRate - product.purchaseRate) / product.purchaseRate) * 100)
+            : 0,
+        currentStock: newStock,
+        lowStockAlert: product.lowStockAlert,
+        udhaarQty: 0,
+        udhaarAmount: 0,
+      };
+      nextReg.rows.push(row);
+    }
+    row.soldQty = round2(row.soldQty + quantity);
+    row.currentStock = newStock;
+    row.sellingRate = round2(sellingRate);
+    row.totalCost = round2(row.totalCost + totalCost);
+    if (isCredit) {
+      row.udhaarQty = round2((row.udhaarQty ?? 0) + quantity);
+      row.udhaarAmount = round2((row.udhaarAmount ?? 0) + totalSelling);
+    } else {
+      row.totalSelling = round2(row.totalSelling + totalSelling);
+      row.profit = round2(row.profit + profit);
+    }
+
+    await putRegisterCache(shopId, dateParam, recalculateRegister(nextReg));
+    await enqueueSyncItem({
+      shopId,
+      method: 'POST',
+      path: rawPathWithQuery,
+      body,
+      label: `Sale${isCredit ? ' (Udhaar)' : ''}: ${product.nameEn}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+
+    return jsonResponse({ ok: true, offline: true, tenantId: shopId, isCredit }, 201);
+  }
+
+  // 5. RECORD PURCHASE / RESTOCK: POST /api/shop/purchases
+  if (method === 'POST' && pathname === '/api/shop/purchases') {
+    const reg = await getOrSynthesizeRegister(shopId, dateParam);
+    if (!reg) return jsonResponse({ error: 'Offline cache not ready.' }, 503);
+
+    const productId = String(body?.productId ?? '').trim();
+    const quantity = Number(body?.quantity ?? 0);
+    const product = reg.allProducts.find((p) => p.id === productId);
+    if (!product || quantity <= 0) {
+      return jsonResponse({ error: 'Select a product and valid quantity.' }, 400);
+    }
+    const purchaseRate =
+      body?.purchaseRate !== undefined && body?.purchaseRate !== ''
+        ? Number(body.purchaseRate)
+        : product.purchaseRate;
+    const sellingRate =
+      body?.sellingRate !== undefined && body?.sellingRate !== ''
+        ? Number(body.sellingRate)
+        : product.sellingRate;
+    const newStock = round2(product.currentStock + quantity);
+
+    const nextReg = structuredClone(reg);
+    nextReg.allProducts = nextReg.allProducts.map((p) =>
+      p.id === productId
+        ? { ...p, currentStock: newStock, purchaseRate: round2(purchaseRate), sellingRate: round2(sellingRate) }
+        : p
+    );
+    let row = nextReg.rows.find((r) => r.productId === productId);
+    if (!row) {
+      row = {
+        shopId,
+        productId,
+        date: dateParam,
+        nameEn: product.nameEn,
+        nameUr: product.nameUr,
+        unit: product.unit,
+        purchasedQty: 0,
+        soldQty: 0,
+        purchaseRate: round2(purchaseRate),
+        sellingRate: round2(sellingRate),
+        totalCost: 0,
+        totalSelling: 0,
+        profit: 0,
+        marginPct: purchaseRate > 0 ? round2(((sellingRate - purchaseRate) / purchaseRate) * 100) : 0,
+        currentStock: newStock,
+        lowStockAlert: product.lowStockAlert,
+      };
+      nextReg.rows.push(row);
+    }
+    row.purchasedQty = round2(row.purchasedQty + quantity);
+    row.purchaseRate = round2(purchaseRate);
+    row.sellingRate = round2(sellingRate);
+    row.totalCost = round2(row.totalCost + quantity * purchaseRate);
+    row.currentStock = newStock;
+
+    await putRegisterCache(shopId, dateParam, recalculateRegister(nextReg));
+    await enqueueSyncItem({
+      shopId,
+      method: 'POST',
+      path: rawPathWithQuery,
+      body,
+      label: `Purchase: ${product.nameEn}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+
+    return jsonResponse({ ok: true, offline: true, tenantId: shopId }, 201);
+  }
+
+  // 6. ADD EXPENSE: POST /api/shop/expenses
+  if (method === 'POST' && pathname === '/api/shop/expenses') {
+    const reg = await getOrSynthesizeRegister(shopId, dateParam);
+    if (!reg) return jsonResponse({ error: 'Offline cache not ready.' }, 503);
+
+    const title = String(body?.title ?? '').trim() || 'Daily Expense';
+    const amount = Number(body?.amount ?? 0);
+    if (amount <= 0) return jsonResponse({ error: 'Amount must be greater than 0.' }, 400);
+
+    const tempId = makeTempId('exp');
+    const nextReg = structuredClone(reg);
+    nextReg.todayDetails.expenses.push({
+      id: tempId,
+      shopId,
+      title,
+      amount: round2(amount),
+    });
+
+    await putRegisterCache(shopId, dateParam, recalculateRegister(nextReg));
+    await enqueueSyncItem({
+      shopId,
+      method: 'POST',
+      path: rawPathWithQuery,
+      body,
+      tempId,
+      tempKind: 'expense',
+      label: `Expense: ${title}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+
+    return jsonResponse(
+      { ok: true, offline: true, tenantId: shopId, expense: { id: tempId, title, amount: round2(amount) } },
+      201
+    );
+  }
+
+  // 7. DELETE EXPENSE: DELETE /api/shop/expenses/:expenseId
+  const expMatch = pathname.match(/^\/api\/shop\/expenses\/([^/]+)$/);
+  if (method === 'DELETE' && expMatch) {
+    const expenseId = decodeURIComponent(expMatch[1]);
+    const all = await getAllRegisterCacheForShop(shopId);
+    for (const entry of all) {
+      if (entry.data.todayDetails.expenses.some((e) => e.id === expenseId)) {
+        const nextReg = structuredClone(entry.data);
+        nextReg.todayDetails.expenses = nextReg.todayDetails.expenses.filter(
+          (e) => e.id !== expenseId
+        );
+        await putRegisterCache(shopId, entry.date, recalculateRegister(nextReg));
+      }
+    }
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'DELETE',
+      path: rawPathWithQuery,
+      body: null,
+      label: 'Delete Expense',
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+
+    return jsonResponse({ ok: true, offline: true, tenantId: shopId });
+  }
+
+  return null;
+}
+
+async function computeOfflineOverview(
+  shopId: string,
+  period: 'week' | 'month' | 'year',
+  anchorIso: string
+) {
+  const cached = await getGenericCache('overviewCache', `${shopId}:${period}:${anchorIso}`);
+  if (cached) return cached;
+
+  const all = await getAllRegisterCacheForShop(shopId);
+  const byDate = new Map(all.map((e) => [e.date, e.data]));
+  const anchor = new Date(`${anchorIso}T00:00:00Z`);
+
+  if (period === 'week') {
+    const dow = anchor.getUTCDay();
+    const diffToMon = dow === 0 ? -6 : 1 - dow;
+    const start = new Date(anchor);
+    start.setUTCDate(start.getUTCDate() + diffToMon);
+    const points = Array.from({ length: 7 }).map((_, i) => {
+      const d = new Date(start);
+      d.setUTCDate(start.getUTCDate() + i);
+      const iso = d.toISOString().slice(0, 10);
+      const reg = byDate.get(iso);
+      return {
+        key: iso,
+        label: DAY_NAMES[d.getUTCDay()],
+        sales: reg?.kpis.todaySale ?? 0,
+        profit: reg?.kpis.todayProfit ?? 0,
+      };
+    });
+    return { period, points, offline: true };
+  }
+
+  if (period === 'month') {
+    const year = anchor.getUTCFullYear();
+    const month = anchor.getUTCMonth();
+    const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const buckets = [
+      { from: 1, to: 6, label: '1–6' },
+      { from: 7, to: 12, label: '7–12' },
+      { from: 13, to: 18, label: '13–18' },
+      { from: 19, to: 24, label: '19–24' },
+      { from: 25, to: daysInMonth, label: `25–${daysInMonth}` },
+    ];
+    const points = buckets.map((b) => {
+      let sales = 0;
+      let profit = 0;
+      for (const e of all) {
+        const dt = new Date(`${e.date}T00:00:00Z`);
+        if (dt.getUTCFullYear() === year && dt.getUTCMonth() === month) {
+          const day = dt.getUTCDate();
+          if (day >= b.from && day <= b.to) {
+            sales += e.data.kpis.todaySale;
+            profit += e.data.kpis.todayProfit;
+          }
+        }
+      }
+      return {
+        key: `${year}-${month + 1}-${b.label}`,
+        label: b.label,
+        sales: round2(sales),
+        profit: round2(profit),
+      };
+    });
+    return { period, points, offline: true };
+  }
+
+  const year = anchor.getUTCFullYear();
+  const points = MONTH_NAMES.map((label, mIdx) => {
+    let sales = 0;
+    let profit = 0;
+    for (const e of all) {
+      const dt = new Date(`${e.date}T00:00:00Z`);
+      if (dt.getUTCFullYear() === year && dt.getUTCMonth() === mIdx) {
+        sales += e.data.kpis.todaySale;
+        profit += e.data.kpis.todayProfit;
+      }
+    }
+    return { key: `${year}-${mIdx + 1}`, label, sales: round2(sales), profit: round2(profit) };
+  });
+  return { period, points, offline: true };
+}
+
+async function computeOfflineReport(
+  shopId: string,
+  fromIso: string,
+  toIso: string
+) {
+  const cached = await getGenericCache<Record<string, unknown>>(
+    'reportsCache',
+    `${shopId}:${fromIso}:${toIso}`
+  );
+  if (cached) return { ...cached, offline: true };
+
+  const all = await getAllRegisterCacheForShop(shopId);
+  const inRange = all
+    .filter((e) => e.date >= fromIso && e.date <= toIso)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  const dailyRows = inRange.map((e) => ({
+    date: e.date,
+    purchase: e.data.kpis.todayPurchase,
+    sale: e.data.kpis.todaySale,
+    grossProfit: e.data.kpis.todayProfit,
+    expenses: e.data.todayDetails.otherExpenses,
+    netProfit: e.data.todayDetails.netProfit,
+  }));
+
+  const totals = dailyRows.reduce(
+    (acc, r) => ({
+      purchase: round2(acc.purchase + r.purchase),
+      sale: round2(acc.sale + r.sale),
+      grossProfit: round2(acc.grossProfit + r.grossProfit),
+      expenses: round2(acc.expenses + r.expenses),
+      netProfit: round2(acc.netProfit + r.netProfit),
+    }),
+    { purchase: 0, sale: 0, grossProfit: 0, expenses: 0, netProfit: 0 }
+  );
+
+  const latest = all.sort((a, b) => b.updatedAt - a.updatedAt)[0]?.data;
+  return {
+    tenantId: shopId,
+    from: fromIso,
+    to: toIso,
+    totals,
+    dailyRows,
+    offline: true,
+    snapshot: {
+      productCount: latest?.allProducts.length ?? 0,
+      stockCostValue: latest?.kpis.totalStockPurchaseValue ?? 0,
+      stockSellingValue: latest?.kpis.totalStockValue ?? 0,
+      potentialStockProfit: latest?.kpis.potentialStockProfit ?? 0,
+      potentialStockMarginPct: latest?.kpis.potentialStockMargin ?? 0,
+      vendorCount: 0,
+      totalVendorPayable: 0,
+      customerCount: 0,
+      totalCustomerReceivable: 0,
+    },
+  };
+}
+
+function replaceTempIds(
+  item: SyncQueueItem,
+  idMap: Map<string, string>
+): { path: string; body: Record<string, unknown> | null } {
+  let path = item.path;
+  let body = item.body ? { ...item.body } : null;
+
+  for (const [tempId, realId] of idMap.entries()) {
+    if (path.includes(tempId)) {
+      path = path.replaceAll(tempId, realId);
+    }
+    if (body && body.productId === tempId) {
+      body.productId = realId;
+    }
+  }
+  return { path, body };
+}
+
+export async function flushSyncQueue(
+  shopId: string
+): Promise<{ synced: number; remaining: number; failed: number }> {
+  if (typeof window === 'undefined' || !navigator.onLine) {
+    const remaining = await countSyncQueueForShop(shopId).catch(() => 0);
+    return { synced: 0, remaining, failed: 0 };
+  }
+  if (syncingLocks.get(shopId)) {
+    const remaining = await countSyncQueueForShop(shopId).catch(() => 0);
+    return { synced: 0, remaining, failed: 0 };
+  }
+
+  syncingLocks.set(shopId, true);
+  let synced = 0;
+  let failed = 0;
+  let lastError: string | null = null;
+
+  try {
+    const queue = await getSyncQueueForShop(shopId);
+    emitOfflineStatus(shopId, { syncing: true, pendingCount: queue.length, online: true });
+    if (queue.length === 0) {
+      return { synced: 0, remaining: 0, failed: 0 };
+    }
+
+    const idMap = await getIdMapForShop(shopId);
+
+    for (const item of queue) {
+      if (!navigator.onLine) break;
+      const { path, body } = replaceTempIds(item, idMap);
+
+      try {
+        const res = await fetch(path, {
+          method: item.method,
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-expected-tenant-id': shopId,
+          },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        });
+
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          if (item.tempId && item.tempKind === 'product' && data?.product?.id) {
+            idMap.set(item.tempId, data.product.id);
+            await putIdMapping(shopId, item.tempId, data.product.id);
+          } else if (item.tempId && item.tempKind === 'expense' && data?.expense?.id) {
+            idMap.set(item.tempId, data.expense.id);
+            await putIdMapping(shopId, item.tempId, data.expense.id);
+          }
+          if (item.id !== undefined) await deleteSyncQueueItem(item.id);
+          synced++;
+        } else if (res.status === 404 && item.method === 'DELETE') {
+          // Already removed on server — safe to clear queue item
+          if (item.id !== undefined) await deleteSyncQueueItem(item.id);
+          synced++;
+        } else if (res.status === 400 || res.status === 403 || res.status === 404) {
+          // Permanent validation failure — drop to avoid blocking later entries forever
+          const errJson = await res.json().catch(() => ({}));
+          lastError = errJson.error || `Sync skipped (${res.status}): ${item.label}`;
+          if (item.id !== undefined) await deleteSyncQueueItem(item.id);
+          failed++;
+        } else {
+          // Transient server error — stop queue and retry later
+          lastError = `Server busy (${res.status}), will retry.`;
+          await updateSyncQueueItem({
+            ...item,
+            retries: item.retries + 1,
+            lastError,
+          });
+          failed++;
+          break;
+        }
+      } catch {
+        lastError = 'Network lost during sync.';
+        failed++;
+        break;
+      }
+    }
+
+    if (synced > 0) {
+      lastSyncedAtMap.set(shopId, Date.now());
+    }
+  } finally {
+    syncingLocks.set(shopId, false);
+    const remaining = await countSyncQueueForShop(shopId).catch(() => 0);
+    emitOfflineStatus(shopId, {
+      syncing: false,
+      pendingCount: remaining,
+      online: navigator.onLine,
+      lastError,
+    });
+  }
+
+  const remaining = await countSyncQueueForShop(shopId).catch(() => 0);
+  return { synced, remaining, failed };
+}
+
+let accessCheckInFlight = false;
+let wipeInProgress = false;
+
+export async function wipeOfflineAccessAndRedirect(
+  target: '/suspended' | '/login' = '/suspended'
+): Promise<void> {
+  if (typeof window === 'undefined' || wipeInProgress) return;
+  wipeInProgress = true;
+
+  try {
+    // 1. Wipe ALL IndexedDB offline records & sync queue
+    await clearShopOfflineData();
+
+    // 2. Ask Service Worker to delete cached /shop HTML shells
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+      reg?.active?.postMessage({ type: 'CLEAR_SHOP_CACHE' });
+      navigator.serviceWorker.controller?.postMessage({ type: 'CLEAR_SHOP_CACHE' });
+    }
+    if (typeof caches !== 'undefined') {
+      const keys = await caches.keys().catch(() => [] as string[]);
+      await Promise.all(
+        keys.filter((k) => k.startsWith('hisab-shop-shell')).map((k) => caches.delete(k))
+      );
+    }
+
+    // 3. Clear session cookie server-side
+    await fetch('/api/auth/logout', { method: 'POST', cache: 'no-store' }).catch(() => {});
+  } finally {
+    window.location.replace(target);
+  }
+}
+
+/**
+ * Checks live server account status whenever online.
+ * If Admin blocked/deactivated this user or suspended the shop, immediately wipes
+ * all offline IndexedDB & Service Worker caches and redirects to /suspended.
+ */
+export async function enforceAccessAndWipeIfBlocked(): Promise<boolean> {
+  if (typeof window === 'undefined' || !navigator.onLine || accessCheckInFlight || wipeInProgress) {
+    return true;
+  }
+  accessCheckInFlight = true;
+  try {
+    const res = await fetch('/api/auth/me', { cache: 'no-store' });
+    if (res.status === 401) {
+      await wipeOfflineAccessAndRedirect('/login');
+      return false;
+    }
+    if (res.status === 403) {
+      const data = await res.json().catch(() => ({}));
+      if (data?.code === 'ACCOUNT_BLOCKED' || data?.code === 'SHOP_SUSPENDED' || data?.blocked) {
+        await wipeOfflineAccessAndRedirect('/suspended');
+        return false;
+      }
+    }
+    return true;
+  } catch {
+    // Ignore temporary network errors — keep offline access for active users
+    return true;
+  } finally {
+    accessCheckInFlight = false;
+  }
+}
+
+export async function offlineAwareShopFetch(
+  expectedTenantId: string,
+  input: string,
+  init: RequestInit = {}
+): Promise<Response> {
+  const method = String(init.method || 'GET').toUpperCase() as
+    | 'GET'
+    | 'POST'
+    | 'PATCH'
+    | 'DELETE';
+  const url = new URL(input, window.location.origin);
+  const pathname = url.pathname;
+  const headers = new Headers(init.headers);
+  headers.set('x-expected-tenant-id', expectedTenantId);
+
+  let parsedBody: Record<string, unknown> | null = null;
+  if (init.body && typeof init.body === 'string') {
+    try {
+      parsedBody = JSON.parse(init.body) as Record<string, unknown>;
+    } catch {
+      parsedBody = null;
+    }
+  }
+
+  const isOnline = navigator.onLine;
+
+  // ONLINE PATH
+  if (isOnline) {
+    // Flush any queued offline mutations before reading fresh register data
+    if (method === 'GET' && pathname === '/api/shop/register') {
+      const pendingBefore = await countSyncQueueForShop(expectedTenantId).catch(() => 0);
+      if (pendingBefore > 0) {
+        await flushSyncQueue(expectedTenantId);
+      }
+    }
+
+    try {
+      const response = await fetch(input, {
+        ...init,
+        cache: 'no-store',
+        headers,
+      });
+
+      if (response.status === 403) {
+        const errClone = await response.clone().json().catch(() => ({}));
+        if (
+          errClone?.code === 'ACCOUNT_BLOCKED' ||
+          errClone?.code === 'SHOP_SUSPENDED'
+        ) {
+          await wipeOfflineAccessAndRedirect('/suspended');
+          return response;
+        }
+      }
+
+      if (response.status === 409) {
+        window.location.reload();
+        return response;
+      }
+
+      if (response.status === 401) {
+        await wipeOfflineAccessAndRedirect('/login');
+        return response;
+      }
+
+      // Cache successful GET responses for instant offline access later
+      if (response.ok && method === 'GET') {
+        if (pathname === '/api/shop/register') {
+          const clone = response.clone();
+          clone.json().then((json: RegisterResponse) => {
+            if (json?.date && json?.shop?.id) {
+              putRegisterCache(expectedTenantId, json.date, json).catch(() => {});
+              lastSyncedAtMap.set(expectedTenantId, Date.now());
+              refreshOfflineStatus(expectedTenantId);
+            }
+          }).catch(() => {});
+        } else if (pathname === '/api/shop/sales-overview') {
+          const period = url.searchParams.get('period') || 'week';
+          const date = url.searchParams.get('date') || getTodayPktIso();
+          response.clone().json().then((json) => {
+            putGenericCache('overviewCache', expectedTenantId, `${expectedTenantId}:${period}:${date}`, json).catch(() => {});
+          }).catch(() => {});
+        } else if (pathname === '/api/shop/reports') {
+          const from = url.searchParams.get('from') || '';
+          const to = url.searchParams.get('to') || '';
+          response.clone().json().then((json) => {
+            putGenericCache('reportsCache', expectedTenantId, `${expectedTenantId}:${from}:${to}`, json).catch(() => {});
+          }).catch(() => {});
+        }
+      }
+
+      return response;
+    } catch {
+      // Network dropped mid-request — gracefully fall through to offline engine below!
+    }
+  }
+
+  // OFFLINE ENGINE PATH
+  emitOfflineStatus(expectedTenantId, { online: false });
+
+  if (method === 'GET' && pathname === '/api/shop/products/search') {
+    const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+    const all = await getAllRegisterCacheForShop(expectedTenantId);
+    all.sort((a, b) => b.updatedAt - a.updatedAt);
+    const latest = all[0]?.data;
+    const list = latest?.allProducts ?? [];
+    const matched = q
+      ? list.filter(
+          (p) =>
+            p.id.toLowerCase().includes(q) ||
+            p.nameEn.toLowerCase().includes(q) ||
+            (p.nameUr?.toLowerCase().includes(q) ?? false)
+        )
+      : list;
+    return jsonResponse({
+      tenantId: expectedTenantId,
+      query: q,
+      offline: true,
+      // Customer-safe fields ONLY (no purchaseRate / cost / profit)
+      products: matched.slice(0, 40).map((p) => ({
+        id: p.id,
+        nameEn: p.nameEn,
+        nameUr: p.nameUr,
+        unit: p.unit,
+        sellingRate: p.sellingRate,
+        currentStock: p.currentStock,
+      })),
+    });
+  }
+
+  if (method === 'GET' && pathname === '/api/shop/register') {
+    const date = url.searchParams.get('date') || getTodayPktIso();
+    const cached = await getOrSynthesizeRegister(expectedTenantId, date);
+    if (cached) {
+      await refreshOfflineStatus(expectedTenantId);
+      return jsonResponse({ ...cached, offline: true });
+    }
+    return jsonResponse(
+      { error: 'No offline data saved yet. Please connect to internet once to load your shop.' },
+      503
+    );
+  }
+
+  if (method === 'GET' && pathname === '/api/shop/sales-overview') {
+    const p = url.searchParams.get('period');
+    const period: 'week' | 'month' | 'year' =
+      p === 'month' || p === 'year' ? p : 'week';
+    const date = url.searchParams.get('date') || getTodayPktIso();
+    const data = await computeOfflineOverview(expectedTenantId, period, date);
+    return jsonResponse(data);
+  }
+
+  if (method === 'GET' && pathname === '/api/shop/reports') {
+    const to = url.searchParams.get('to') || getTodayPktIso();
+    const dt = new Date(`${to}T00:00:00Z`);
+    dt.setUTCDate(dt.getUTCDate() - 29);
+    const from = url.searchParams.get('from') || dt.toISOString().slice(0, 10);
+    const data = await computeOfflineReport(expectedTenantId, from, to);
+    return jsonResponse(data);
+  }
+
+  if (method === 'POST' || method === 'PATCH' || method === 'DELETE') {
+    const offlineResp = await handleOfflineMutation(
+      expectedTenantId,
+      method,
+      pathname,
+      url,
+      parsedBody,
+      `${url.pathname}${url.search}`
+    );
+    if (offlineResp) return offlineResp;
+  }
+
+  return jsonResponse(
+    { error: 'Offline mode: internet connection required for this action.' },
+    503
+  );
+}
