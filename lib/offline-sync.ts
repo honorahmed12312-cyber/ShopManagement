@@ -107,24 +107,102 @@ export async function safeSeedRegisterCacheFromSSR(
 }
 
 const warmedShops = new Set<string>();
+const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v7';
+const STATIC_CACHE_NAME = 'hisab-static-v7';
 
-export async function warmOfflineCaches(shopId: string, todayIso: string): Promise<void> {
-  if (typeof window === 'undefined' || !navigator.onLine || warmedShops.has(shopId)) return;
-  warmedShops.add(shopId);
-
-  // 1. Ask Service Worker to pre-cache exact HTML shells for Shop Panel & Daily Reports
+async function directCacheShopRoutes(routes: string[]): Promise<void> {
+  if (typeof caches === 'undefined') return;
   try {
-    const routes = ['/shop', '/shop/reports'];
-    if ('serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
-      reg?.active?.postMessage({ type: 'WARM_SHOP_ROUTES', routes });
-      navigator.serviceWorker.controller?.postMessage({ type: 'WARM_SHOP_ROUTES', routes });
-    }
+    const shellCache = await caches.open(SHOP_SHELL_CACHE_NAME);
+    const staticCache = await caches.open(STATIC_CACHE_NAME);
+
+    await Promise.all(
+      routes.map(async (route) => {
+        try {
+          const parsed = new URL(route, window.location.origin);
+          if (parsed.origin !== window.location.origin) return;
+          const res = await fetchWithTimeout(
+            parsed.pathname + parsed.search,
+            { credentials: 'include', headers: { Accept: 'text/html' } },
+            8000
+          ).catch(() => null);
+          if (!res || !res.ok || res.redirected) return;
+
+          const htmlText = await res.clone().text().catch(() => '');
+          await shellCache.put(parsed.pathname, res.clone());
+
+          // Also cache JS/CSS chunks referenced by that route so offline hydration works
+          const assetUrls = new Set<string>();
+          const re = /(?:src|href)=["'](\/_next\/static\/[^"'#?]+(?:\?[^"'#]*)?)["']/g;
+          let m: RegExpExecArray | null;
+          while ((m = re.exec(htmlText)) !== null) {
+            assetUrls.add(m[1]);
+          }
+          await Promise.all(
+            Array.from(assetUrls).map(async (assetUrl) => {
+              try {
+                const exists = await staticCache.match(assetUrl);
+                if (exists) return;
+                const aRes = await fetch(assetUrl);
+                if (aRes && aRes.ok) {
+                  await staticCache.put(assetUrl, aRes.clone());
+                }
+              } catch {
+                // ignore individual chunk error
+              }
+            })
+          );
+        } catch {
+          // ignore route error
+        }
+      })
+    );
   } catch {
-    // ignore
+    // ignore Cache Storage errors
+  }
+}
+
+export async function isShopRouteCachedOffline(pathname: string): Promise<boolean> {
+  if (typeof caches === 'undefined') return false;
+  try {
+    const keys = await caches.keys();
+    const shellKeys = keys.filter((k) => k.startsWith('hisab-shop-shell'));
+    for (const k of shellKeys) {
+      const c = await caches.open(k);
+      const match = await c.match(pathname, { ignoreSearch: true });
+      if (match) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export async function warmOfflineCaches(
+  shopId: string,
+  todayIso: string,
+  supportShopId?: string | null
+): Promise<void> {
+  const warmKey = `${shopId}:${supportShopId || 'owner'}`;
+  if (typeof window === 'undefined' || !navigator.onLine || warmedShops.has(warmKey)) return;
+  warmedShops.add(warmKey);
+
+  const qs = supportShopId ? `?tenantId=${encodeURIComponent(supportShopId)}` : '';
+  const routes = [`/shop${qs}`, `/shop/reports${qs}`];
+
+  // 1. Directly cache HTML shells + static chunks right away (doesn't wait for SW activation)
+  const directWarmPromise = directCacheShopRoutes(routes);
+
+  // 2. Also notify active SW once ready so SW stays in sync too
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.ready
+      .then((reg) => {
+        reg.active?.postMessage({ type: 'WARM_SHOP_ROUTES', routes });
+      })
+      .catch(() => {});
   }
 
-  // 2. Quietly warm default 30-day report & month/year overview into IndexedDB (only when online)
+  // 3. Quietly warm default 30-day report & month/year overview into IndexedDB (only when online)
   try {
     const toDate = new Date(`${todayIso}T00:00:00Z`);
     const fromDate = new Date(toDate);
@@ -154,8 +232,9 @@ export async function warmOfflineCaches(shopId: string, todayIso: string): Promi
       },
     ];
 
-    await Promise.all(
-      urls.map(async (item) => {
+    await Promise.all([
+      directWarmPromise,
+      ...urls.map(async (item) => {
         if (!navigator.onLine) return;
         const res = await fetchWithTimeout(
           item.url,
@@ -166,10 +245,10 @@ export async function warmOfflineCaches(shopId: string, todayIso: string): Promi
           const json = await res.json().catch(() => null);
           if (json) await putGenericCache(item.store, shopId, item.key, json).catch(() => {});
         }
-      })
-    );
+      }),
+    ]);
   } catch {
-    warmedShops.delete(shopId);
+    warmedShops.delete(warmKey);
   }
 }
 

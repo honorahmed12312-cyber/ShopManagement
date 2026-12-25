@@ -219,14 +219,14 @@ export function ShopRegisterClient({
             setData(offlineJson);
           }
         } else {
-          warmOfflineCaches(initialData.shop.id, todayIso);
+          warmOfflineCaches(initialData.shop.id, todayIso, supportShopId);
         }
       }
     );
     return () => {
       cancelled = true;
     };
-  }, [initialData, todayIso]);
+  }, [initialData, todayIso, supportShopId]);
 
   const fetchRegister = useCallback(
     async (dateStr: string) => {
@@ -1288,6 +1288,7 @@ export function ShopRegisterClient({
           active="register"
           supportShopId={supportShopId}
           lang={lang}
+          onReportsOfflineFallback={() => setShowReportsModal(true)}
         />
       </div>
 

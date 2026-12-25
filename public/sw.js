@@ -1,6 +1,33 @@
 /* onlinekhataapp — Offline-First Service Worker (Shop Panel ONLY) */
-const STATIC_CACHE = 'hisab-static-v6';
-const SHOP_SHELL_CACHE = 'hisab-shop-shell-v6';
+const STATIC_CACHE = 'hisab-static-v7';
+const SHOP_SHELL_CACHE = 'hisab-shop-shell-v7';
+
+async function cacheStaticAssetsFromHtml(html) {
+  if (!html) return;
+  const staticUrls = new Set();
+  const re = /(?:src|href)=["'](\/_next\/static\/[^"'#?]+(?:\?[^"'#]*)?)["']/g;
+  let match;
+  while ((match = re.exec(html)) !== null) {
+    staticUrls.add(match[1]);
+  }
+  if (staticUrls.size === 0) return;
+
+  const staticCache = await caches.open(STATIC_CACHE);
+  await Promise.all(
+    Array.from(staticUrls).map(async (assetUrl) => {
+      try {
+        const existing = await staticCache.match(assetUrl);
+        if (existing) return;
+        const res = await fetch(assetUrl);
+        if (res && res.ok) {
+          await staticCache.put(assetUrl, res.clone());
+        }
+      } catch {
+        // ignore individual asset errors
+      }
+    })
+  );
+}
 
 self.addEventListener('message', (event) => {
   if (!event.data) return;
@@ -22,14 +49,24 @@ self.addEventListener('message', (event) => {
     event.waitUntil(
       caches.open(SHOP_SHELL_CACHE).then(async (cache) => {
         for (const route of event.data.routes) {
-          if (typeof route !== 'string' || !isShopPage(route)) continue;
+          if (typeof route !== 'string') continue;
+          let parsed;
           try {
-            const res = await fetch(route, {
+            parsed = new URL(route, self.location.origin);
+          } catch {
+            continue;
+          }
+          if (parsed.origin !== self.location.origin || !isShopPage(parsed.pathname)) continue;
+          try {
+            const res = await fetch(parsed.pathname + parsed.search, {
               credentials: 'include',
               headers: { Accept: 'text/html' },
             });
             if (res && res.ok && !res.redirected) {
-              await cache.put(route, res.clone());
+              const htmlCopy = res.clone();
+              await cache.put(parsed.pathname, res.clone());
+              const html = await htmlCopy.text().catch(() => '');
+              await cacheStaticAssetsFromHtml(html);
             }
           } catch {
             // ignore warm errors when offline
@@ -138,7 +175,7 @@ self.addEventListener('fetch', (event) => {
           }
           return fresh;
         } catch {
-          const exact = await cache.match(pathname);
+          const exact = await cache.match(pathname, { ignoreSearch: true });
           if (exact) return exact;
           return new Response(
             '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>onlinekhataapp Offline</title></head><body style="font-family:sans-serif;text-align:center;padding:48px;background:#f3f3ec;color:#10201d"><h2>Offline Mode</h2><p>This page has not been saved for offline use yet. Please connect to the internet once to open and cache it.</p><a href="/shop" style="display:inline-block;margin-right:8px;padding:10px 20px;border-radius:10px;background:#0f6960;color:#fff;font-weight:700;text-decoration:none">Go to Shop Register</a><button onclick="location.reload()" style="padding:10px 20px;border-radius:10px;border:1px solid #0f6960;background:#fff;color:#0f6960;font-weight:700;cursor:pointer">Retry</button></body></html>',

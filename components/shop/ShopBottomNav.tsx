@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Leaf,
 } from 'lucide-react';
+import { isShopRouteCachedOffline } from '@/lib/offline-sync';
 import type { Lang } from './lang';
 
 export type ShopNavKey =
@@ -22,10 +23,12 @@ export function ShopBottomNav({
   active,
   supportShopId,
   lang = 'en',
+  onReportsOfflineFallback,
 }: {
   active: ShopNavKey;
   supportShopId?: string | null;
   lang?: Lang;
+  onReportsOfflineFallback?: () => void;
 }) {
   const isUr = lang === 'ur';
   const qs = supportShopId
@@ -104,6 +107,21 @@ export function ShopBottomNav({
               >
                 <Link
                   href={item.href}
+                  onClick={
+                    item.key === 'reports' && onReportsOfflineFallback
+                      ? async (e) => {
+                          if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                            e.preventDefault();
+                            const cached = await isShopRouteCachedOffline('/shop/reports');
+                            if (cached) {
+                              window.location.assign(item.href);
+                            } else {
+                              onReportsOfflineFallback();
+                            }
+                          }
+                        }
+                      : undefined
+                  }
                   className={`flex items-center gap-3 w-full px-3 py-2 rounded-xl border transition-all group ${
                     isActive
                       ? item.activeRing
