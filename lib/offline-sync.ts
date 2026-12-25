@@ -58,6 +58,121 @@ function getTodayPktIso(): string {
   return `${y}-${m}-${d}`;
 }
 
+export const OFFLINE_DATA_CHANGED_EVENT = 'shop-offline-data-changed';
+
+export interface OfflineDataChangedDetail {
+  shopId: string;
+  date: string;
+}
+
+export function emitOfflineDataChanged(shopId: string, date: string) {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent<OfflineDataChangedDetail>(OFFLINE_DATA_CHANGED_EVENT, {
+      detail: { shopId, date },
+    })
+  );
+}
+
+async function fetchWithTimeout(
+  input: string,
+  init: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, {
+      ...init,
+      signal: controller.signal,
+    });
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export async function safeSeedRegisterCacheFromSSR(
+  shopId: string,
+  date: string,
+  ssrData: RegisterResponse
+): Promise<'seeded' | 'use-offline'> {
+  if (typeof window === 'undefined') return 'seeded';
+  const pendingCount = await countSyncQueueForShop(shopId).catch(() => 0);
+  if (!navigator.onLine || pendingCount > 0) {
+    // NEVER overwrite newer offline data with stale SW-cached HTML SSR props!
+    return 'use-offline';
+  }
+  await putRegisterCache(shopId, date, ssrData, { isOnlineSnapshot: true }).catch(() => {});
+  return 'seeded';
+}
+
+const warmedShops = new Set<string>();
+
+export async function warmOfflineCaches(shopId: string, todayIso: string): Promise<void> {
+  if (typeof window === 'undefined' || !navigator.onLine || warmedShops.has(shopId)) return;
+  warmedShops.add(shopId);
+
+  // 1. Ask Service Worker to pre-cache exact HTML shells for Shop Panel & Daily Reports
+  try {
+    const routes = ['/shop', '/shop/reports'];
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+      reg?.active?.postMessage({ type: 'WARM_SHOP_ROUTES', routes });
+      navigator.serviceWorker.controller?.postMessage({ type: 'WARM_SHOP_ROUTES', routes });
+    }
+  } catch {
+    // ignore
+  }
+
+  // 2. Quietly warm default 30-day report & month/year overview into IndexedDB (only when online)
+  try {
+    const toDate = new Date(`${todayIso}T00:00:00Z`);
+    const fromDate = new Date(toDate);
+    fromDate.setUTCDate(fromDate.getUTCDate() - 29);
+    const fromIso = fromDate.toISOString().slice(0, 10);
+    const tq = `tenantId=${encodeURIComponent(shopId)}`;
+
+    const urls: Array<{
+      store: 'reportsCache' | 'overviewCache';
+      key: string;
+      url: string;
+    }> = [
+      {
+        store: 'reportsCache',
+        key: `${shopId}:${fromIso}:${todayIso}`,
+        url: `/api/shop/reports?${tq}&from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(todayIso)}`,
+      },
+      {
+        store: 'overviewCache',
+        key: `${shopId}:month:${todayIso}`,
+        url: `/api/shop/sales-overview?${tq}&date=${encodeURIComponent(todayIso)}&period=month`,
+      },
+      {
+        store: 'overviewCache',
+        key: `${shopId}:year:${todayIso}`,
+        url: `/api/shop/sales-overview?${tq}&date=${encodeURIComponent(todayIso)}&period=year`,
+      },
+    ];
+
+    await Promise.all(
+      urls.map(async (item) => {
+        if (!navigator.onLine) return;
+        const res = await fetchWithTimeout(
+          item.url,
+          { cache: 'no-store', headers: { 'x-expected-tenant-id': shopId } },
+          6000
+        ).catch(() => null);
+        if (res && res.ok) {
+          const json = await res.json().catch(() => null);
+          if (json) await putGenericCache(item.store, shopId, item.key, json).catch(() => {});
+        }
+      })
+    );
+  } catch {
+    warmedShops.delete(shopId);
+  }
+}
+
 export function emitOfflineStatus(
   shopId: string,
   partial: Partial<Omit<OfflineStatusEvent, 'shopId'>>
@@ -93,10 +208,11 @@ function jsonResponse(payload: unknown, status = 200): Response {
 }
 
 function recalculateRegister(reg: RegisterResponse): RegisterResponse {
-  const todayPurchase = round2(reg.rows.reduce((s, r) => s + r.totalCost - (r.soldQty > 0 ? 0 : 0), 0));
-  // Preserve exact purchase vs sale cost separation cleanly via row math
+  // Match server shop-register-service.ts EXACTLY:
+  // When purchasedQty > 0, row.totalCost is the sum of day purchase costs.
+  // When purchasedQty === 0 && soldQty > 0, row.totalCost is the sum of day sale costs.
   const purchaseTotal = round2(
-    reg.rows.reduce((s, r) => s + round2(r.purchasedQty * r.purchaseRate), 0)
+    reg.rows.reduce((s, r) => s + (r.purchasedQty > 0 ? r.totalCost : 0), 0)
   );
   const productSale = round2(reg.rows.reduce((s, r) => s + r.totalSelling, 0));
   const udhaarSales = round2(reg.rows.reduce((s, r) => s + (r.udhaarAmount ?? 0), 0));
@@ -156,7 +272,6 @@ function recalculateRegister(reg: RegisterResponse): RegisterResponse {
   );
 
   const soldTodayAll = round2(productSale + udhaarSales);
-  void todayPurchase;
 
   return {
     ...reg,
@@ -270,11 +385,43 @@ async function getOrSynthesizeRegister(
 
 async function syncProductAcrossCachedDates(
   shopId: string,
+  excludeDate: string | null,
   updater: (reg: RegisterResponse) => RegisterResponse
 ): Promise<void> {
   const all = await getAllRegisterCacheForShop(shopId);
   await Promise.all(
-    all.map((entry) => putRegisterCache(shopId, entry.date, updater(structuredClone(entry.data))))
+    all
+      .filter((entry) => entry.date !== excludeDate)
+      .map((entry) => putRegisterCache(shopId, entry.date, updater(structuredClone(entry.data))))
+  );
+}
+
+async function syncWeeklySummaryPointAcrossDates(
+  shopId: string,
+  mutatedReg: RegisterResponse
+): Promise<void> {
+  const all = await getAllRegisterCacheForShop(shopId);
+  await Promise.all(
+    all
+      .filter(
+        (entry) =>
+          entry.date !== mutatedReg.date &&
+          entry.data.weeklySummary.some((w) => w.date === mutatedReg.date)
+      )
+      .map((entry) => {
+        const copy = structuredClone(entry.data);
+        copy.weeklySummary = copy.weeklySummary.map((w) =>
+          w.date === mutatedReg.date
+            ? {
+                ...w,
+                purchase: mutatedReg.kpis.todayPurchase,
+                sale: mutatedReg.kpis.todaySale,
+                profit: mutatedReg.kpis.todayProfit,
+              }
+            : w
+        );
+        return putRegisterCache(shopId, entry.date, copy);
+      })
   );
 }
 
@@ -341,13 +488,16 @@ async function handleOfflineMutation(
     const existingRow = nextReg.rows.find((r) => r.productId === tempId);
     const marginPct = purchaseRate > 0 ? round2(((sellingRate - purchaseRate) / purchaseRate) * 100) : 0;
     if (existingRow) {
+      const hadPurchase = existingRow.purchasedQty > 0;
       existingRow.nameEn = nameEn;
       existingRow.nameUr = updatedProduct.nameUr;
       existingRow.unit = unit;
       existingRow.purchaseRate = round2(purchaseRate);
       existingRow.sellingRate = round2(sellingRate);
       existingRow.purchasedQty = round2(existingRow.purchasedQty + purchaseQty);
-      existingRow.totalCost = round2(existingRow.totalCost + purchaseQty * purchaseRate);
+      existingRow.totalCost = hadPurchase
+        ? round2(existingRow.totalCost + purchaseQty * purchaseRate)
+        : round2(purchaseQty * purchaseRate);
       existingRow.currentStock = newStock;
       existingRow.lowStockAlert = lowStockAlert;
       existingRow.marginPct = marginPct;
@@ -373,7 +523,23 @@ async function handleOfflineMutation(
       });
     }
 
-    await putRegisterCache(shopId, dateParam, recalculateRegister(nextReg));
+    const updatedReg = recalculateRegister(nextReg);
+    await putRegisterCache(shopId, dateParam, updatedReg);
+    await syncProductAcrossCachedDates(shopId, dateParam, (r) => {
+      if (existing) {
+        r.allProducts = r.allProducts.map((p) => (p.id === existing.id ? updatedProduct : p));
+      } else {
+        r.allProducts.push(updatedProduct);
+      }
+      const otherRow = r.rows.find((x) => x.productId === tempId);
+      if (otherRow) {
+        otherRow.currentStock = newStock;
+        otherRow.purchaseRate = updatedProduct.purchaseRate;
+        otherRow.sellingRate = updatedProduct.sellingRate;
+      }
+      return recalculateRegister(r);
+    });
+    await syncWeeklySummaryPointAcrossDates(shopId, updatedReg);
     await enqueueSyncItem({
       shopId,
       method: 'POST',
@@ -386,6 +552,7 @@ async function handleOfflineMutation(
       retries: 0,
     });
     await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
 
     return jsonResponse({ ok: true, offline: true, tenantId: shopId, product: updatedProduct }, 201);
   }
@@ -448,13 +615,38 @@ async function handleOfflineMutation(
       if (stockAction === 'add' && stockChangeQty > 0) {
         row.purchasedQty = round2(row.purchasedQty + stockChangeQty);
       }
-      row.totalCost = round2(row.purchasedQty * purchaseRate);
-      row.totalSelling = round2(row.soldQty * sellingRate);
-      row.profit = round2(row.totalSelling - row.soldQty * purchaseRate);
+      const cashSoldQty = Math.max(0, round2(row.soldQty - (row.udhaarQty ?? 0)));
+      row.totalCost =
+        row.purchasedQty > 0
+          ? round2(row.purchasedQty * purchaseRate)
+          : round2(row.soldQty * purchaseRate);
+      row.totalSelling = round2(cashSoldQty * sellingRate);
+      row.profit = round2(row.totalSelling - cashSoldQty * purchaseRate);
+      if ((row.udhaarQty ?? 0) > 0) {
+        row.udhaarAmount = round2((row.udhaarQty ?? 0) * sellingRate);
+      }
       row.marginPct = purchaseRate > 0 ? round2(((sellingRate - purchaseRate) / purchaseRate) * 100) : 0;
     }
 
-    await putRegisterCache(shopId, dateParam, recalculateRegister(nextReg));
+    const updatedReg = recalculateRegister(nextReg);
+    await putRegisterCache(shopId, dateParam, updatedReg);
+    await syncProductAcrossCachedDates(shopId, dateParam, (r) => {
+      r.allProducts = r.allProducts.map((p) =>
+        p.id === productId
+          ? { ...p, nameEn, nameUr, unit, purchaseRate: round2(purchaseRate), sellingRate: round2(sellingRate), currentStock: finalStock, lowStockAlert }
+          : p
+      );
+      const otherRow = r.rows.find((x) => x.productId === productId);
+      if (otherRow) {
+        otherRow.nameEn = nameEn;
+        otherRow.nameUr = nameUr;
+        otherRow.unit = unit;
+        otherRow.currentStock = finalStock;
+        otherRow.lowStockAlert = lowStockAlert;
+      }
+      return recalculateRegister(r);
+    });
+    await syncWeeklySummaryPointAcrossDates(shopId, updatedReg);
     await enqueueSyncItem({
       shopId,
       method: 'PATCH',
@@ -465,6 +657,7 @@ async function handleOfflineMutation(
       retries: 0,
     });
     await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
 
     return jsonResponse({ ok: true, offline: true, tenantId: shopId, currentStock: finalStock });
   }
@@ -488,15 +681,19 @@ async function handleOfflineMutation(
       deletedScope = 'product';
       nextReg.allProducts = nextReg.allProducts.filter((p) => p.id !== productId);
       nextReg.rows = nextReg.rows.filter((r) => r.productId !== productId);
-      await syncProductAcrossCachedDates(shopId, (r) => {
+      const updatedReg = recalculateRegister(nextReg);
+      await putRegisterCache(shopId, dateParam, updatedReg);
+      await syncProductAcrossCachedDates(shopId, dateParam, (r) => {
         r.allProducts = r.allProducts.filter((p) => p.id !== productId);
         r.rows = r.rows.filter((x) => x.productId !== productId);
         return recalculateRegister(r);
       });
+      await syncWeeklySummaryPointAcrossDates(shopId, updatedReg);
     } else {
       const row = nextReg.rows.find((r) => r.productId === productId);
+      let adjStock = existing.currentStock;
       if (row) {
-        const adjStock = Math.max(0, round2(existing.currentStock - row.purchasedQty + row.soldQty));
+        adjStock = Math.max(0, round2(existing.currentStock - row.purchasedQty + row.soldQty));
         row.purchasedQty = 0;
         row.soldQty = 0;
         row.totalCost = 0;
@@ -509,7 +706,17 @@ async function handleOfflineMutation(
           p.id === productId ? { ...p, currentStock: adjStock } : p
         );
       }
-      await putRegisterCache(shopId, dateParam, recalculateRegister(nextReg));
+      const updatedReg = recalculateRegister(nextReg);
+      await putRegisterCache(shopId, dateParam, updatedReg);
+      await syncProductAcrossCachedDates(shopId, dateParam, (r) => {
+        r.allProducts = r.allProducts.map((p) =>
+          p.id === productId ? { ...p, currentStock: adjStock } : p
+        );
+        const otherRow = r.rows.find((x) => x.productId === productId);
+        if (otherRow) otherRow.currentStock = adjStock;
+        return recalculateRegister(r);
+      });
+      await syncWeeklySummaryPointAcrossDates(shopId, updatedReg);
     }
 
     await enqueueSyncItem({
@@ -522,6 +729,7 @@ async function handleOfflineMutation(
       retries: 0,
     });
     await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
 
     return jsonResponse({ ok: true, offline: true, tenantId: shopId, deletedScope });
   }
@@ -605,7 +813,14 @@ async function handleOfflineMutation(
     row.soldQty = round2(row.soldQty + quantity);
     row.currentStock = newStock;
     row.sellingRate = round2(sellingRate);
-    row.totalCost = round2(row.totalCost + totalCost);
+    // Match server shop-register-service.ts: keep row.totalCost as purchase cost if purchased today
+    if (row.purchasedQty === 0) {
+      row.totalCost = round2(row.totalCost + totalCost);
+    }
+    row.marginPct =
+      row.purchaseRate > 0
+        ? round2(((row.sellingRate - row.purchaseRate) / row.purchaseRate) * 100)
+        : 0;
     if (isCredit) {
       row.udhaarQty = round2((row.udhaarQty ?? 0) + quantity);
       row.udhaarAmount = round2((row.udhaarAmount ?? 0) + totalSelling);
@@ -614,7 +829,17 @@ async function handleOfflineMutation(
       row.profit = round2(row.profit + profit);
     }
 
-    await putRegisterCache(shopId, dateParam, recalculateRegister(nextReg));
+    const updatedReg = recalculateRegister(nextReg);
+    await putRegisterCache(shopId, dateParam, updatedReg);
+    await syncProductAcrossCachedDates(shopId, dateParam, (r) => {
+      r.allProducts = r.allProducts.map((p) =>
+        p.id === productId ? { ...p, currentStock: newStock, sellingRate: round2(sellingRate) } : p
+      );
+      const otherRow = r.rows.find((x) => x.productId === productId);
+      if (otherRow) otherRow.currentStock = newStock;
+      return recalculateRegister(r);
+    });
+    await syncWeeklySummaryPointAcrossDates(shopId, updatedReg);
     await enqueueSyncItem({
       shopId,
       method: 'POST',
@@ -625,8 +850,27 @@ async function handleOfflineMutation(
       retries: 0,
     });
     await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
 
-    return jsonResponse({ ok: true, offline: true, tenantId: shopId, isCredit }, 201);
+    return jsonResponse(
+      {
+        ok: true,
+        offline: true,
+        tenantId: shopId,
+        isCredit,
+        sale: {
+          productId,
+          nameEn: product.nameEn,
+          nameUr: product.nameUr,
+          unit: product.unit,
+          quantity,
+          sellingRate: round2(sellingRate),
+          totalSelling,
+          currentStock: newStock,
+        },
+      },
+      201
+    );
   }
 
   // 5. RECORD PURCHASE / RESTOCK: POST /api/shop/purchases
@@ -678,13 +922,31 @@ async function handleOfflineMutation(
       };
       nextReg.rows.push(row);
     }
+    const hadPurchase = row.purchasedQty > 0;
     row.purchasedQty = round2(row.purchasedQty + quantity);
     row.purchaseRate = round2(purchaseRate);
     row.sellingRate = round2(sellingRate);
-    row.totalCost = round2(row.totalCost + quantity * purchaseRate);
+    // Match server: once a row has purchases today, row.totalCost represents purchase cost
+    row.totalCost = hadPurchase
+      ? round2(row.totalCost + quantity * purchaseRate)
+      : round2(quantity * purchaseRate);
     row.currentStock = newStock;
+    row.marginPct =
+      purchaseRate > 0 ? round2(((sellingRate - purchaseRate) / purchaseRate) * 100) : 0;
 
-    await putRegisterCache(shopId, dateParam, recalculateRegister(nextReg));
+    const updatedReg = recalculateRegister(nextReg);
+    await putRegisterCache(shopId, dateParam, updatedReg);
+    await syncProductAcrossCachedDates(shopId, dateParam, (r) => {
+      r.allProducts = r.allProducts.map((p) =>
+        p.id === productId
+          ? { ...p, currentStock: newStock, purchaseRate: round2(purchaseRate), sellingRate: round2(sellingRate) }
+          : p
+      );
+      const otherRow = r.rows.find((x) => x.productId === productId);
+      if (otherRow) otherRow.currentStock = newStock;
+      return recalculateRegister(r);
+    });
+    await syncWeeklySummaryPointAcrossDates(shopId, updatedReg);
     await enqueueSyncItem({
       shopId,
       method: 'POST',
@@ -695,6 +957,7 @@ async function handleOfflineMutation(
       retries: 0,
     });
     await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
 
     return jsonResponse({ ok: true, offline: true, tenantId: shopId }, 201);
   }
@@ -730,6 +993,7 @@ async function handleOfflineMutation(
       retries: 0,
     });
     await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
 
     return jsonResponse(
       { ok: true, offline: true, tenantId: shopId, expense: { id: tempId, title, amount: round2(amount) } },
@@ -762,6 +1026,7 @@ async function handleOfflineMutation(
       retries: 0,
     });
     await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
 
     return jsonResponse({ ok: true, offline: true, tenantId: shopId });
   }
@@ -769,33 +1034,67 @@ async function handleOfflineMutation(
   return null;
 }
 
+interface OverviewPoint {
+  key: string;
+  label: string;
+  sales: number;
+  profit: number;
+}
+
+interface OverviewPayload {
+  period: 'week' | 'month' | 'year';
+  points: OverviewPoint[];
+  offline?: boolean;
+}
+
 async function computeOfflineOverview(
   shopId: string,
   period: 'week' | 'month' | 'year',
   anchorIso: string
-) {
-  const cached = await getGenericCache('overviewCache', `${shopId}:${period}:${anchorIso}`);
-  if (cached) return cached;
-
-  const all = await getAllRegisterCacheForShop(shopId);
-  const byDate = new Map(all.map((e) => [e.date, e.data]));
+): Promise<OverviewPayload> {
+  const [cached, all] = await Promise.all([
+    getGenericCache<OverviewPayload>('overviewCache', `${shopId}:${period}:${anchorIso}`),
+    getAllRegisterCacheForShop(shopId),
+  ]);
+  const byDate = new Map(all.map((e) => [e.date, e]));
   const anchor = new Date(`${anchorIso}T00:00:00Z`);
+
+  // Helper: compute exact delta (live - onlineBaseline) for a cached register date
+  const deltaFor = (entry: (typeof all)[number]) => {
+    const baseSale = entry.onlineBaseline?.sale ?? 0;
+    const baseProfit = entry.onlineBaseline?.grossProfit ?? 0;
+    return {
+      sales: round2(entry.data.kpis.todaySale - baseSale),
+      profit: round2(entry.data.kpis.todayProfit - baseProfit),
+    };
+  };
 
   if (period === 'week') {
     const dow = anchor.getUTCDay();
     const diffToMon = dow === 0 ? -6 : 1 - dow;
     const start = new Date(anchor);
     start.setUTCDate(start.getUTCDate() + diffToMon);
+    const cachedByKey = new Map((cached?.points ?? []).map((p) => [p.key, p]));
+
     const points = Array.from({ length: 7 }).map((_, i) => {
       const d = new Date(start);
       d.setUTCDate(start.getUTCDate() + i);
       const iso = d.toISOString().slice(0, 10);
-      const reg = byDate.get(iso);
+      const entry = byDate.get(iso);
+      if (entry) {
+        return {
+          key: iso,
+          label: DAY_NAMES[d.getUTCDay()],
+          sales: round2(entry.data.kpis.todaySale),
+          profit: round2(entry.data.kpis.todayProfit),
+        };
+      }
+      const prev = cachedByKey.get(iso);
       return {
         key: iso,
         label: DAY_NAMES[d.getUTCDay()],
-        sales: reg?.kpis.todaySale ?? 0,
-        profit: reg?.kpis.todayProfit ?? 0,
+        sales: round2(prev?.sales ?? 0),
+        profit: round2(prev?.profit ?? 0),
       };
     });
     return { period, points, offline: true };
@@ -812,7 +1111,28 @@ async function computeOfflineOverview(
       { from: 19, to: 24, label: '19–24' },
       { from: 25, to: daysInMonth, label: `25–${daysInMonth}` },
     ];
+    const cachedByKey = new Map((cached?.points ?? []).map((p) => [p.key, p]));
+
     const points = buckets.map((b) => {
+      const key = `${year}-${month + 1}-${b.label}`;
+      if (cachedByKey.has(key)) {
+        const base = cachedByKey.get(key)!;
+        let sales = base.sales;
+        let profit = base.profit;
+        for (const e of all) {
+          const dt = new Date(`${e.date}T00:00:00Z`);
+          if (dt.getUTCFullYear() === year && dt.getUTCMonth() === month) {
+            const day = dt.getUTCDate();
+            if (day >= b.from && day <= b.to) {
+              const d = deltaFor(e);
+              sales += d.sales;
+              profit += d.profit;
+            }
+          }
+        }
+        return { key, label: b.label, sales: round2(sales), profit: round2(profit) };
+      }
+
       let sales = 0;
       let profit = 0;
       for (const e of all) {
@@ -825,18 +1145,30 @@ async function computeOfflineOverview(
           }
         }
       }
-      return {
-        key: `${year}-${month + 1}-${b.label}`,
-        label: b.label,
-        sales: round2(sales),
-        profit: round2(profit),
-      };
+      return { key, label: b.label, sales: round2(sales), profit: round2(profit) };
     });
     return { period, points, offline: true };
   }
 
   const year = anchor.getUTCFullYear();
+  const cachedByKey = new Map((cached?.points ?? []).map((p) => [p.key, p]));
   const points = MONTH_NAMES.map((label, mIdx) => {
+    const key = `${year}-${mIdx + 1}`;
+    if (cachedByKey.has(key)) {
+      const base = cachedByKey.get(key)!;
+      let sales = base.sales;
+      let profit = base.profit;
+      for (const e of all) {
+        const dt = new Date(`${e.date}T00:00:00Z`);
+        if (dt.getUTCFullYear() === year && dt.getUTCMonth() === mIdx) {
+          const d = deltaFor(e);
+          sales += d.sales;
+          profit += d.profit;
+        }
+      }
+      return { key, label, sales: round2(sales), profit: round2(profit) };
+    }
+
     let sales = 0;
     let profit = 0;
     for (const e of all) {
@@ -846,9 +1178,37 @@ async function computeOfflineOverview(
         profit += e.data.kpis.todayProfit;
       }
     }
-    return { key: `${year}-${mIdx + 1}`, label, sales: round2(sales), profit: round2(profit) };
+    return { key, label, sales: round2(sales), profit: round2(profit) };
   });
   return { period, points, offline: true };
+}
+
+interface ReportDailyRow {
+  date: string;
+  purchase: number;
+  sale: number;
+  grossProfit: number;
+  expenses: number;
+  netProfit: number;
+}
+
+interface CachedReportPayload {
+  tenantId?: string;
+  from?: string;
+  to?: string;
+  totals?: ReportDailyRow;
+  dailyRows?: ReportDailyRow[];
+  snapshot?: {
+    productCount: number;
+    stockCostValue: number;
+    stockSellingValue: number;
+    potentialStockProfit: number;
+    potentialStockMarginPct: number;
+    vendorCount: number;
+    totalVendorPayable: number;
+    customerCount: number;
+    totalCustomerReceivable: number;
+  };
 }
 
 async function computeOfflineReport(
@@ -856,25 +1216,46 @@ async function computeOfflineReport(
   fromIso: string,
   toIso: string
 ) {
-  const cached = await getGenericCache<Record<string, unknown>>(
-    'reportsCache',
-    `${shopId}:${fromIso}:${toIso}`
+  const [cached, all] = await Promise.all([
+    getGenericCache<CachedReportPayload>('reportsCache', `${shopId}:${fromIso}:${toIso}`),
+    getAllRegisterCacheForShop(shopId),
+  ]);
+
+  // Start with cached baseline rows (if any) and ALWAYS overlay live registerCache rows
+  const rowMap = new Map<string, ReportDailyRow>();
+  if (cached?.dailyRows) {
+    for (const r of cached.dailyRows) {
+      if (r.date >= fromIso && r.date <= toIso) {
+        rowMap.set(r.date, { ...r });
+      }
+    }
+  }
+
+  for (const e of all) {
+    if (e.date >= fromIso && e.date <= toIso) {
+      const liveRow: ReportDailyRow = {
+        date: e.date,
+        purchase: round2(e.data.kpis.todayPurchase),
+        sale: round2(e.data.kpis.todaySale),
+        grossProfit: round2(e.data.kpis.todayProfit),
+        expenses: round2(e.data.todayDetails.otherExpenses),
+        netProfit: round2(e.data.todayDetails.netProfit),
+      };
+      const hasActivity =
+        liveRow.purchase > 0 ||
+        liveRow.sale > 0 ||
+        liveRow.grossProfit !== 0 ||
+        liveRow.expenses > 0 ||
+        rowMap.has(e.date);
+      if (hasActivity) {
+        rowMap.set(e.date, liveRow);
+      }
+    }
+  }
+
+  const dailyRows = Array.from(rowMap.values()).sort((a, b) =>
+    b.date.localeCompare(a.date)
   );
-  if (cached) return { ...cached, offline: true };
-
-  const all = await getAllRegisterCacheForShop(shopId);
-  const inRange = all
-    .filter((e) => e.date >= fromIso && e.date <= toIso)
-    .sort((a, b) => b.date.localeCompare(a.date));
-
-  const dailyRows = inRange.map((e) => ({
-    date: e.date,
-    purchase: e.data.kpis.todayPurchase,
-    sale: e.data.kpis.todaySale,
-    grossProfit: e.data.kpis.todayProfit,
-    expenses: e.data.todayDetails.otherExpenses,
-    netProfit: e.data.todayDetails.netProfit,
-  }));
 
   const totals = dailyRows.reduce(
     (acc, r) => ({
@@ -887,7 +1268,10 @@ async function computeOfflineReport(
     { purchase: 0, sale: 0, grossProfit: 0, expenses: 0, netProfit: 0 }
   );
 
-  const latest = all.sort((a, b) => b.updatedAt - a.updatedAt)[0]?.data;
+  // ALWAYS take live stock snapshot from most recently updated registerCache entry
+  const latest = [...all].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.data;
+  const cachedSnap = cached?.snapshot;
+
   return {
     tenantId: shopId,
     from: fromIso,
@@ -896,15 +1280,17 @@ async function computeOfflineReport(
     dailyRows,
     offline: true,
     snapshot: {
-      productCount: latest?.allProducts.length ?? 0,
-      stockCostValue: latest?.kpis.totalStockPurchaseValue ?? 0,
-      stockSellingValue: latest?.kpis.totalStockValue ?? 0,
-      potentialStockProfit: latest?.kpis.potentialStockProfit ?? 0,
-      potentialStockMarginPct: latest?.kpis.potentialStockMargin ?? 0,
-      vendorCount: 0,
-      totalVendorPayable: 0,
-      customerCount: 0,
-      totalCustomerReceivable: 0,
+      productCount: latest?.allProducts.length ?? cachedSnap?.productCount ?? 0,
+      stockCostValue: latest?.kpis.totalStockPurchaseValue ?? cachedSnap?.stockCostValue ?? 0,
+      stockSellingValue: latest?.kpis.totalStockValue ?? cachedSnap?.stockSellingValue ?? 0,
+      potentialStockProfit:
+        latest?.kpis.potentialStockProfit ?? cachedSnap?.potentialStockProfit ?? 0,
+      potentialStockMarginPct:
+        latest?.kpis.potentialStockMargin ?? cachedSnap?.potentialStockMarginPct ?? 0,
+      vendorCount: cachedSnap?.vendorCount ?? 0,
+      totalVendorPayable: cachedSnap?.totalVendorPayable ?? 0,
+      customerCount: cachedSnap?.customerCount ?? 0,
+      totalCustomerReceivable: cachedSnap?.totalCustomerReceivable ?? 0,
     },
   };
 }
@@ -1127,11 +1513,20 @@ export async function offlineAwareShopFetch(
     }
 
     try {
-      const response = await fetch(input, {
-        ...init,
-        cache: 'no-store',
-        headers,
-      });
+      const response = await fetchWithTimeout(
+        input,
+        {
+          ...init,
+          cache: 'no-store',
+          headers,
+        },
+        method === 'GET' ? 6000 : 8000
+      );
+
+      if (response.status >= 502) {
+        // Bad gateway / proxy offline — treat as unreachable and fall through to offline engine
+        throw new Error(`Upstream offline (${response.status})`);
+      }
 
       if (response.status === 403) {
         const errClone = await response.clone().json().catch(() => ({}));
@@ -1157,14 +1552,15 @@ export async function offlineAwareShopFetch(
       // Cache successful GET responses for instant offline access later
       if (response.ok && method === 'GET') {
         if (pathname === '/api/shop/register') {
-          const clone = response.clone();
-          clone.json().then((json: RegisterResponse) => {
+          const pendingNow = await countSyncQueueForShop(expectedTenantId).catch(() => 0);
+          if (pendingNow === 0) {
+            const json = (await response.clone().json().catch(() => null)) as RegisterResponse | null;
             if (json?.date && json?.shop?.id) {
-              putRegisterCache(expectedTenantId, json.date, json).catch(() => {});
+              await putRegisterCache(expectedTenantId, json.date, json, { isOnlineSnapshot: true }).catch(() => {});
               lastSyncedAtMap.set(expectedTenantId, Date.now());
-              refreshOfflineStatus(expectedTenantId);
+              await refreshOfflineStatus(expectedTenantId);
             }
-          }).catch(() => {});
+          }
         } else if (pathname === '/api/shop/sales-overview') {
           const period = url.searchParams.get('period') || 'week';
           const date = url.searchParams.get('date') || getTodayPktIso();
@@ -1182,7 +1578,7 @@ export async function offlineAwareShopFetch(
 
       return response;
     } catch {
-      // Network dropped mid-request — gracefully fall through to offline engine below!
+      // Network dropped mid-request or timed out — gracefully fall through to offline engine below!
     }
   }
 

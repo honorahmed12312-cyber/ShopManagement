@@ -15,12 +15,17 @@ import {
   Wallet,
 } from 'lucide-react';
 import { shopFetch } from '@/lib/shop-client-fetch';
+import { OFFLINE_DATA_CHANGED_EVENT } from '@/lib/offline-sync';
 import { formatNum } from '@/lib/format';
 import type { Lang } from './lang';
 import type { ShopInfo } from './types';
 import { ShopSubHeader } from './ShopSubHeader';
 import { ShopBottomNav } from './ShopBottomNav';
-import { ThermalReportReceipt, triggerThermalPrint } from './ThermalReceipt';
+import {
+  ThermalReportReceipt,
+  applyThermalWidthAttr,
+  triggerThermalPrint,
+} from './ThermalReceipt';
 
 interface DailyReportRow {
   date: string;
@@ -34,6 +39,7 @@ interface DailyReportRow {
 interface ReportData {
   from: string;
   to: string;
+  offline?: boolean;
   totals: {
     purchase: number;
     sale: number;
@@ -86,7 +92,8 @@ export function ReportsPageClient({
   useEffect(() => {
     const saved = window.localStorage.getItem('shop_lang');
     if (saved === 'en' || saved === 'ur') setLang(saved);
-  }, []);
+    applyThermalWidthAttr(shop.printFormat);
+  }, [shop.printFormat]);
 
   function toggleLang(next: Lang) {
     setLang(next);
@@ -115,6 +122,23 @@ export function ReportsPageClient({
   useEffect(() => {
     loadReport(from, to);
   }, [from, to, loadReport]);
+
+  useEffect(() => {
+    const reload = () => loadReport(from, to);
+    const onOfflineChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ shopId?: string }>).detail;
+      if (!detail || detail.shopId !== tenantId) return;
+      reload();
+    };
+    window.addEventListener(OFFLINE_DATA_CHANGED_EVENT, onOfflineChanged);
+    window.addEventListener('online', reload);
+    window.addEventListener('offline', reload);
+    return () => {
+      window.removeEventListener(OFFLINE_DATA_CHANGED_EVENT, onOfflineChanged);
+      window.removeEventListener('online', reload);
+      window.removeEventListener('offline', reload);
+    };
+  }, [tenantId, from, to, loadReport]);
 
   function applyPreset(days: number) {
     setFrom(shiftDate(todayIso, -(days - 1)));
@@ -151,6 +175,7 @@ export function ReportsPageClient({
           isSuperAdminSupport={isSuperAdminSupport}
           lang={lang}
           onToggleLang={toggleLang}
+          onSynced={() => loadReport(from, to)}
           rightSlot={
             <button
               type="button"
@@ -323,10 +348,17 @@ export function ReportsPageClient({
 
           {/* Daily Breakdown Table */}
           <div className="glass-card rounded-2xl overflow-hidden">
-            <div className="glass-panel-head text-white px-4 py-2.5 text-xs font-bold flex items-center justify-between">
-              <span className={isUr ? 'font-urdu text-sm' : ''}>
-                {isUr ? 'تاریخ وار حساب کی تفصیل' : 'Day-by-Day Sales & Profit Report'}
-              </span>
+            <div className="glass-panel-head text-white px-4 py-2.5 text-xs font-bold flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className={isUr ? 'font-urdu text-sm' : ''}>
+                  {isUr ? 'تاریخ وار حساب کی تفصیل' : 'Day-by-Day Sales & Profit Report'}
+                </span>
+                {report?.offline && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-400 text-[#1a1400] text-[10px] font-extrabold">
+                    OFFLINE
+                  </span>
+                )}
+              </div>
               <span className="font-mono text-[11px]">
                 {from} → {to}
               </span>

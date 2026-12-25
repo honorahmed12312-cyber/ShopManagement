@@ -10,6 +10,13 @@ export interface RegisterCacheEntry {
   shopId: string;
   date: string;
   data: RegisterResponse;
+  onlineBaseline?: {
+    purchase: number;
+    sale: number;
+    grossProfit: number;
+    expenses: number;
+    netProfit: number;
+  } | null;
   updatedAt: number;
 }
 
@@ -122,16 +129,56 @@ function txDone(tx: IDBTransaction): Promise<void> {
 export async function putRegisterCache(
   shopId: string,
   date: string,
-  data: RegisterResponse
+  data: RegisterResponse,
+  options?: { isOnlineSnapshot?: boolean }
 ): Promise<void> {
   if (!isIndexedDbAvailable()) return;
   const db = await openOfflineDb();
+  const key = `${shopId}:${date}`;
+  const isOnline = options?.isOnlineSnapshot ?? false;
+
+  // Preserve existing onlineBaseline during offline mutations so overview/reports deltas stay exact
+  let onlineBaseline: RegisterCacheEntry['onlineBaseline'] = isOnline
+    ? {
+        purchase: data.kpis.todayPurchase,
+        sale: data.kpis.todaySale,
+        grossProfit: data.kpis.todayProfit,
+        expenses: data.todayDetails.otherExpenses,
+        netProfit: data.todayDetails.netProfit,
+      }
+    : undefined;
+
+  if (!isOnline) {
+    try {
+      const rtx = db.transaction('registerCache', 'readonly');
+      const prev = (await reqToPromise(
+        rtx.objectStore('registerCache').get(key)
+      )) as RegisterCacheEntry | undefined;
+      onlineBaseline = prev?.onlineBaseline ?? {
+        purchase: 0,
+        sale: 0,
+        grossProfit: 0,
+        expenses: 0,
+        netProfit: 0,
+      };
+    } catch {
+      onlineBaseline = {
+        purchase: 0,
+        sale: 0,
+        grossProfit: 0,
+        expenses: 0,
+        netProfit: 0,
+      };
+    }
+  }
+
   const tx = db.transaction('registerCache', 'readwrite');
   const entry: RegisterCacheEntry = {
-    key: `${shopId}:${date}`,
+    key,
     shopId,
     date,
     data,
+    onlineBaseline,
     updatedAt: Date.now(),
   };
   tx.objectStore('registerCache').put(entry);

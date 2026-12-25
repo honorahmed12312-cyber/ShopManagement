@@ -49,7 +49,11 @@ import {
   loadVisibleColumns,
   type VisibleColumns,
 } from './column-visibility';
-import { putRegisterCache } from '@/lib/offline-db';
+import {
+  OFFLINE_DATA_CHANGED_EVENT,
+  safeSeedRegisterCacheFromSSR,
+  warmOfflineCaches,
+} from '@/lib/offline-sync';
 import { SalesOverviewChart } from './SalesOverviewChart';
 import {
   AddItemModal,
@@ -198,11 +202,31 @@ export function ShopRegisterClient({
     return () => window.removeEventListener('afterprint', onAfterPrint);
   }, []);
 
-  // Prime IndexedDB cache immediately with SSR initialData & apply thermal paper width
+  // Safe IndexedDB cache seed: NEVER overwrite newer offline data with stale SW-cached HTML SSR props!
   useEffect(() => {
-    putRegisterCache(initialData.shop.id, initialData.date, initialData).catch(() => {});
     applyThermalWidthAttr(initialData.shop.printFormat);
-  }, [initialData]);
+    let cancelled = false;
+    safeSeedRegisterCacheFromSSR(initialData.shop.id, initialData.date, initialData).then(
+      async (status) => {
+        if (cancelled) return;
+        if (status === 'use-offline') {
+          const res = await shopFetch(
+            initialData.shop.id,
+            `/api/shop/register?tenantId=${encodeURIComponent(initialData.shop.id)}&date=${encodeURIComponent(initialData.date)}`
+          ).catch(() => null);
+          if (res && res.ok && !cancelled) {
+            const offlineJson: RegisterResponse = await res.json();
+            setData(offlineJson);
+          }
+        } else {
+          warmOfflineCaches(initialData.shop.id, todayIso);
+        }
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [initialData, todayIso]);
 
   const fetchRegister = useCallback(
     async (dateStr: string) => {
@@ -222,6 +246,19 @@ export function ShopRegisterClient({
     },
     [tenantQuery, tenantId]
   );
+
+  // Also refresh live view whenever offline mutations emit updates or user goes offline
+  useEffect(() => {
+    const onOfflineChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ shopId?: string; date?: string }>).detail;
+      if (!detail || detail.shopId !== tenantId) return;
+      if (!detail.date || detail.date === selectedDate) {
+        fetchRegister(selectedDate);
+      }
+    };
+    window.addEventListener(OFFLINE_DATA_CHANGED_EVENT, onOfflineChanged);
+    return () => window.removeEventListener(OFFLINE_DATA_CHANGED_EVENT, onOfflineChanged);
+  }, [tenantId, selectedDate, fetchRegister]);
 
   function handleDateChange(newDate: string) {
     if (!newDate) return;
@@ -1284,6 +1321,8 @@ export function ShopRegisterClient({
       {showSaleModal && (
         <QuickSaleModal
           shopId={tenantId}
+          shopName={data.shop.name}
+          shopSubtitle={data.shop.subtitle}
           products={data.allProducts}
           todayProductIds={data.rows.map((r) => r.productId)}
           date={selectedDate}
@@ -1294,16 +1333,28 @@ export function ShopRegisterClient({
           onClose={() => { setShowSaleModal(false); setSalePreSelectedId(null); }}
           onSaved={(meta) => {
             setSalePreSelectedId(null);
+            if (meta?.receipt) {
+              setCustomerReceipt(meta.receipt);
+            }
             if (meta?.isCredit) {
               showNotify(
                 lang === 'ur'
-                  ? 'ادھار فروخت کھاتے (Customers Directory) میں محفوظ ہو گئی — نام بعد میں شامل کر سکتے ہیں۔'
-                  : 'Udhaar sale saved to Khata (Customers Directory) — edit name anytime.'
+                  ? 'ادھار فروخت کھاتے (Customers Directory) میں محفوظ اور تھرمل سلپ پرنٹ تیار!'
+                  : 'Udhaar sale saved to Khata — printing thermal slip!'
               );
             } else {
-              showNotify(lang === 'ur' ? 'فروخت محفوظ ہو گئی۔' : 'Sale recorded.');
+              showNotify(
+                lang === 'ur'
+                  ? 'فروخت محفوظ ہو گئی — تھرمل رسید پرنٹ ہو رہی ہے!'
+                  : 'Sale recorded — printing thermal receipt!'
+              );
             }
             fetchRegister(selectedDate);
+            if (meta?.receipt) {
+              setTimeout(() => {
+                triggerThermalPrint(data.shop.printFormat);
+              }, 120);
+            }
           }}
         />
       )}

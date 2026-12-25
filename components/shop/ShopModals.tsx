@@ -27,6 +27,7 @@ import {
   saveVisibleColumns,
   type VisibleColumns,
 } from './column-visibility';
+import type { CustomerReceiptData } from './ThermalReceipt';
 import {
   SHOP_CATEGORY_PRESETS,
   getShopCategoryPreset,
@@ -767,6 +768,8 @@ export function EditProductModal({
 
 export function QuickSaleModal({
   shopId,
+  shopName = '',
+  shopSubtitle = '',
   products,
   todayProductIds,
   date,
@@ -778,6 +781,8 @@ export function QuickSaleModal({
   onSaved,
 }: {
   shopId: string;
+  shopName?: string;
+  shopSubtitle?: string;
   products: ProductItem[];
   todayProductIds: string[];
   date: string;
@@ -786,7 +791,7 @@ export function QuickSaleModal({
   preSelectedId?: string | null;
   lang?: Lang;
   onClose: () => void;
-  onSaved: (meta?: { isCredit?: boolean }) => Promise<void> | void;
+  onSaved: (meta?: { isCredit?: boolean; receipt?: CustomerReceiptData }) => Promise<void> | void;
 }) {
   const t = useShopText(lang);
   const availableProducts = products.filter((p) => p.currentStock > 0);
@@ -929,7 +934,41 @@ export function QuickSaleModal({
         setError(data.error || 'Failed to record sale');
         return;
       }
-      await onSaved({ isCredit: isUdhaarMode });
+      const now = new Date();
+      const dateTimeLabel = now.toLocaleString('en-PK', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      const receiptNo = `${now.getHours().toString().padStart(2, '0')}${now
+        .getMinutes()
+        .toString()
+        .padStart(2, '0')}-${Math.floor(100 + Math.random() * 900)}`;
+
+      const receipt: CustomerReceiptData = {
+        receiptNo,
+        shopName: shopName || 'onlinekhataapp',
+        shopSubtitle,
+        currency,
+        dateTimeLabel,
+        isCredit: isUdhaarMode,
+        note: isUdhaarMode ? udhaarNote.trim() || undefined : undefined,
+        items: [
+          {
+            nameEn: selected.nameEn,
+            nameUr: selected.nameUr,
+            unit: selected.unit,
+            quantity: qtyNum,
+            sellingRate: rateNum,
+            lineTotal: totalSale,
+          },
+        ],
+        grandTotal: totalSale,
+      };
+
+      await onSaved({ isCredit: isUdhaarMode, receipt });
       onClose();
     } catch {
       setError('Network error while saving sale.');
@@ -1312,9 +1351,11 @@ export function QuickSaleModal({
                   ? t.saving
                   : isUdhaarMode
                   ? t.isUr
-                    ? 'ادھار میں محفوظ کریں'
-                    : 'Save to Khata (Udhaar)'
-                  : t.saveSale}
+                    ? 'ادھار اور پرنٹ سلپ'
+                    : 'Khata & Print Slip'
+                  : t.isUr
+                  ? 'سیل اور پرنٹ رسید'
+                  : 'Sale & Print Receipt'}
               </span>
             </button>
           </div>

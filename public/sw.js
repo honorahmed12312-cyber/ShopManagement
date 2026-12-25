@@ -1,9 +1,10 @@
 /* onlinekhataapp — Offline-First Service Worker (Shop Panel ONLY) */
-const STATIC_CACHE = 'hisab-static-v5';
-const SHOP_SHELL_CACHE = 'hisab-shop-shell-v5';
+const STATIC_CACHE = 'hisab-static-v6';
+const SHOP_SHELL_CACHE = 'hisab-shop-shell-v6';
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'CLEAR_SHOP_CACHE') {
+  if (!event.data) return;
+  if (event.data.type === 'CLEAR_SHOP_CACHE') {
     event.waitUntil(
       caches
         .keys()
@@ -14,6 +15,27 @@ self.addEventListener('message', (event) => {
               .map((k) => caches.delete(k))
           )
         )
+    );
+    return;
+  }
+  if (event.data.type === 'WARM_SHOP_ROUTES' && Array.isArray(event.data.routes)) {
+    event.waitUntil(
+      caches.open(SHOP_SHELL_CACHE).then(async (cache) => {
+        for (const route of event.data.routes) {
+          if (typeof route !== 'string' || !isShopPage(route)) continue;
+          try {
+            const res = await fetch(route, {
+              credentials: 'include',
+              headers: { Accept: 'text/html' },
+            });
+            if (res && res.ok && !res.redirected) {
+              await cache.put(route, res.clone());
+            }
+          } catch {
+            // ignore warm errors when offline
+          }
+        }
+      })
     );
   }
 });
@@ -98,25 +120,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Shop Panel navigation (/shop, /shop/reports, etc.): Network-First with cached shell fallback
-  if (request.mode === 'navigate' && isShopPage(pathname)) {
+  // 2. Shop Panel HTML navigation (/shop, /shop/reports, etc.): Network-First with EXACT route cache fallback
+  const isRscRequest =
+    request.headers.get('rsc') === '1' ||
+    request.headers.get('next-router-state-tree') !== null ||
+    url.searchParams.has('_rsc');
+  const acceptsHtml = (request.headers.get('accept') || '').includes('text/html');
+
+  if (!isRscRequest && (request.mode === 'navigate' || acceptsHtml) && isShopPage(pathname)) {
     event.respondWith(
       caches.open(SHOP_SHELL_CACHE).then(async (cache) => {
         try {
           const fresh = await fetch(request);
+          // IMPORTANT: store under exact pathname ONLY so /shop/reports never overwrites /shop!
           if (fresh && fresh.ok && !fresh.redirected) {
             cache.put(pathname, fresh.clone());
-            cache.put('/shop', fresh.clone());
           }
           return fresh;
         } catch {
-          // Offline! Return exact cached route or /shop shell so React + IndexedDB boot smoothly
           const exact = await cache.match(pathname);
           if (exact) return exact;
-          const fallback = await cache.match('/shop');
-          if (fallback) return fallback;
           return new Response(
-            '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>onlinekhataapp Offline</title></head><body style="font-family:sans-serif;text-align:center;padding:48px;background:#f3f3ec;color:#10201d"><h2>Offline Mode</h2><p>Please connect to the internet once while logged into your shop so it can be cached for offline use.</p><button onclick="location.reload()" style="padding:10px 20px;border-radius:10px;border:0;background:#0f6960;color:#fff;font-weight:700;cursor:pointer">Retry</button></body></html>',
+            '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>onlinekhataapp Offline</title></head><body style="font-family:sans-serif;text-align:center;padding:48px;background:#f3f3ec;color:#10201d"><h2>Offline Mode</h2><p>This page has not been saved for offline use yet. Please connect to the internet once to open and cache it.</p><a href="/shop" style="display:inline-block;margin-right:8px;padding:10px 20px;border-radius:10px;background:#0f6960;color:#fff;font-weight:700;text-decoration:none">Go to Shop Register</a><button onclick="location.reload()" style="padding:10px 20px;border-radius:10px;border:1px solid #0f6960;background:#fff;color:#0f6960;font-weight:700;cursor:pointer">Retry</button></body></html>',
             { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
           );
         }

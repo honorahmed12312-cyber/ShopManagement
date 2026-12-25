@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart2, ChevronDown } from 'lucide-react';
 import { shopFetch } from '@/lib/shop-client-fetch';
+import { OFFLINE_DATA_CHANGED_EVENT } from '@/lib/offline-sync';
 import { formatNum } from '@/lib/format';
 import type { Lang } from './lang';
 
@@ -71,31 +72,58 @@ export function SalesOverviewChart({
   });
   const [loading, setLoading] = useState(false);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const periodRef = useRef<Period>('week');
+  periodRef.current = period;
 
-  // Sync week cache whenever register date/data refreshes
+  const fetchPeriod = useCallback(
+    async (targetPeriod: Period) => {
+      setLoading(true);
+      try {
+        const res = await shopFetch(
+          tenantId,
+          `/api/shop/sales-overview?tenantId=${encodeURIComponent(
+            tenantId
+          )}&date=${encodeURIComponent(selectedDate)}&period=${targetPeriod}`
+        );
+        if (res.ok) {
+          const json = await res.json();
+          setCache((prev) => ({ ...prev, [targetPeriod]: json.points || [] }));
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [tenantId, selectedDate]
+  );
+
+  // Sync week cache whenever register date/data refreshes; refresh active month/year if open
   useEffect(() => {
     setCache({ week: initialWeekPoints });
-  }, [initialWeekPoints, selectedDate]);
+    if (periodRef.current !== 'week') {
+      fetchPeriod(periodRef.current);
+    }
+  }, [initialWeekPoints, selectedDate, fetchPeriod]);
+
+  // Immediately refresh active chart period on offline mutations
+  useEffect(() => {
+    const onChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ shopId?: string }>).detail;
+      if (!detail || detail.shopId !== tenantId) return;
+      setCache((prev) => ({ week: prev.week }));
+      if (periodRef.current !== 'week') {
+        fetchPeriod(periodRef.current);
+      }
+    };
+    window.addEventListener(OFFLINE_DATA_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(OFFLINE_DATA_CHANGED_EVENT, onChanged);
+  }, [tenantId, fetchPeriod]);
 
   async function selectPeriod(next: Period) {
     setPeriod(next);
     setHoveredIdx(null);
+    if (next === 'week' && initialWeekPoints.length > 0) return;
     if (cache[next]) return;
-    setLoading(true);
-    try {
-      const res = await shopFetch(
-        tenantId,
-        `/api/shop/sales-overview?tenantId=${encodeURIComponent(
-          tenantId
-        )}&date=${encodeURIComponent(selectedDate)}&period=${next}`
-      );
-      if (res.ok) {
-        const json = await res.json();
-        setCache((prev) => ({ ...prev, [next]: json.points || [] }));
-      }
-    } finally {
-      setLoading(false);
-    }
+    await fetchPeriod(next);
   }
 
   const points: SalesPoint[] = useMemo(() => {

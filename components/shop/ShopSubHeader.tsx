@@ -15,6 +15,7 @@ export function ShopSubHeader({
   isSuperAdminSupport,
   lang,
   onToggleLang,
+  onSynced,
   rightSlot,
 }: {
   shopId?: string;
@@ -25,6 +26,7 @@ export function ShopSubHeader({
   isSuperAdminSupport: boolean;
   lang: Lang;
   onToggleLang: (next: Lang) => void;
+  onSynced?: () => void;
   rightSlot?: React.ReactNode;
 }) {
   const isUr = lang === 'ur';
@@ -85,7 +87,7 @@ export function ShopSubHeader({
 
         <div className="flex flex-wrap items-center gap-1.5 no-print">
           {rightSlot}
-          {shopId && <ShopPwaControls shopId={shopId} lang={lang} />}
+          {shopId && <ShopPwaControls shopId={shopId} lang={lang} onSynced={onSynced} />}
           <ShopThemeSelect lang={lang} />
           <div className="inline-flex items-center rounded-xl glass-pill-btn p-0.5 gap-0.5">
             <Globe className="w-3.5 h-3.5 text-amber-300 mx-1.5" />
