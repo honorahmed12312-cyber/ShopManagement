@@ -259,18 +259,31 @@ export function isPresetCategory(category?: string | null): boolean {
   );
 }
 
-export function getShopCategoryPreset(category?: string | null): ShopCategoryPreset {
-  if (!category) return FALLBACK_PRESET;
-  const clean = category.trim().toLowerCase();
+function matchPresetByText(raw?: string | null): ShopCategoryPreset | null {
+  if (!raw) return null;
+  const clean = raw.trim().toLowerCase();
+  if (!clean) return null;
 
   const exact = SHOP_CATEGORY_PRESETS.find((p) => p.value.toLowerCase() === clean);
   if (exact) return exact;
 
-  // Smart keyword matching for custom category names (e.g., "Mobile Accessories", "Karyana", "Pharmacy")
-  if (clean.includes('mobile') || clean.includes('phone') || clean.includes('cell')) {
+  // Smart keyword matching for custom category names or shop names (including common typos)
+  if (
+    clean.includes('mobile') ||
+    clean.includes('moblail') ||
+    clean.includes('mobail') ||
+    clean.includes('phone') ||
+    clean.includes('cell')
+  ) {
     return SHOP_CATEGORY_PRESETS.find((p) => p.value === 'Mobile Shop')!;
   }
-  if (clean.includes('kiryana') || clean.includes('kariyana') || clean.includes('grocery') || clean.includes('mart')) {
+  if (
+    clean.includes('kiryana') ||
+    clean.includes('kariyana') ||
+    clean.includes('karyana') ||
+    clean.includes('grocery') ||
+    clean.includes('mart')
+  ) {
     return SHOP_CATEGORY_PRESETS.find((p) => p.value === 'Kiryana Store')!;
   }
   if (clean.includes('tuck') || clean.includes('bakery') || clean.includes('snack') || clean.includes('confection')) {
@@ -294,12 +307,43 @@ export function getShopCategoryPreset(category?: string | null): ShopCategoryPre
   if (clean.includes('station') || clean.includes('book') || clean.includes('copy')) {
     return SHOP_CATEGORY_PRESETS.find((p) => p.value === 'Stationery & Bookshop')!;
   }
-  if (clean.includes('auto') || clean.includes('bike') || clean.includes('car') || clean.includes('spare') || clean.includes('workshop')) {
+  if (
+    clean.includes('auto') ||
+    clean.includes('bike') ||
+    clean.includes('car') ||
+    clean.includes('spare') ||
+    clean.includes('workshop') ||
+    clean.includes('mechanic') ||
+    clean.includes('motor')
+  ) {
     return SHOP_CATEGORY_PRESETS.find((p) => p.value === 'Auto Parts & Workshop')!;
   }
   if (clean.includes('general')) {
     return SHOP_CATEGORY_PRESETS.find((p) => p.value === 'General Store')!;
   }
 
-  return FALLBACK_PRESET;
+  return null;
+}
+
+export function getShopCategoryPreset(
+  category?: string | null,
+  shopName?: string | null
+): ShopCategoryPreset {
+  const fromCategory = matchPresetByText(category);
+  const fromShopName = matchPresetByText(shopName);
+
+  // If category was left as a generic/old default ("Tuck Shop" / "General Store" / "Other" / empty)
+  // but the shop name clearly identifies a specific business (e.g. "Auto Part Workshop", "Mobile Zone"),
+  // prefer the shop-name match so placeholders ALWAYS fit the shop!
+  const isDefaultCat =
+    !fromCategory ||
+    fromCategory.value === 'Tuck Shop' ||
+    fromCategory.value === 'General Store' ||
+    fromCategory.value === 'Other';
+
+  if (isDefaultCat && fromShopName && fromShopName.value !== 'Other') {
+    return fromShopName;
+  }
+
+  return fromCategory || fromShopName || FALLBACK_PRESET;
 }

@@ -20,6 +20,7 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { shopFetch } from '@/lib/shop-client-fetch';
+import { OFFLINE_DATA_CHANGED_EVENT } from '@/lib/offline-sync';
 import { formatNum } from '@/lib/format';
 import type { Lang } from './lang';
 import type { ShopInfo } from './types';
@@ -89,6 +90,7 @@ export function KhataClient({
     overLimitCount: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [isOfflineData, setIsOfflineData] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'ALL' | 'DUE' | 'OVER' | 'CLEARED'>('ALL');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -127,6 +129,7 @@ export function KhataClient({
       const res = await shopFetch(tenantId, `/api/shop/customers${tq}`);
       if (res.ok) {
         const json = await res.json();
+        setIsOfflineData(Boolean(json.offline));
         setCustomers(json.customers || []);
         setSummary(
           json.summary || {
@@ -153,6 +156,22 @@ export function KhataClient({
   useEffect(() => {
     loadCustomers();
   }, [loadCustomers]);
+
+  useEffect(() => {
+    const onOfflineChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ shopId?: string }>).detail;
+      if (!detail || detail.shopId !== tenantId) return;
+      loadCustomers();
+    };
+    window.addEventListener(OFFLINE_DATA_CHANGED_EVENT, onOfflineChanged);
+    window.addEventListener('online', loadCustomers);
+    window.addEventListener('offline', loadCustomers);
+    return () => {
+      window.removeEventListener(OFFLINE_DATA_CHANGED_EVENT, onOfflineChanged);
+      window.removeEventListener('online', loadCustomers);
+      window.removeEventListener('offline', loadCustomers);
+    };
+  }, [tenantId, loadCustomers]);
 
   async function handleDeleteCustomer(c: CustomerRow) {
     if (!confirm(`Delete customer "${c.name}" and all khata entries?`)) return;
@@ -222,12 +241,17 @@ export function KhataClient({
         <ShopSubHeader
           shopId={tenantId}
           shopName={shop.name}
-          pageTitle={isUr ? 'کھاتہ / کسٹمرز' : 'Khata / Customers'}
+          pageTitle={
+            isUr
+              ? `کھاتہ / کسٹمرز${isOfflineData ? ' (آف لائن)' : ''}`
+              : `Khata / Customers${isOfflineData ? ' (Offline)' : ''}`
+          }
           pageSubtitle={isUr ? 'ادھار اور وصولی کا مکمل کھاتہ' : 'Track customer credit & recovery'}
           supportShopId={supportShopId}
           isSuperAdminSupport={isSuperAdminSupport}
           lang={lang}
           onToggleLang={toggleLang}
+          onSynced={loadCustomers}
           rightSlot={
             <button
               type="button"
@@ -716,6 +740,7 @@ export function KhataClient({
           defaultDate={todayIso}
           currency={currency}
           shopCategory={shop.category}
+          shopName={shop.name}
           lang={lang}
           onClose={() => setTxModal(null)}
           onSaved={(res) => {
@@ -973,6 +998,7 @@ function CustomerTxModal({
   defaultDate,
   currency,
   shopCategory,
+  shopName,
   lang,
   onClose,
   onSaved,
@@ -984,12 +1010,13 @@ function CustomerTxModal({
   defaultDate: string;
   currency: string;
   shopCategory?: string;
+  shopName?: string;
   lang: Lang;
   onClose: () => void;
   onSaved: (res: { autoCleared?: boolean; balanceDue?: number }) => void;
 }) {
   const isUr = lang === 'ur';
-  const preset = getShopCategoryPreset(shopCategory);
+  const preset = getShopCategoryPreset(shopCategory, shopName);
   const [amount, setAmount] = useState('');
   const [entryDate, setEntryDate] = useState(defaultDate);
   const [referenceNo, setReferenceNo] = useState('');

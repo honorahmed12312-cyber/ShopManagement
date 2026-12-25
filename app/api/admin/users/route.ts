@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireSuperAdmin } from '@/lib/admin-context';
 import { hashPassword } from '@/lib/password';
+import { getShopCategoryPreset } from '@/lib/shop-category-presets';
 
 function slugify(input: string): string {
   const base = input
@@ -152,7 +153,9 @@ export async function POST(request: Request) {
             throw new Error('SHOP_NAME_REQUIRED');
           }
           const city = body?.city ? String(body.city).trim() : null;
-          const category = body?.category ? String(body.category).trim() : 'Tuck Shop';
+          const rawCat = body?.category ? String(body.category).trim() : '';
+          const detected = getShopCategoryPreset(rawCat || null, newShopName).value;
+          const category = rawCat || (detected !== 'Other' ? detected : 'General Store');
           const planId = body?.planId ? String(body.planId).trim() : null;
           const templateId = body?.templateId ? String(body.templateId).trim() : null;
 

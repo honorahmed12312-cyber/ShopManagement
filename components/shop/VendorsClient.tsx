@@ -671,6 +671,7 @@ export function VendorsClient({
           tq={tq}
           vendor={editingVendor}
           shopCategory={shop.category}
+          shopName={shop.name}
           lang={lang}
           onClose={() => setShowVendorModal(false)}
           onSaved={() => {
@@ -691,6 +692,7 @@ export function VendorsClient({
           defaultDate={todayIso}
           currency={currency}
           shopCategory={shop.category}
+          shopName={shop.name}
           lang={lang}
           onClose={() => setTxModal(null)}
           onSaved={() => {
@@ -717,6 +719,7 @@ function VendorFormModal({
   tq,
   vendor,
   shopCategory,
+  shopName,
   lang,
   onClose,
   onSaved,
@@ -725,12 +728,13 @@ function VendorFormModal({
   tq: string;
   vendor: VendorRow | null;
   shopCategory?: string;
+  shopName?: string;
   lang: Lang;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const isUr = lang === 'ur';
-  const preset = getShopCategoryPreset(shopCategory);
+  const preset = getShopCategoryPreset(shopCategory, shopName);
   const [name, setName] = useState(vendor?.name ?? '');
   const [companyName, setCompanyName] = useState(vendor?.companyName ?? '');
   const [phone, setPhone] = useState(vendor?.phone ?? '');
@@ -931,6 +935,7 @@ function VendorTxModal({
   defaultDate,
   currency,
   shopCategory,
+  shopName,
   lang,
   onClose,
   onSaved,
@@ -942,12 +947,13 @@ function VendorTxModal({
   defaultDate: string;
   currency: string;
   shopCategory?: string;
+  shopName?: string;
   lang: Lang;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const isUr = lang === 'ur';
-  const preset = getShopCategoryPreset(shopCategory);
+  const preset = getShopCategoryPreset(shopCategory, shopName);
   const [amount, setAmount] = useState('');
   const [entryDate, setEntryDate] = useState(defaultDate);
   const [referenceNo, setReferenceNo] = useState('');

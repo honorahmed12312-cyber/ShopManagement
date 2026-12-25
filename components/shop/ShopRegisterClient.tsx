@@ -46,6 +46,7 @@ import {
 } from './PosSearchCart';
 import {
   DEFAULT_VISIBLE_COLUMNS,
+  loadShowKhataTab,
   loadVisibleColumns,
   type VisibleColumns,
 } from './column-visibility';
@@ -146,6 +147,7 @@ export function ShopRegisterClient({
   const [deleting, setDeleting] = useState(false);
   const [dismissedAnnouncementId, setDismissedAnnouncementId] = useState<string | null>(null);
   const [visibleCols, setVisibleCols] = useState<VisibleColumns>(DEFAULT_VISIBLE_COLUMNS);
+  const [showKhataTab, setShowKhataTab] = useState(true);
   const [cartItems, setCartItems] = useState<PosCartItem[]>([]);
   const [customerReceipt, setCustomerReceipt] = useState<CustomerReceiptData | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -190,9 +192,10 @@ export function ShopRegisterClient({
     deleteTarget,
   ]);
 
-  // Load saved table column visibility per shop (works 100% offline)
+  // Load saved table column visibility & Khata tab setting per shop (works 100% offline)
   useEffect(() => {
     setVisibleCols(loadVisibleColumns(initialData.shop.id));
+    setShowKhataTab(loadShowKhataTab(initialData.shop.id));
   }, [initialData.shop.id]);
 
   // Clear temporary customer sale receipt after print dialog closes
@@ -754,6 +757,7 @@ export function ShopRegisterClient({
               currency={currency}
               lang={lang}
               cart={cartItems}
+              showKhataTab={showKhataTab}
               onCartChange={setCartItems}
               onCloseCart={() => {
                 setCartItems([]);
@@ -1297,6 +1301,7 @@ export function ShopRegisterClient({
         <AddItemModal
           shopId={tenantId}
           shopCategory={data.shop.category}
+          shopName={data.shop.name}
           date={selectedDate}
           currency={currency}
           supportQuery={tenantQuery}
@@ -1331,6 +1336,7 @@ export function ShopRegisterClient({
           supportQuery={tenantQuery}
           preSelectedId={salePreSelectedId}
           lang={lang}
+          showKhataTab={showKhataTab}
           onClose={() => { setShowSaleModal(false); setSalePreSelectedId(null); }}
           onSaved={(meta) => {
             setSalePreSelectedId(null);
@@ -1378,6 +1384,7 @@ export function ShopRegisterClient({
         <ExpensesModal
           shopId={tenantId}
           shopCategory={data.shop.category}
+          shopName={data.shop.name}
           date={selectedDate}
           currency={currency}
           expenses={data.todayDetails.expenses}
@@ -1419,6 +1426,8 @@ export function ShopRegisterClient({
           lang={lang}
           visibleCols={visibleCols}
           onColumnsChange={setVisibleCols}
+          showKhataTab={showKhataTab}
+          onShowKhataTabChange={setShowKhataTab}
           onClose={() => setShowSettingsModal(false)}
           onSaved={() => { showNotify('Settings saved.'); fetchRegister(selectedDate); }}
         />

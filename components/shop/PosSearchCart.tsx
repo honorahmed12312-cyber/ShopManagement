@@ -325,6 +325,7 @@ export function CustomerCartBox({
   currency,
   lang,
   cart,
+  showKhataTab = true,
   onCartChange,
   onCloseCart,
   onFocusSearch,
@@ -337,6 +338,7 @@ export function CustomerCartBox({
   currency: string;
   lang: Lang;
   cart: PosCartItem[];
+  showKhataTab?: boolean;
   onCartChange: (next: PosCartItem[]) => void;
   onCloseCart: () => void;
   onFocusSearch?: () => void;
@@ -347,6 +349,12 @@ export function CustomerCartBox({
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!showKhataTab && isCredit) {
+      setIsCredit(false);
+    }
+  }, [showKhataTab, isCredit]);
 
   function updateQty(productId: string, nextQty: number) {
     setError('');
@@ -620,16 +628,18 @@ export function CustomerCartBox({
               <Banknote className="w-3.5 h-3.5" />
               <span>{isUr ? 'نقد فروخت' : 'Cash Sale'}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setIsCredit(true)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition ${
-                isCredit ? 'bg-amber-500 text-white' : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <BookText className="w-3.5 h-3.5" />
-              <span>{isUr ? 'ادھار / کھاتہ' : 'Khata / Udhaar'}</span>
-            </button>
+            {showKhataTab && (
+              <button
+                type="button"
+                onClick={() => setIsCredit(true)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition ${
+                  isCredit ? 'bg-amber-500 text-white' : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <BookText className="w-3.5 h-3.5" />
+                <span>{isUr ? 'ادھار / کھاتہ' : 'Khata / Udhaar'}</span>
+              </button>
+            )}
           </div>
 
           {isCredit && (

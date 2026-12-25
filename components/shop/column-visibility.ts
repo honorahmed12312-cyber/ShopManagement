@@ -72,3 +72,23 @@ export function saveVisibleColumns(shopId: string, cols: VisibleColumns): void {
     // ignore quota errors
   }
 }
+
+export function loadShowKhataTab(shopId: string): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const raw = window.localStorage.getItem(`shop_show_khata_tab_${shopId}`);
+    if (raw === null) return true;
+    return raw !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function saveShowKhataTab(shopId: string, show: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(`shop_show_khata_tab_${shopId}`, String(show));
+  } catch {
+    // ignore quota errors
+  }
+}

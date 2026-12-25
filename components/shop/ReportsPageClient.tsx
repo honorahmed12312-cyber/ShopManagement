@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import {
   Calculator,
   Calendar,
+  ChevronDown,
+  ChevronUp,
   Printer,
   TrendingUp,
   Package,
@@ -27,13 +29,42 @@ import {
   triggerThermalPrint,
 } from './ThermalReceipt';
 
+interface DayDetails {
+  purchases: Array<{
+    nameEn: string;
+    nameUr: string | null;
+    qty: number;
+    unit: string;
+    amount: number;
+  }>;
+  sales: Array<{
+    nameEn: string;
+    nameUr: string | null;
+    qty: number;
+    unit: string;
+    amount: number;
+    profit: number;
+    isCredit: boolean;
+  }>;
+  expenses: Array<{ title: string; amount: number }>;
+  khataPayments: Array<{ customerName: string; amount: number; notes: string | null }>;
+  vendorTxns: Array<{
+    vendorName: string;
+    type: 'PURCHASE' | 'PAYMENT';
+    amount: number;
+    notes: string | null;
+  }>;
+}
+
 interface DailyReportRow {
   date: string;
   purchase: number;
   sale: number;
   grossProfit: number;
   expenses: number;
+  vendorPaid?: number;
   netProfit: number;
+  details?: DayDetails;
 }
 
 interface ReportData {
@@ -45,6 +76,7 @@ interface ReportData {
     sale: number;
     grossProfit: number;
     expenses: number;
+    vendorPaid?: number;
     netProfit: number;
   };
   dailyRows: DailyReportRow[];
@@ -83,6 +115,22 @@ export function ReportsPageClient({
   const [to, setTo] = useState(todayIso);
   const [report, setReport] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({});
+
+  function toggleDateRow(dateIso: string) {
+    setExpandedDates((prev) => ({ ...prev, [dateIso]: !prev[dateIso] }));
+  }
+
+  function setAllExpanded(expand: boolean) {
+    if (!report) return;
+    if (!expand) {
+      setExpandedDates({});
+      return;
+    }
+    const next: Record<string, boolean> = {};
+    for (const r of report.dailyRows) next[r.date] = true;
+    setExpandedDates(next);
+  }
 
   const isUr = lang === 'ur';
   const currency = shop.currencySymbol || 'Rs.';
@@ -109,8 +157,14 @@ export function ReportsPageClient({
           `/api/shop/reports${tq}&from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}`
         );
         if (res.ok) {
-          const json = await res.json();
+          const json: ReportData = await res.json();
           setReport(json);
+          // Auto-expand the newest day so the shopkeeper immediately sees itemized details
+          if (json.dailyRows?.length > 0) {
+            setExpandedDates((prev) =>
+              Object.keys(prev).length > 0 ? prev : { [json.dailyRows[0].date]: true }
+            );
+          }
         }
       } finally {
         setLoading(false);
@@ -348,10 +402,10 @@ export function ReportsPageClient({
 
           {/* Daily Breakdown Table */}
           <div className="glass-card rounded-2xl overflow-hidden">
-            <div className="glass-panel-head text-white px-4 py-2.5 text-xs font-bold flex items-center justify-between gap-2">
+            <div className="glass-panel-head text-white px-4 py-2.5 text-xs font-bold flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className={isUr ? 'font-urdu text-sm' : ''}>
-                  {isUr ? 'تاریخ وار حساب کی تفصیل' : 'Day-by-Day Sales & Profit Report'}
+                  {isUr ? 'تاریخ وار حساب کی مکمل تفصیل' : 'Day-by-Day Sales & Profit Report'}
                 </span>
                 {report?.offline && (
                   <span className="px-2 py-0.5 rounded-full bg-amber-400 text-[#1a1400] text-[10px] font-extrabold">
@@ -359,34 +413,56 @@ export function ReportsPageClient({
                   </span>
                 )}
               </div>
-              <span className="font-mono text-[11px]">
-                {from} → {to}
-              </span>
+              <div className="flex items-center gap-2">
+                {report && report.dailyRows.length > 0 && (
+                  <div className="inline-flex items-center gap-1 no-print">
+                    <button
+                      type="button"
+                      onClick={() => setAllExpanded(true)}
+                      className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[10.5px] font-semibold cursor-pointer"
+                    >
+                      {isUr ? 'سب کھولیں' : 'Expand All'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAllExpanded(false)}
+                      className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold cursor-pointer"
+                    >
+                      {isUr ? 'سب بند' : 'Collapse'}
+                    </button>
+                  </div>
+                )}
+                <span className="font-mono text-[11px]">
+                  {from} → {to}
+                </span>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-xs sm:text-[13px] min-w-[680px]">
+              <table className="w-full text-xs sm:text-[13px] min-w-[780px]">
                 <thead>
                   <tr className="bg-slate-100 text-slate-700 text-[11px] font-bold uppercase border-b border-slate-200">
-                    <th className="px-4 py-3 text-left">{isUr ? 'تاریخ' : 'Date'}</th>
-                    <th className="px-4 py-3 text-right">{isUr ? 'خریداری' : 'Purchase'}</th>
-                    <th className="px-4 py-3 text-right">{isUr ? 'فروخت' : 'Sale'}</th>
-                    <th className="px-4 py-3 text-right">{isUr ? 'مجموعی منافع' : 'Gross Profit'}</th>
-                    <th className="px-4 py-3 text-right">{isUr ? 'اخراجات' : 'Expenses'}</th>
-                    <th className="px-4 py-3 text-right">{isUr ? 'خالص منافع' : 'Net Profit'}</th>
-                    <th className="px-4 py-3 text-right">{isUr ? 'منافع %' : 'Margin %'}</th>
+                    <th className="px-3 py-3 text-left w-10">{isUr ? 'تفصیل' : ''}</th>
+                    <th className="px-3 py-3 text-left">{isUr ? 'تاریخ' : 'Date'}</th>
+                    <th className="px-3 py-3 text-right">{isUr ? 'خریداری' : 'Purchase'}</th>
+                    <th className="px-3 py-3 text-right">{isUr ? 'فروخت' : 'Sale'}</th>
+                    <th className="px-3 py-3 text-right">{isUr ? 'مجموعی منافع' : 'Gross Profit'}</th>
+                    <th className="px-3 py-3 text-right">{isUr ? 'اخراجات' : 'Expenses'}</th>
+                    <th className="px-3 py-3 text-right">{isUr ? 'وینڈر ادائیگی' : 'Vendor Paid'}</th>
+                    <th className="px-3 py-3 text-right">{isUr ? 'خالص منافع' : 'Net Profit'}</th>
+                    <th className="px-3 py-3 text-right">{isUr ? 'منافع %' : 'Margin %'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 bg-white">
                   {loading ? (
                     <tr>
-                      <td colSpan={7} className="py-10 text-center text-slate-500">
+                      <td colSpan={9} className="py-10 text-center text-slate-500">
                         {isUr ? 'رپورٹ لوڈ ہو رہی ہے...' : 'Loading report...'}
                       </td>
                     </tr>
                   ) : !report || report.dailyRows.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-10 text-center text-slate-500">
+                      <td colSpan={9} className="py-10 text-center text-slate-500">
                         {isUr
                           ? 'منتخب تاریخوں میں کوئی ریکارڈ موجود نہیں۔'
                           : 'No entries found in this date range.'}
@@ -395,32 +471,246 @@ export function ReportsPageClient({
                   ) : (
                     report.dailyRows.map((row) => {
                       const margin = row.sale > 0 ? (row.netProfit / row.sale) * 100 : 0;
+                      const isOpen = Boolean(expandedDates[row.date]);
+                      const d = row.details;
+                      const hasDetails = Boolean(
+                        d &&
+                          (d.sales.length > 0 ||
+                            d.purchases.length > 0 ||
+                            d.expenses.length > 0 ||
+                            d.khataPayments.length > 0 ||
+                            d.vendorTxns.length > 0)
+                      );
                       return (
-                        <tr key={row.date} className="hover:bg-sky-50/50">
-                          <td className="px-4 py-2.5 font-mono font-bold text-slate-800">{row.date}</td>
-                          <td className="px-4 py-2.5 text-right text-sky-800 font-semibold">
-                            {currency} {formatNum(row.purchase)}
-                          </td>
-                          <td className="px-4 py-2.5 text-right text-slate-900 font-bold">
-                            {currency} {formatNum(row.sale)}
-                          </td>
-                          <td className="px-4 py-2.5 text-right text-emerald-700 font-bold">
-                            {currency} {formatNum(row.grossProfit)}
-                          </td>
-                          <td className="px-4 py-2.5 text-right text-rose-600 font-semibold">
-                            {currency} {formatNum(row.expenses)}
-                          </td>
-                          <td
-                            className={`px-4 py-2.5 text-right font-extrabold ${
-                              row.netProfit >= 0 ? 'text-[#117C3E]' : 'text-rose-700'
+                        <Fragment key={row.date}>
+                          <tr
+                            onClick={() => toggleDateRow(row.date)}
+                            className={`cursor-pointer transition ${
+                              isOpen ? 'bg-sky-50/80' : 'hover:bg-sky-50/50'
                             }`}
                           >
-                            {currency} {formatNum(row.netProfit)}
-                          </td>
-                          <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-700">
-                            {margin.toFixed(1)}%
-                          </td>
-                        </tr>
+                            <td className="px-3 py-2.5 text-center">
+                              <button
+                                type="button"
+                                aria-label="Toggle day details"
+                                className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-slate-100 hover:bg-sky-100 text-[#0F4C81]"
+                              >
+                                {isOpen ? (
+                                  <ChevronUp className="w-3.5 h-3.5" />
+                                ) : (
+                                  <ChevronDown className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </td>
+                            <td className="px-3 py-2.5 font-mono font-bold text-slate-800 whitespace-nowrap">
+                              {row.date}
+                              {hasDetails && (
+                                <span className="ml-2 text-[10px] font-sans font-semibold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded">
+                                  {(d?.sales.length ?? 0) +
+                                    (d?.purchases.length ?? 0) +
+                                    (d?.expenses.length ?? 0) +
+                                    (d?.khataPayments.length ?? 0) +
+                                    (d?.vendorTxns.length ?? 0)}{' '}
+                                  {isUr ? 'انٹریز' : 'items'}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-sky-800 font-semibold whitespace-nowrap">
+                              {currency} {formatNum(row.purchase)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-slate-900 font-bold whitespace-nowrap">
+                              {currency} {formatNum(row.sale)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-emerald-700 font-bold whitespace-nowrap">
+                              {currency} {formatNum(row.grossProfit)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-rose-600 font-semibold whitespace-nowrap">
+                              {currency} {formatNum(row.expenses)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-indigo-700 font-semibold whitespace-nowrap">
+                              {(row.vendorPaid ?? 0) > 0
+                                ? `${currency} ${formatNum(row.vendorPaid ?? 0)}`
+                                : '—'}
+                            </td>
+                            <td
+                              className={`px-3 py-2.5 text-right font-extrabold whitespace-nowrap ${
+                                row.netProfit >= 0 ? 'text-[#117C3E]' : 'text-rose-700'
+                              }`}
+                            >
+                              {currency} {formatNum(row.netProfit)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-700">
+                              {margin.toFixed(1)}%
+                            </td>
+                          </tr>
+
+                          {isOpen && (
+                            <tr className="bg-slate-50/90">
+                              <td colSpan={9} className="px-4 py-3 border-t border-slate-200/80">
+                                {!hasDetails ? (
+                                  <div className="text-xs text-slate-500 italic">
+                                    {isUr
+                                      ? 'اس دن کی آئٹم تفصیل دستیاب نہیں (ایک دفعہ آن لائن کھول کر تازہ کریں)۔'
+                                      : 'No itemized details cached for this date.'}
+                                  </div>
+                                ) : (
+                                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-xs">
+                                    {/* Sales Breakdown */}
+                                    {d && d.sales.length > 0 && (
+                                      <div className="rounded-xl bg-white border border-emerald-200 overflow-hidden">
+                                        <div className="bg-emerald-50 px-3 py-1.5 font-extrabold text-emerald-900 flex items-center justify-between">
+                                          <span>{isUr ? 'کیا فروخت ہوا (Sales)' : 'Items Sold'}</span>
+                                          <span>{d.sales.length}</span>
+                                        </div>
+                                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                                          {d.sales.map((s, idx) => (
+                                            <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
+                                              <div className="min-w-0">
+                                                <div className="font-bold text-slate-800 truncate">
+                                                  {isUr && s.nameUr ? s.nameUr : s.nameEn}
+                                                  {s.isCredit && (
+                                                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9.5px] font-extrabold">
+                                                      {isUr ? 'ادھار' : 'Khata'}
+                                                    </span>
+                                                  )}
+                                                </div>
+                                                <div className="text-[10.5px] text-slate-500">
+                                                  {s.qty} {s.unit}
+                                                  {!s.isCredit && (
+                                                    <span className="text-emerald-700 font-semibold">
+                                                      {' '}• Profit: {currency} {formatNum(s.profit)}
+                                                    </span>
+                                                  )}
+                                                </div>
+                                              </div>
+                                              <div className="font-extrabold text-slate-900 whitespace-nowrap">
+                                                {currency} {formatNum(s.amount)}
+                                              </div>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Purchases Breakdown */}
+                                    {d && d.purchases.length > 0 && (
+                                      <div className="rounded-xl bg-white border border-sky-200 overflow-hidden">
+                                        <div className="bg-sky-50 px-3 py-1.5 font-extrabold text-sky-900 flex items-center justify-between">
+                                          <span>{isUr ? 'کیا مال خریدا (Purchases)' : 'Stock Purchased'}</span>
+                                          <span>{d.purchases.length}</span>
+                                        </div>
+                                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                                          {d.purchases.map((p, idx) => (
+                                            <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
+                                              <div className="min-w-0">
+                                                <div className="font-bold text-slate-800 truncate">
+                                                  {isUr && p.nameUr ? p.nameUr : p.nameEn}
+                                                </div>
+                                                <div className="text-[10.5px] text-slate-500">
+                                                  {p.qty} {p.unit}
+                                                </div>
+                                              </div>
+                                              <div className="font-extrabold text-sky-800 whitespace-nowrap">
+                                                {currency} {formatNum(p.amount)}
+                                              </div>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Expenses Breakdown */}
+                                    {d && d.expenses.length > 0 && (
+                                      <div className="rounded-xl bg-white border border-rose-200 overflow-hidden">
+                                        <div className="bg-rose-50 px-3 py-1.5 font-extrabold text-rose-900 flex items-center justify-between">
+                                          <span>{isUr ? 'اخراجات کہاں ہوئے' : 'Expenses (Where Money Went)'}</span>
+                                          <span>{d.expenses.length}</span>
+                                        </div>
+                                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                                          {d.expenses.map((ex, idx) => (
+                                            <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
+                                              <span className="font-bold text-slate-800 truncate">{ex.title}</span>
+                                              <span className="font-extrabold text-rose-600 whitespace-nowrap">
+                                                − {currency} {formatNum(ex.amount)}
+                                              </span>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Khata Payments Received */}
+                                    {d && d.khataPayments.length > 0 && (
+                                      <div className="rounded-xl bg-white border border-blue-200 overflow-hidden">
+                                        <div className="bg-blue-50 px-3 py-1.5 font-extrabold text-blue-900 flex items-center justify-between">
+                                          <span>{isUr ? 'کسٹمر کھاتہ وصولی' : 'Khata Payments Received'}</span>
+                                          <span>{d.khataPayments.length}</span>
+                                        </div>
+                                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                                          {d.khataPayments.map((kp, idx) => (
+                                            <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
+                                              <div className="min-w-0">
+                                                <div className="font-bold text-slate-800 truncate">{kp.customerName}</div>
+                                                {kp.notes && (
+                                                  <div className="text-[10.5px] text-slate-500 truncate">{kp.notes}</div>
+                                                )}
+                                              </div>
+                                              <span className="font-extrabold text-[#0d4bb5] whitespace-nowrap">
+                                                + {currency} {formatNum(kp.amount)}
+                                              </span>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Vendor Payments & Purchases */}
+                                    {d && d.vendorTxns.length > 0 && (
+                                      <div className="rounded-xl bg-white border border-indigo-200 overflow-hidden">
+                                        <div className="bg-indigo-50 px-3 py-1.5 font-extrabold text-indigo-900 flex items-center justify-between">
+                                          <span>{isUr ? 'وینڈر / سپلائر حساب' : 'Vendor Payments & Credit'}</span>
+                                          <span>{d.vendorTxns.length}</span>
+                                        </div>
+                                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                                          {d.vendorTxns.map((vt, idx) => (
+                                            <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
+                                              <div className="min-w-0">
+                                                <div className="font-bold text-slate-800 truncate">
+                                                  {vt.vendorName}{' '}
+                                                  <span
+                                                    className={`ml-1 px-1.5 py-0.5 rounded text-[9.5px] font-extrabold ${
+                                                      vt.type === 'PAYMENT'
+                                                        ? 'bg-emerald-100 text-emerald-800'
+                                                        : 'bg-amber-100 text-amber-800'
+                                                    }`}
+                                                  >
+                                                    {vt.type === 'PAYMENT'
+                                                      ? isUr ? 'ادائیگی' : 'Paid'
+                                                      : isUr ? 'ادھار مال' : 'Credit Buy'}
+                                                  </span>
+                                                </div>
+                                                {vt.notes && (
+                                                  <div className="text-[10.5px] text-slate-500 truncate">{vt.notes}</div>
+                                                )}
+                                              </div>
+                                              <span
+                                                className={`font-extrabold whitespace-nowrap ${
+                                                  vt.type === 'PAYMENT' ? 'text-indigo-700' : 'text-amber-700'
+                                                }`}
+                                              >
+                                                {currency} {formatNum(vt.amount)}
+                                              </span>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
                       );
                     })
                   )}
@@ -428,13 +718,15 @@ export function ReportsPageClient({
                 {totals && (
                   <tfoot>
                     <tr className="bg-[#E6EEF8] border-t-2 border-[#0F4C81] font-extrabold text-slate-900">
-                      <td className="px-4 py-2.5">{isUr ? 'کل خلاصہ' : 'Total'}</td>
-                      <td className="px-4 py-2.5 text-right">{currency} {formatNum(totals.purchase)}</td>
-                      <td className="px-4 py-2.5 text-right">{currency} {formatNum(totals.sale)}</td>
-                      <td className="px-4 py-2.5 text-right text-emerald-800">{currency} {formatNum(totals.grossProfit)}</td>
-                      <td className="px-4 py-2.5 text-right text-rose-700">{currency} {formatNum(totals.expenses)}</td>
-                      <td className="px-4 py-2.5 text-right text-[#0f6b47]">{currency} {formatNum(totals.netProfit)}</td>
-                      <td className="px-4 py-2.5 text-right font-mono">
+                      <td className="px-3 py-2.5" />
+                      <td className="px-3 py-2.5">{isUr ? 'کل خلاصہ' : 'Total'}</td>
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">{currency} {formatNum(totals.purchase)}</td>
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">{currency} {formatNum(totals.sale)}</td>
+                      <td className="px-3 py-2.5 text-right text-emerald-800 whitespace-nowrap">{currency} {formatNum(totals.grossProfit)}</td>
+                      <td className="px-3 py-2.5 text-right text-rose-700 whitespace-nowrap">{currency} {formatNum(totals.expenses)}</td>
+                      <td className="px-3 py-2.5 text-right text-indigo-800 whitespace-nowrap">{currency} {formatNum(totals.vendorPaid ?? 0)}</td>
+                      <td className="px-3 py-2.5 text-right text-[#0f6b47] whitespace-nowrap">{currency} {formatNum(totals.netProfit)}</td>
+                      <td className="px-3 py-2.5 text-right font-mono">
                         {totals.sale > 0 ? ((totals.netProfit / totals.sale) * 100).toFixed(1) : '0.0'}%
                       </td>
                     </tr>

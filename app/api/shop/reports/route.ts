@@ -22,36 +22,79 @@ export async function GET(request: NextRequest) {
     ? parseEntryDate(request.nextUrl.searchParams.get('from'))
     : defaultFrom;
 
-  const [purchases, sales, khataPayments, expenses, products, vendors, customers] =
-    await Promise.all([
-      prisma.dailyPurchase.findMany({
-        where: { shopId, entryDate: { gte: fromDate, lte: toDate } },
-        orderBy: { entryDate: 'desc' },
-      }),
-      prisma.dailySale.findMany({
-        where: { shopId, entryDate: { gte: fromDate, lte: toDate } },
-        orderBy: { entryDate: 'desc' },
-      }),
-      prisma.customerTransaction.findMany({
-        where: { shopId, type: 'PAYMENT', entryDate: { gte: fromDate, lte: toDate } },
-        select: { entryDate: true, amount: true },
-      }),
-      prisma.dailyExpense.findMany({
-        where: { shopId, entryDate: { gte: fromDate, lte: toDate } },
-        orderBy: { entryDate: 'desc' },
-      }),
-      prisma.product.findMany({
-        where: { shopId, isActive: true },
-      }),
-      prisma.vendor.findMany({
-        where: { shopId, isActive: true },
-        include: { transactions: { select: { type: true, amount: true } } },
-      }),
-      prisma.customer.findMany({
-        where: { shopId, isActive: true },
-        include: { transactions: { select: { type: true, amount: true } } },
-      }),
-    ]);
+  const [
+    purchases,
+    sales,
+    khataPayments,
+    expenses,
+    vendorTxns,
+    products,
+    vendors,
+    customers,
+  ] = await Promise.all([
+    prisma.dailyPurchase.findMany({
+      where: { shopId, entryDate: { gte: fromDate, lte: toDate } },
+      include: { product: { select: { nameEn: true, nameUr: true, unit: true } } },
+      orderBy: { entryDate: 'desc' },
+    }),
+    prisma.dailySale.findMany({
+      where: { shopId, entryDate: { gte: fromDate, lte: toDate } },
+      include: { product: { select: { nameEn: true, nameUr: true, unit: true } } },
+      orderBy: { entryDate: 'desc' },
+    }),
+    prisma.customerTransaction.findMany({
+      where: { shopId, type: 'PAYMENT', entryDate: { gte: fromDate, lte: toDate } },
+      include: { customer: { select: { name: true } } },
+      orderBy: { entryDate: 'desc' },
+    }),
+    prisma.dailyExpense.findMany({
+      where: { shopId, entryDate: { gte: fromDate, lte: toDate } },
+      orderBy: { entryDate: 'desc' },
+    }),
+    prisma.vendorTransaction.findMany({
+      where: { shopId, entryDate: { gte: fromDate, lte: toDate } },
+      include: { vendor: { select: { name: true, companyName: true } } },
+      orderBy: { entryDate: 'desc' },
+    }),
+    prisma.product.findMany({
+      where: { shopId, isActive: true },
+    }),
+    prisma.vendor.findMany({
+      where: { shopId, isActive: true },
+      include: { transactions: { select: { type: true, amount: true } } },
+    }),
+    prisma.customer.findMany({
+      where: { shopId, isActive: true },
+      include: { transactions: { select: { type: true, amount: true } } },
+    }),
+  ]);
+
+  interface DayDetails {
+    purchases: Array<{
+      nameEn: string;
+      nameUr: string | null;
+      qty: number;
+      unit: string;
+      amount: number;
+    }>;
+    sales: Array<{
+      nameEn: string;
+      nameUr: string | null;
+      qty: number;
+      unit: string;
+      amount: number;
+      profit: number;
+      isCredit: boolean;
+    }>;
+    expenses: Array<{ title: string; amount: number }>;
+    khataPayments: Array<{ customerName: string; amount: number; notes: string | null }>;
+    vendorTxns: Array<{
+      vendorName: string;
+      type: 'PURCHASE' | 'PAYMENT';
+      amount: number;
+      notes: string | null;
+    }>;
+  }
 
   const byDate = new Map<
     string,
@@ -61,7 +104,9 @@ export async function GET(request: NextRequest) {
       sale: number;
       grossProfit: number;
       expenses: number;
+      vendorPaid: number;
       netProfit: number;
+      details: DayDetails;
     }
   >();
 
@@ -74,7 +119,15 @@ export async function GET(request: NextRequest) {
         sale: 0,
         grossProfit: 0,
         expenses: 0,
+        vendorPaid: 0,
         netProfit: 0,
+        details: {
+          purchases: [],
+          sales: [],
+          expenses: [],
+          khataPayments: [],
+          vendorTxns: [],
+        },
       };
       byDate.set(iso, day);
     }
@@ -82,20 +135,67 @@ export async function GET(request: NextRequest) {
   };
 
   for (const p of purchases) {
-    ensureDay(formatDateIso(p.entryDate)).purchase += Number(p.totalCost);
+    const day = ensureDay(formatDateIso(p.entryDate));
+    const amt = Number(p.totalCost);
+    day.purchase += amt;
+    day.details.purchases.push({
+      nameEn: p.product?.nameEn || 'Item',
+      nameUr: p.product?.nameUr ?? null,
+      qty: round2(Number(p.quantity)),
+      unit: p.product?.unit || 'Pcs',
+      amount: round2(amt),
+    });
   }
   for (const s of sales) {
-    if (s.isCredit) continue;
     const day = ensureDay(formatDateIso(s.entryDate));
-    day.sale += Number(s.totalSelling);
-    day.grossProfit += Number(s.profit);
+    const amt = Number(s.totalSelling);
+    const prof = Number(s.profit);
+    day.details.sales.push({
+      nameEn: s.product?.nameEn || 'Item',
+      nameUr: s.product?.nameUr ?? null,
+      qty: round2(Number(s.quantity)),
+      unit: s.product?.unit || 'Pcs',
+      amount: round2(amt),
+      profit: round2(s.isCredit ? 0 : prof),
+      isCredit: s.isCredit,
+    });
+    if (s.isCredit) continue;
+    day.sale += amt;
+    day.grossProfit += prof;
   }
   for (const tx of khataPayments) {
     const day = ensureDay(formatDateIso(tx.entryDate));
-    day.sale += Number(tx.amount);
+    const amt = Number(tx.amount);
+    day.sale += amt;
+    day.details.khataPayments.push({
+      customerName: tx.customer?.name?.trim() || 'Unnamed Customer',
+      amount: round2(amt),
+      notes: tx.notes ?? null,
+    });
   }
   for (const e of expenses) {
-    ensureDay(formatDateIso(e.entryDate)).expenses += Number(e.amount);
+    const day = ensureDay(formatDateIso(e.entryDate));
+    const amt = Number(e.amount);
+    day.expenses += amt;
+    day.details.expenses.push({
+      title: e.title,
+      amount: round2(amt),
+    });
+  }
+  for (const vt of vendorTxns) {
+    const day = ensureDay(formatDateIso(vt.entryDate));
+    const amt = Number(vt.amount);
+    if (vt.type === 'PAYMENT') {
+      day.vendorPaid += amt;
+    }
+    day.details.vendorTxns.push({
+      vendorName: vt.vendor?.companyName
+        ? `${vt.vendor.name} (${vt.vendor.companyName})`
+        : vt.vendor?.name || 'Vendor',
+      type: vt.type,
+      amount: round2(amt),
+      notes: vt.notes ?? null,
+    });
   }
 
   const dailyRows = Array.from(byDate.values())
@@ -105,7 +205,9 @@ export async function GET(request: NextRequest) {
       sale: round2(d.sale),
       grossProfit: round2(d.grossProfit),
       expenses: round2(d.expenses),
+      vendorPaid: round2(d.vendorPaid),
       netProfit: round2(d.grossProfit - d.expenses),
+      details: d.details,
     }))
     .sort((a, b) => b.date.localeCompare(a.date));
 
@@ -115,9 +217,10 @@ export async function GET(request: NextRequest) {
       sale: acc.sale + r.sale,
       grossProfit: acc.grossProfit + r.grossProfit,
       expenses: acc.expenses + r.expenses,
+      vendorPaid: acc.vendorPaid + r.vendorPaid,
       netProfit: acc.netProfit + r.netProfit,
     }),
-    { purchase: 0, sale: 0, grossProfit: 0, expenses: 0, netProfit: 0 }
+    { purchase: 0, sale: 0, grossProfit: 0, expenses: 0, vendorPaid: 0, netProfit: 0 }
   );
 
   const totals = {
@@ -125,6 +228,7 @@ export async function GET(request: NextRequest) {
     sale: round2(rawTotals.sale),
     grossProfit: round2(rawTotals.grossProfit),
     expenses: round2(rawTotals.expenses),
+    vendorPaid: round2(rawTotals.vendorPaid),
     netProfit: round2(rawTotals.netProfit),
   };
 

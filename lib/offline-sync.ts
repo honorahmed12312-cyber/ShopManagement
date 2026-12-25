@@ -37,7 +37,7 @@ const MONTH_NAMES = [
 const syncingLocks = new Map<string, boolean>();
 let lastSyncedAtMap = new Map<string, number>();
 
-export function makeTempId(prefix: 'prod' | 'exp'): string {
+export function makeTempId(prefix: 'prod' | 'exp' | 'cust' | 'ctx'): string {
   const rand =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
@@ -46,7 +46,13 @@ export function makeTempId(prefix: 'prod' | 'exp'): string {
 }
 
 export function isOfflineTempId(id?: string | null): boolean {
-  return Boolean(id && (id.startsWith('offline_prod_') || id.startsWith('offline_exp_')));
+  return Boolean(
+    id &&
+      (id.startsWith('offline_prod_') ||
+        id.startsWith('offline_exp_') ||
+        id.startsWith('offline_cust_') ||
+        id.startsWith('offline_ctx_'))
+  );
 }
 
 function getTodayPktIso(): string {
@@ -107,8 +113,8 @@ export async function safeSeedRegisterCacheFromSSR(
 }
 
 const warmedShops = new Set<string>();
-const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v7';
-const STATIC_CACHE_NAME = 'hisab-static-v7';
+const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v8';
+const STATIC_CACHE_NAME = 'hisab-static-v8';
 
 async function directCacheShopRoutes(routes: string[]): Promise<void> {
   if (typeof caches === 'undefined') return;
@@ -188,7 +194,7 @@ export async function warmOfflineCaches(
   warmedShops.add(warmKey);
 
   const qs = supportShopId ? `?tenantId=${encodeURIComponent(supportShopId)}` : '';
-  const routes = [`/shop${qs}`, `/shop/reports${qs}`];
+  const routes = [`/shop${qs}`, `/shop/reports${qs}`, `/shop/khata${qs}`];
 
   // 1. Directly cache HTML shells + static chunks right away (doesn't wait for SW activation)
   const directWarmPromise = directCacheShopRoutes(routes);
@@ -229,6 +235,11 @@ export async function warmOfflineCaches(
         store: 'overviewCache',
         key: `${shopId}:year:${todayIso}`,
         url: `/api/shop/sales-overview?${tq}&date=${encodeURIComponent(todayIso)}&period=year`,
+      },
+      {
+        store: 'reportsCache',
+        key: `customers:${shopId}`,
+        url: `/api/shop/customers?${tq}`,
       },
     ];
 
@@ -919,11 +930,54 @@ async function handleOfflineMutation(
       return recalculateRegister(r);
     });
     await syncWeeklySummaryPointAcrossDates(shopId, updatedReg);
+
+    // Mirror offline Udhaar sale into Khata Customers cache so it appears immediately offline
+    let offlineCustomerId: string | null = null;
+    if (isCredit) {
+      const custState = await loadOfflineCustomers(shopId);
+      const custId = makeTempId('cust');
+      const txId = makeTempId('ctx');
+      offlineCustomerId = custId;
+      const creditNote = String(body?.notes ?? '').trim();
+      const txNote = creditNote || `Udhaar sale (${quantity} ${product.unit} ${product.nameEn})`;
+      custState.customers.unshift({
+        id: custId,
+        shopId,
+        name: '',
+        phone: null,
+        cnic: null,
+        city: null,
+        address: null,
+        creditLimit: null,
+        openingBalance: 0,
+        notes: creditNote || `Auto-created from Udhaar sale (${product.nameEn})`,
+        totalCredit: totalSelling,
+        totalPaid: 0,
+        balanceDue: totalSelling,
+        overLimit: false,
+        txCount: 1,
+        transactions: [
+          {
+            id: txId,
+            type: 'CREDIT',
+            amount: totalSelling,
+            entryDate: dateParam,
+            referenceNo: null,
+            notes: txNote,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      });
+      await saveOfflineCustomers(shopId, recalculateCustomerSummary(custState));
+    }
+
     await enqueueSyncItem({
       shopId,
       method: 'POST',
       path: rawPathWithQuery,
       body,
+      tempId: offlineCustomerId,
+      tempKind: offlineCustomerId ? 'customer' : null,
       label: `Sale${isCredit ? ' (Udhaar)' : ''}: ${product.nameEn}`,
       createdAt: Date.now(),
       retries: 0,
@@ -937,6 +991,7 @@ async function handleOfflineMutation(
         offline: true,
         tenantId: shopId,
         isCredit,
+        customerId: offlineCustomerId,
         sale: {
           productId,
           nameEn: product.nameEn,
@@ -1110,7 +1165,377 @@ async function handleOfflineMutation(
     return jsonResponse({ ok: true, offline: true, tenantId: shopId });
   }
 
+  // 8. CREATE CUSTOMER: POST /api/shop/customers
+  if (method === 'POST' && pathname === '/api/shop/customers') {
+    const name = String(body?.name ?? '').trim();
+    if (!name) return jsonResponse({ error: 'Customer name is required.' }, 400);
+    const openingBalance = round2(Number(body?.openingBalance ?? 0));
+    if (!Number.isFinite(openingBalance) || openingBalance < 0) {
+      return jsonResponse({ error: 'Opening balance must be a non-negative number.' }, 400);
+    }
+    const rawLimit = body?.creditLimit;
+    const creditLimit =
+      rawLimit !== undefined && rawLimit !== null && String(rawLimit).trim() !== ''
+        ? round2(Number(rawLimit))
+        : null;
+
+    const custId = makeTempId('cust');
+    const newCustomer: OfflineCustomerRow = {
+      id: custId,
+      shopId,
+      name,
+      phone: String(body?.phone ?? '').trim() || null,
+      cnic: String(body?.cnic ?? '').trim() || null,
+      city: String(body?.city ?? '').trim() || null,
+      address: String(body?.address ?? '').trim() || null,
+      creditLimit,
+      openingBalance,
+      notes: String(body?.notes ?? '').trim() || null,
+      totalCredit: 0,
+      totalPaid: 0,
+      balanceDue: openingBalance,
+      overLimit: creditLimit !== null && creditLimit > 0 && openingBalance > creditLimit,
+      txCount: 0,
+      transactions: [],
+    };
+
+    const state = await loadOfflineCustomers(shopId);
+    state.customers.unshift(newCustomer);
+    // Track added opening balance in lifetime credit total
+    state.summary.totalCreditGiven = round2(state.summary.totalCreditGiven + openingBalance);
+    await saveOfflineCustomers(shopId, recalculateCustomerSummary(state));
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'POST',
+      path: rawPathWithQuery,
+      body,
+      tempId: custId,
+      tempKind: 'customer',
+      label: `Add Customer: ${name}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
+    return jsonResponse({ ok: true, offline: true, customer: newCustomer }, 201);
+  }
+
+  // 9. UPDATE CUSTOMER: PATCH /api/shop/customers/:customerId
+  const custMatch = pathname.match(/^\/api\/shop\/customers\/([^/]+)$/);
+  if (method === 'PATCH' && custMatch) {
+    const customerId = decodeURIComponent(custMatch[1]);
+    const state = await loadOfflineCustomers(shopId);
+    const existing = state.customers.find((c) => c.id === customerId);
+    if (!existing) return jsonResponse({ error: 'Customer not found in cache.' }, 404);
+
+    const name = body?.name !== undefined ? String(body.name).trim() : existing.name;
+    if (!name) return jsonResponse({ error: 'Customer name cannot be empty.' }, 400);
+
+    const prevOpening = existing.openingBalance;
+    const openingBalance =
+      body?.openingBalance !== undefined ? round2(Number(body.openingBalance)) : existing.openingBalance;
+    let creditLimit = existing.creditLimit;
+    if (body?.creditLimit !== undefined) {
+      creditLimit =
+        body.creditLimit === null || String(body.creditLimit).trim() === ''
+          ? null
+          : round2(Number(body.creditLimit));
+    }
+
+    existing.name = name;
+    if (body?.phone !== undefined) existing.phone = String(body.phone).trim() || null;
+    if (body?.cnic !== undefined) existing.cnic = String(body.cnic).trim() || null;
+    if (body?.city !== undefined) existing.city = String(body.city).trim() || null;
+    if (body?.address !== undefined) existing.address = String(body.address).trim() || null;
+    if (body?.notes !== undefined) existing.notes = String(body.notes).trim() || null;
+    existing.creditLimit = creditLimit;
+    existing.openingBalance = openingBalance;
+    existing.balanceDue = round2(openingBalance + existing.totalCredit - existing.totalPaid);
+    existing.overLimit =
+      creditLimit !== null && creditLimit > 0 && existing.balanceDue > creditLimit;
+
+    state.summary.totalCreditGiven = round2(
+      Math.max(0, state.summary.totalCreditGiven + (openingBalance - prevOpening))
+    );
+    await saveOfflineCustomers(shopId, recalculateCustomerSummary(state));
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'PATCH',
+      path: rawPathWithQuery,
+      body,
+      label: `Edit Customer: ${name}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
+    return jsonResponse({ ok: true, offline: true, customer: existing });
+  }
+
+  // 10. DELETE CUSTOMER: DELETE /api/shop/customers/:customerId
+  if (method === 'DELETE' && custMatch) {
+    const customerId = decodeURIComponent(custMatch[1]);
+    const state = await loadOfflineCustomers(shopId);
+    const target = state.customers.find((c) => c.id === customerId);
+    state.customers = state.customers.filter((c) => c.id !== customerId);
+    if (target) {
+      state.summary.totalCreditGiven = round2(
+        Math.max(0, state.summary.totalCreditGiven - target.openingBalance - target.totalCredit)
+      );
+      state.summary.totalRecovered = round2(
+        Math.max(0, state.summary.totalRecovered - target.totalPaid)
+      );
+    }
+    await saveOfflineCustomers(shopId, recalculateCustomerSummary(state));
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'DELETE',
+      path: rawPathWithQuery,
+      body: null,
+      label: `Delete Customer${target?.name ? `: ${target.name}` : ''}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
+    return jsonResponse({ ok: true, offline: true });
+  }
+
+  // 11. ADD CUSTOMER TX (CREDIT / PAYMENT): POST /api/shop/customers/:customerId/transactions
+  const custTxMatch = pathname.match(/^\/api\/shop\/customers\/([^/]+)\/transactions$/);
+  if (method === 'POST' && custTxMatch) {
+    const customerId = decodeURIComponent(custTxMatch[1]);
+    const state = await loadOfflineCustomers(shopId);
+    const customer = state.customers.find((c) => c.id === customerId);
+    if (!customer) return jsonResponse({ error: 'Customer not found in cache.' }, 404);
+
+    const type: 'CREDIT' | 'PAYMENT' = body?.type === 'PAYMENT' ? 'PAYMENT' : 'CREDIT';
+    const amount = round2(Number(body?.amount));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return jsonResponse({ error: 'Amount must be greater than 0.' }, 400);
+    }
+    const entryDate = String(body?.entryDate ?? '').trim() || getTodayPktIso();
+    const txId = makeTempId('ctx');
+    const tx: OfflineCustomerTx = {
+      id: txId,
+      type,
+      amount,
+      entryDate,
+      referenceNo: String(body?.referenceNo ?? '').trim() || null,
+      notes: String(body?.notes ?? '').trim() || null,
+      createdAt: new Date().toISOString(),
+    };
+
+    customer.transactions.unshift(tx);
+    customer.txCount = customer.transactions.length;
+    customer.totalCredit = round2(
+      customer.transactions.filter((t) => t.type === 'CREDIT').reduce((s, t) => s + t.amount, 0)
+    );
+    customer.totalPaid = round2(
+      customer.transactions.filter((t) => t.type === 'PAYMENT').reduce((s, t) => s + t.amount, 0)
+    );
+    customer.balanceDue = round2(customer.openingBalance + customer.totalCredit - customer.totalPaid);
+    customer.overLimit =
+      customer.creditLimit !== null &&
+      customer.creditLimit > 0 &&
+      customer.balanceDue > customer.creditLimit;
+
+    if (type === 'CREDIT') {
+      state.summary.totalCreditGiven = round2(state.summary.totalCreditGiven + amount);
+    } else {
+      state.summary.totalRecovered = round2(state.summary.totalRecovered + amount);
+      // Mirror server: Khata payment received goes straight into Today's Sale!
+      const reg = await getRegisterCache(shopId, entryDate);
+      if (reg) {
+        const nextReg = structuredClone(reg);
+        nextReg.kpis.todayKhataPayments = round2((nextReg.kpis.todayKhataPayments ?? 0) + amount);
+        const updatedReg = recalculateRegister(nextReg);
+        await putRegisterCache(shopId, entryDate, updatedReg);
+        await syncWeeklySummaryPointAcrossDates(shopId, updatedReg);
+      }
+    }
+
+    let autoCleared = false;
+    if (type === 'PAYMENT' && customer.balanceDue <= 0) {
+      state.customers = state.customers.filter((c) => c.id !== customerId);
+      autoCleared = true;
+    }
+
+    await saveOfflineCustomers(shopId, recalculateCustomerSummary(state));
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'POST',
+      path: rawPathWithQuery,
+      body,
+      tempId: txId,
+      tempKind: 'customerTx',
+      label: `${type === 'PAYMENT' ? 'Khata Payment' : 'Give Udhaar'}: ${customer.name || 'Customer'}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, entryDate);
+    return jsonResponse(
+      { ok: true, offline: true, transaction: tx, balanceDue: customer.balanceDue, autoCleared },
+      201
+    );
+  }
+
+  // 12. DELETE CUSTOMER TX: DELETE /api/shop/customers/:customerId/transactions?txId=...
+  if (method === 'DELETE' && custTxMatch) {
+    const customerId = decodeURIComponent(custTxMatch[1]);
+    const txId = url.searchParams.get('txId') || '';
+    if (!txId) return jsonResponse({ error: 'txId is required.' }, 400);
+
+    const state = await loadOfflineCustomers(shopId);
+    const customer = state.customers.find((c) => c.id === customerId);
+    if (customer) {
+      const removed = customer.transactions.find((t) => t.id === txId);
+      customer.transactions = customer.transactions.filter((t) => t.id !== txId);
+      customer.txCount = customer.transactions.length;
+      customer.totalCredit = round2(
+        customer.transactions.filter((t) => t.type === 'CREDIT').reduce((s, t) => s + t.amount, 0)
+      );
+      customer.totalPaid = round2(
+        customer.transactions.filter((t) => t.type === 'PAYMENT').reduce((s, t) => s + t.amount, 0)
+      );
+      customer.balanceDue = round2(
+        customer.openingBalance + customer.totalCredit - customer.totalPaid
+      );
+      customer.overLimit =
+        customer.creditLimit !== null &&
+        customer.creditLimit > 0 &&
+        customer.balanceDue > customer.creditLimit;
+
+      if (removed) {
+        if (removed.type === 'CREDIT') {
+          state.summary.totalCreditGiven = round2(
+            Math.max(0, state.summary.totalCreditGiven - removed.amount)
+          );
+        } else {
+          state.summary.totalRecovered = round2(
+            Math.max(0, state.summary.totalRecovered - removed.amount)
+          );
+          const reg = await getRegisterCache(shopId, removed.entryDate);
+          if (reg) {
+            const nextReg = structuredClone(reg);
+            nextReg.kpis.todayKhataPayments = round2(
+              Math.max(0, (nextReg.kpis.todayKhataPayments ?? 0) - removed.amount)
+            );
+            const updatedReg = recalculateRegister(nextReg);
+            await putRegisterCache(shopId, removed.entryDate, updatedReg);
+            await syncWeeklySummaryPointAcrossDates(shopId, updatedReg);
+          }
+        }
+      }
+      await saveOfflineCustomers(shopId, recalculateCustomerSummary(state));
+    }
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'DELETE',
+      path: rawPathWithQuery,
+      body: null,
+      label: 'Delete Khata Entry',
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
+    return jsonResponse({ ok: true, offline: true });
+  }
+
   return null;
+}
+
+interface OfflineCustomerTx {
+  id: string;
+  type: 'CREDIT' | 'PAYMENT';
+  amount: number;
+  entryDate: string;
+  referenceNo: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+interface OfflineCustomerRow {
+  id: string;
+  shopId: string;
+  name: string;
+  phone: string | null;
+  cnic: string | null;
+  city: string | null;
+  address: string | null;
+  creditLimit: number | null;
+  openingBalance: number;
+  notes: string | null;
+  totalCredit: number;
+  totalPaid: number;
+  balanceDue: number;
+  overLimit: boolean;
+  txCount: number;
+  transactions: OfflineCustomerTx[];
+}
+
+interface OfflineCustomersCache {
+  tenantId: string;
+  summary: {
+    customerCount: number;
+    totalCreditGiven: number;
+    totalRecovered: number;
+    totalReceivable: number;
+    pendingCustomers: number;
+    overLimitCount: number;
+  };
+  customers: OfflineCustomerRow[];
+}
+
+function emptyOfflineCustomers(shopId: string): OfflineCustomersCache {
+  return {
+    tenantId: shopId,
+    summary: {
+      customerCount: 0,
+      totalCreditGiven: 0,
+      totalRecovered: 0,
+      totalReceivable: 0,
+      pendingCustomers: 0,
+      overLimitCount: 0,
+    },
+    customers: [],
+  };
+}
+
+function recalculateCustomerSummary(state: OfflineCustomersCache): OfflineCustomersCache {
+  const totalReceivable = round2(
+    state.customers.reduce((sum, c) => sum + (c.balanceDue > 0 ? c.balanceDue : 0), 0)
+  );
+  const pendingCustomers = state.customers.filter((c) => c.balanceDue > 0).length;
+  const overLimitCount = state.customers.filter((c) => c.overLimit).length;
+  return {
+    ...state,
+    summary: {
+      customerCount: state.customers.length,
+      totalCreditGiven: round2(state.summary.totalCreditGiven),
+      totalRecovered: round2(state.summary.totalRecovered),
+      totalReceivable,
+      pendingCustomers,
+      overLimitCount,
+    },
+  };
+}
+
+async function loadOfflineCustomers(shopId: string): Promise<OfflineCustomersCache> {
+  const cached = await getGenericCache<OfflineCustomersCache>('reportsCache', `customers:${shopId}`);
+  if (!cached || !Array.isArray(cached.customers)) return emptyOfflineCustomers(shopId);
+  return structuredClone(cached);
+}
+
+async function saveOfflineCustomers(shopId: string, state: OfflineCustomersCache): Promise<void> {
+  await putGenericCache('reportsCache', shopId, `customers:${shopId}`, state);
 }
 
 interface OverviewPoint {
@@ -1262,13 +1687,42 @@ async function computeOfflineOverview(
   return { period, points, offline: true };
 }
 
+interface DayDetails {
+  purchases: Array<{
+    nameEn: string;
+    nameUr: string | null;
+    qty: number;
+    unit: string;
+    amount: number;
+  }>;
+  sales: Array<{
+    nameEn: string;
+    nameUr: string | null;
+    qty: number;
+    unit: string;
+    amount: number;
+    profit: number;
+    isCredit: boolean;
+  }>;
+  expenses: Array<{ title: string; amount: number }>;
+  khataPayments: Array<{ customerName: string; amount: number; notes: string | null }>;
+  vendorTxns: Array<{
+    vendorName: string;
+    type: 'PURCHASE' | 'PAYMENT';
+    amount: number;
+    notes: string | null;
+  }>;
+}
+
 interface ReportDailyRow {
   date: string;
   purchase: number;
   sale: number;
   grossProfit: number;
   expenses: number;
+  vendorPaid?: number;
   netProfit: number;
+  details?: DayDetails;
 }
 
 interface CachedReportPayload {
@@ -1295,9 +1749,10 @@ async function computeOfflineReport(
   fromIso: string,
   toIso: string
 ) {
-  const [cached, all] = await Promise.all([
+  const [cached, all, custCache] = await Promise.all([
     getGenericCache<CachedReportPayload>('reportsCache', `${shopId}:${fromIso}:${toIso}`),
     getAllRegisterCacheForShop(shopId),
+    getGenericCache<OfflineCustomersCache>('reportsCache', `customers:${shopId}`),
   ]);
 
   // Start with cached baseline rows (if any) and ALWAYS overlay live registerCache rows
@@ -1312,19 +1767,94 @@ async function computeOfflineReport(
 
   for (const e of all) {
     if (e.date >= fromIso && e.date <= toIso) {
+      const prev = rowMap.get(e.date);
+      const purchasesDetails = e.data.rows
+        .filter((r) => r.purchasedQty > 0)
+        .map((r) => ({
+          nameEn: r.nameEn,
+          nameUr: r.nameUr ?? null,
+          qty: round2(r.purchasedQty),
+          unit: r.unit,
+          amount: round2(r.totalCost),
+        }));
+      const salesDetails = e.data.rows
+        .filter((r) => r.soldQty > 0)
+        .flatMap((r) => {
+          const out: DayDetails['sales'] = [];
+          const creditQty = r.udhaarQty ?? 0;
+          const creditAmt = r.udhaarAmount ?? 0;
+          const cashQty = round2(Math.max(0, r.soldQty - creditQty));
+          if (cashQty > 0 || r.totalSelling > 0) {
+            out.push({
+              nameEn: r.nameEn,
+              nameUr: r.nameUr ?? null,
+              qty: cashQty > 0 ? cashQty : r.soldQty,
+              unit: r.unit,
+              amount: round2(r.totalSelling),
+              profit: round2(r.profit),
+              isCredit: false,
+            });
+          }
+          if (creditQty > 0 || creditAmt > 0) {
+            out.push({
+              nameEn: r.nameEn,
+              nameUr: r.nameUr ?? null,
+              qty: round2(creditQty),
+              unit: r.unit,
+              amount: round2(creditAmt),
+              profit: 0,
+              isCredit: true,
+            });
+          }
+          return out;
+        });
+      const expenseDetails = e.data.todayDetails.expenses.map((ex) => ({
+        title: ex.title,
+        amount: round2(ex.amount),
+      }));
+
+      // Overlay any offline khata payments recorded on this date
+      const khataPayDetails: DayDetails['khataPayments'] = [];
+      if (custCache?.customers) {
+        for (const c of custCache.customers) {
+          for (const tx of c.transactions) {
+            if (tx.type === 'PAYMENT' && tx.entryDate === e.date) {
+              khataPayDetails.push({
+                customerName: c.name.trim() || 'Unnamed Customer',
+                amount: round2(tx.amount),
+                notes: tx.notes ?? null,
+              });
+            }
+          }
+        }
+      }
+
       const liveRow: ReportDailyRow = {
         date: e.date,
         purchase: round2(e.data.kpis.todayPurchase),
         sale: round2(e.data.kpis.todaySale),
         grossProfit: round2(e.data.kpis.todayProfit),
         expenses: round2(e.data.todayDetails.otherExpenses),
+        vendorPaid: round2(prev?.vendorPaid ?? 0),
         netProfit: round2(e.data.todayDetails.netProfit),
+        details: {
+          purchases: purchasesDetails,
+          sales: salesDetails,
+          expenses: expenseDetails,
+          khataPayments:
+            khataPayDetails.length > 0
+              ? khataPayDetails
+              : prev?.details?.khataPayments ?? [],
+          vendorTxns: prev?.details?.vendorTxns ?? [],
+        },
       };
       const hasActivity =
         liveRow.purchase > 0 ||
         liveRow.sale > 0 ||
         liveRow.grossProfit !== 0 ||
         liveRow.expenses > 0 ||
+        (liveRow.vendorPaid ?? 0) > 0 ||
+        liveRow.details!.sales.length > 0 ||
         rowMap.has(e.date);
       if (hasActivity) {
         rowMap.set(e.date, liveRow);
@@ -1342,9 +1872,10 @@ async function computeOfflineReport(
       sale: round2(acc.sale + r.sale),
       grossProfit: round2(acc.grossProfit + r.grossProfit),
       expenses: round2(acc.expenses + r.expenses),
+      vendorPaid: round2(acc.vendorPaid + (r.vendorPaid ?? 0)),
       netProfit: round2(acc.netProfit + r.netProfit),
     }),
-    { purchase: 0, sale: 0, grossProfit: 0, expenses: 0, netProfit: 0 }
+    { purchase: 0, sale: 0, grossProfit: 0, expenses: 0, vendorPaid: 0, netProfit: 0 }
   );
 
   // ALWAYS take live stock snapshot from most recently updated registerCache entry
@@ -1368,8 +1899,9 @@ async function computeOfflineReport(
         latest?.kpis.potentialStockMargin ?? cachedSnap?.potentialStockMarginPct ?? 0,
       vendorCount: cachedSnap?.vendorCount ?? 0,
       totalVendorPayable: cachedSnap?.totalVendorPayable ?? 0,
-      customerCount: cachedSnap?.customerCount ?? 0,
-      totalCustomerReceivable: cachedSnap?.totalCustomerReceivable ?? 0,
+      customerCount: custCache?.summary?.customerCount ?? cachedSnap?.customerCount ?? 0,
+      totalCustomerReceivable:
+        custCache?.summary?.totalReceivable ?? cachedSnap?.totalCustomerReceivable ?? 0,
     },
   };
 }
@@ -1441,6 +1973,15 @@ export async function flushSyncQueue(
           } else if (item.tempId && item.tempKind === 'expense' && data?.expense?.id) {
             idMap.set(item.tempId, data.expense.id);
             await putIdMapping(shopId, item.tempId, data.expense.id);
+          } else if (item.tempId && item.tempKind === 'customer') {
+            const realCustId = data?.customer?.id || data?.customerId;
+            if (realCustId) {
+              idMap.set(item.tempId, realCustId);
+              await putIdMapping(shopId, item.tempId, realCustId);
+            }
+          } else if (item.tempId && item.tempKind === 'customerTx' && data?.transaction?.id) {
+            idMap.set(item.tempId, data.transaction.id);
+            await putIdMapping(shopId, item.tempId, data.transaction.id);
           }
           if (item.id !== undefined) await deleteSyncQueueItem(item.id);
           synced++;
@@ -1583,8 +2124,11 @@ export async function offlineAwareShopFetch(
 
   // ONLINE PATH
   if (isOnline) {
-    // Flush any queued offline mutations before reading fresh register data
-    if (method === 'GET' && pathname === '/api/shop/register') {
+    // Flush any queued offline mutations before reading fresh register or khata data
+    if (
+      method === 'GET' &&
+      (pathname === '/api/shop/register' || pathname === '/api/shop/customers')
+    ) {
       const pendingBefore = await countSyncQueueForShop(expectedTenantId).catch(() => 0);
       if (pendingBefore > 0) {
         await flushSyncQueue(expectedTenantId);
@@ -1652,6 +2196,15 @@ export async function offlineAwareShopFetch(
           response.clone().json().then((json) => {
             putGenericCache('reportsCache', expectedTenantId, `${expectedTenantId}:${from}:${to}`, json).catch(() => {});
           }).catch(() => {});
+        } else if (pathname === '/api/shop/customers') {
+          const pendingNow = await countSyncQueueForShop(expectedTenantId).catch(() => 0);
+          if (pendingNow === 0) {
+            response.clone().json().then((json) => {
+              if (json && Array.isArray(json.customers)) {
+                putGenericCache('reportsCache', expectedTenantId, `customers:${expectedTenantId}`, json).catch(() => {});
+              }
+            }).catch(() => {});
+          }
         }
       }
 
@@ -1723,6 +2276,12 @@ export async function offlineAwareShopFetch(
     const from = url.searchParams.get('from') || dt.toISOString().slice(0, 10);
     const data = await computeOfflineReport(expectedTenantId, from, to);
     return jsonResponse(data);
+  }
+
+  if (method === 'GET' && pathname === '/api/shop/customers') {
+    const state = await loadOfflineCustomers(expectedTenantId);
+    await refreshOfflineStatus(expectedTenantId);
+    return jsonResponse({ ...state, offline: true });
   }
 
   if (method === 'POST' || method === 'PATCH' || method === 'DELETE') {

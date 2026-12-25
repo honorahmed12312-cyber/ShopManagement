@@ -24,6 +24,7 @@ import { useShopText, type Lang } from './lang';
 import {
   DEFAULT_VISIBLE_COLUMNS,
   TABLE_COLUMN_DEFINITIONS,
+  saveShowKhataTab,
   saveVisibleColumns,
   type VisibleColumns,
 } from './column-visibility';
@@ -76,6 +77,7 @@ function ModalShell({
 export function AddItemModal({
   shopId,
   shopCategory,
+  shopName,
   date,
   currency,
   supportQuery,
@@ -85,6 +87,7 @@ export function AddItemModal({
 }: {
   shopId: string;
   shopCategory?: string;
+  shopName?: string;
   date: string;
   currency: string;
   supportQuery: string;
@@ -93,7 +96,7 @@ export function AddItemModal({
   onSaved: () => void;
 }) {
   const t = useShopText(lang);
-  const preset = getShopCategoryPreset(shopCategory);
+  const preset = getShopCategoryPreset(shopCategory, shopName);
   const [nameEn, setNameEn] = useState('');
   const [nameUr, setNameUr] = useState('');
   const [unit, setUnit] = useState(preset.defaultUnit);
@@ -777,6 +780,7 @@ export function QuickSaleModal({
   supportQuery,
   preSelectedId,
   lang = 'en',
+  showKhataTab = true,
   onClose,
   onSaved,
 }: {
@@ -790,6 +794,7 @@ export function QuickSaleModal({
   supportQuery: string;
   preSelectedId?: string | null;
   lang?: Lang;
+  showKhataTab?: boolean;
   onClose: () => void;
   onSaved: (meta?: { isCredit?: boolean; receipt?: CustomerReceiptData }) => Promise<void> | void;
 }) {
@@ -823,8 +828,14 @@ export function QuickSaleModal({
   const amountRef = useRef<HTMLInputElement>(null);
 
   const isAmountCalc =
-    saleMode === 'amount' || (saleMode === 'udhaar' && udhaarSubMode === 'amount');
-  const isUdhaarMode = saleMode === 'udhaar';
+    saleMode === 'amount' || (showKhataTab && saleMode === 'udhaar' && udhaarSubMode === 'amount');
+  const isUdhaarMode = showKhataTab && saleMode === 'udhaar';
+
+  useEffect(() => {
+    if (!showKhataTab && saleMode === 'udhaar') {
+      setSaleMode('qty');
+    }
+  }, [showKhataTab, saleMode]);
 
   useEffect(() => {
     if (preSelectedId) {
@@ -1061,7 +1072,7 @@ export function QuickSaleModal({
 
           {/* Section 2: Big Clear Mode Tabs + Inputs */}
           <div className="rounded-xl bg-white/90 border border-slate-200/90 p-2.5 sm:p-3 space-y-2.5 shadow-xs">
-            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+            <div className={`grid gap-1.5 sm:gap-2 ${showKhataTab ? 'grid-cols-3' : 'grid-cols-2'}`}>
               <button
                 type="button"
                 onClick={() => {
@@ -1116,33 +1127,35 @@ export function QuickSaleModal({
                 </div>
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setSaleMode('udhaar');
-                  setError('');
-                  if (selected && selected.currentStock >= 1 && !quantity) {
-                    setQuantity('1');
-                  }
-                }}
-                className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 rounded-xl border-2 cursor-pointer transition-all ${
-                  saleMode === 'udhaar'
-                    ? 'bg-gradient-to-r from-amber-500 to-orange-600 border-amber-600 text-white shadow-md'
-                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-amber-300 hover:bg-amber-50/60'
-                }`}
-              >
-                <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${saleMode === 'udhaar' ? 'bg-white/20 text-white' : 'bg-white text-amber-600 border border-slate-200'}`}>
-                  <BookText className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                </div>
-                <div className="text-left leading-tight min-w-0">
-                  <div className={`text-[11px] sm:text-xs font-extrabold truncate ${t.isUr ? 'font-urdu' : ''}`}>
-                    {t.isUr ? 'کھاتہ / ادھار' : 'Khata / Udhaar'}
+              {showKhataTab && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSaleMode('udhaar');
+                    setError('');
+                    if (selected && selected.currentStock >= 1 && !quantity) {
+                      setQuantity('1');
+                    }
+                  }}
+                  className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 rounded-xl border-2 cursor-pointer transition-all ${
+                    saleMode === 'udhaar'
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-600 border-amber-600 text-white shadow-md'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-amber-300 hover:bg-amber-50/60'
+                  }`}
+                >
+                  <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${saleMode === 'udhaar' ? 'bg-white/20 text-white' : 'bg-white text-amber-600 border border-slate-200'}`}>
+                    <BookText className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
-                  <div className={`hidden sm:block text-[10px] font-medium ${saleMode === 'udhaar' ? 'text-amber-100' : 'text-slate-500'} ${t.isUr ? 'font-urdu' : ''}`}>
-                    {t.isUr ? 'ادھار میں جائے گا' : 'Goes to Khata'}
+                  <div className="text-left leading-tight min-w-0">
+                    <div className={`text-[11px] sm:text-xs font-extrabold truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr ? 'کھاتہ / ادھار' : 'Khata / Udhaar'}
+                    </div>
+                    <div className={`hidden sm:block text-[10px] font-medium ${saleMode === 'udhaar' ? 'text-amber-100' : 'text-slate-500'} ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr ? 'ادھار میں جائے گا' : 'Goes to Khata'}
+                    </div>
                   </div>
-                </div>
-              </button>
+                </button>
+              )}
             </div>
 
             {isUdhaarMode && (
@@ -1576,6 +1589,7 @@ export function ProductsInventoryModal({
 export function ExpensesModal({
   shopId,
   shopCategory,
+  shopName,
   date,
   currency,
   expenses,
@@ -1586,6 +1600,7 @@ export function ExpensesModal({
 }: {
   shopId: string;
   shopCategory?: string;
+  shopName?: string;
   date: string;
   currency: string;
   expenses: RegisterResponse['todayDetails']['expenses'];
@@ -1595,7 +1610,7 @@ export function ExpensesModal({
   onSaved: () => void;
 }) {
   const t = useShopText(lang);
-  const preset = getShopCategoryPreset(shopCategory);
+  const preset = getShopCategoryPreset(shopCategory, shopName);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [saving, setSaving] = useState(false);
@@ -2009,6 +2024,8 @@ export function ShopSettingsModal({
   lang = 'en',
   visibleCols,
   onColumnsChange,
+  showKhataTab = true,
+  onShowKhataTabChange,
   onClose,
   onSaved,
 }: {
@@ -2017,6 +2034,8 @@ export function ShopSettingsModal({
   lang?: Lang;
   visibleCols?: VisibleColumns;
   onColumnsChange?: (next: VisibleColumns) => void;
+  showKhataTab?: boolean;
+  onShowKhataTabChange?: (next: boolean) => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -2223,6 +2242,55 @@ export function ShopSettingsModal({
                   </div>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* Record Sale & Cart — Khata / Udhaar Tab Show / Hide */}
+        {onShowKhataTabChange && (
+          <div className="border-t border-slate-200 pt-3 space-y-2">
+            <span className={`block text-xs font-bold uppercase text-slate-600 ${t.isUr ? 'font-urdu normal-case' : ''}`}>
+              {t.isUr ? 'ریکارڈ سیل اور کارٹ آپشنز' : 'Record Sale & Cart Options'}
+            </span>
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-amber-200 bg-amber-50/70 text-xs">
+              <div className="min-w-0">
+                <div className={`font-bold text-slate-800 ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.isUr ? 'کھاتہ / ادھار ٹیب (Record Sale)' : 'Khata / Udhaar Tab'}
+                </div>
+                <div className={`text-[10.5px] text-slate-500 ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.isUr
+                    ? 'Record Sale ماڈل اور کسٹمر کارٹ میں کھاتہ/ادھار آپشن'
+                    : 'Show or hide Udhaar tab in Record Sale modal & Cart'}
+                </div>
+              </div>
+              <div className="inline-flex items-center gap-3 shrink-0 text-[11px] font-semibold">
+                <label className="inline-flex items-center gap-1 cursor-pointer text-emerald-700">
+                  <input
+                    type="radio"
+                    name="khata-tab-vis"
+                    checked={showKhataTab}
+                    onChange={() => {
+                      saveShowKhataTab(shop.id, true);
+                      onShowKhataTabChange(true);
+                    }}
+                    className="accent-emerald-600 cursor-pointer"
+                  />
+                  <span>{t.isUr ? 'ہاں' : 'Show'}</span>
+                </label>
+                <label className="inline-flex items-center gap-1 cursor-pointer text-rose-600">
+                  <input
+                    type="radio"
+                    name="khata-tab-vis"
+                    checked={!showKhataTab}
+                    onChange={() => {
+                      saveShowKhataTab(shop.id, false);
+                      onShowKhataTabChange(false);
+                    }}
+                    className="accent-rose-600 cursor-pointer"
+                  />
+                  <span>{t.isUr ? 'نہیں' : 'Hide'}</span>
+                </label>
+              </div>
             </div>
           </div>
         )}
