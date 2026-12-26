@@ -157,9 +157,10 @@ export function ThermalRegisterReceipt({
         </div>
       </div>
 
-      <div className="text-center text-[8.5px] pt-1">
+      <div className="text-center text-[8.5px] pt-1 space-y-0.5">
         <div>*** THANK YOU ***</div>
         <div>Powered by onlinekhataapp</div>
+        <div className="font-semibold">Made by 03155063557</div>
       </div>
     </div>
   );
@@ -261,6 +262,7 @@ export function ThermalCustomerSaleReceipt({
       <div className="text-center text-[8.5px] pt-1 space-y-0.5">
         <div className="font-bold">*** THANK YOU FOR SHOPPING ***</div>
         <div>Powered by onlinekhataapp</div>
+        <div className="font-semibold">Made by 03155063557</div>
       </div>
     </div>
   );
@@ -369,8 +371,126 @@ export function ThermalReportReceipt({
         ))}
       </div>
 
-      <div className="text-center text-[8.5px] pt-1">
+      <div className="text-center text-[8.5px] pt-1 space-y-0.5">
         <div>Powered by onlinekhataapp</div>
+        <div className="font-semibold">Made by 03155063557</div>
+      </div>
+    </div>
+  );
+}
+
+export interface HistoryReceiptData {
+  txnId: string;
+  shopName: string;
+  shopSubtitle: string;
+  currency: string;
+  typeLabel: string;
+  dateTimeLabel: string;
+  partyLabel?: string | null;
+  referenceNo?: string | null;
+  note?: string | null;
+  paymentMode: string;
+  items: Array<{
+    name: string;
+    qtyLabel: string;
+    rateLabel?: string;
+    amount: number;
+  }>;
+  totalAmount: number;
+}
+
+/**
+ * Thermal receipt for reprinting any ledger entry from /shop/history.
+ * Customer-facing sale entries strictly exclude purchaseRate, cost, and profit.
+ */
+export function ThermalTransactionReceipt({
+  receipt,
+}: {
+  receipt: HistoryReceiptData;
+}) {
+  return (
+    <div className="thermal-only print-receipt" dir="ltr">
+      <div className="text-center border-b border-dashed border-black pb-1.5 mb-1.5">
+        <div className="text-[15px] font-bold uppercase tracking-wide leading-tight">
+          {receipt.shopName}
+        </div>
+        {receipt.shopSubtitle && (
+          <div className="text-[8.5px] leading-tight mt-0.5">
+            {receipt.shopSubtitle}
+          </div>
+        )}
+        <div className="text-[9.5px] font-bold mt-1 uppercase">
+          {receipt.typeLabel}
+        </div>
+        <div className="text-[9px] font-bold font-mono mt-0.5">
+          {receipt.txnId}
+        </div>
+        <div className="text-[8.5px]">{receipt.dateTimeLabel}</div>
+      </div>
+
+      {(receipt.partyLabel || receipt.referenceNo) && (
+        <div className="border-b border-dashed border-black pb-1 mb-1.5 text-[8.5px] space-y-0.5">
+          {receipt.partyLabel && (
+            <div className="flex justify-between gap-2">
+              <span className="font-semibold">Account:</span>
+              <span className="font-bold truncate">{receipt.partyLabel}</span>
+            </div>
+          )}
+          {receipt.referenceNo && (
+            <div className="flex justify-between gap-2">
+              <span className="font-semibold">Ref #:</span>
+              <span className="font-mono">{receipt.referenceNo}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="border-b border-dashed border-black pb-1.5 mb-1.5">
+        <div className="flex justify-between text-[9px] font-bold border-b border-black pb-0.5 mb-1">
+          <span className="flex-1">DETAILS</span>
+          <span className="w-12 text-center">QTY</span>
+          <span className="w-14 text-right">AMOUNT</span>
+        </div>
+        {receipt.items.map((item, idx) => (
+          <div key={`${item.name}-${idx}`} className="mb-1 text-[9.5px] leading-tight">
+            <div className="font-bold truncate">{item.name}</div>
+            <div className="flex justify-between text-[8.5px]">
+              <span className="flex-1">{item.rateLabel || ''}</span>
+              <span className="w-12 text-center">{item.qtyLabel}</span>
+              <span className="w-14 text-right font-semibold">
+                {formatNum(item.amount)}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-0.5 text-[10px] border-b border-dashed border-black pb-1.5 mb-1.5">
+        {receipt.items.length > 1 && (
+          <div className="flex justify-between text-[9px]">
+            <span>Total Items</span>
+            <span>{receipt.items.length}</span>
+          </div>
+        )}
+        <div className="flex justify-between font-bold text-[12px] pt-0.5 border-t border-black">
+          <span>TOTAL</span>
+          <span>
+            {receipt.currency} {formatNum(receipt.totalAmount)}
+          </span>
+        </div>
+        <div className="flex justify-between text-[8.5px]">
+          <span>Mode</span>
+          <span className="font-bold">{receipt.paymentMode}</span>
+        </div>
+        {receipt.note && (
+          <div className="text-[8.5px] pt-0.5">Note: {receipt.note}</div>
+        )}
+      </div>
+
+      <div className="text-center text-[8.5px] pt-1 space-y-0.5">
+        <div className="font-bold">*** THANK YOU ***</div>
+        <div>Powered by onlinekhataapp</div>
+        <div className="font-semibold">Made by 03155063557</div>
       </div>
     </div>
   );

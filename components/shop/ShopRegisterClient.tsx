@@ -699,6 +699,7 @@ export function ShopRegisterClient({
               currency={currency}
               lang={lang}
               value={search}
+              localProducts={data.allProducts}
               inputRef={searchInputRef}
               onChange={setSearch}
               onSelectProduct={handleSelectSearchProduct}

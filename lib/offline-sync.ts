@@ -1,7 +1,8 @@
 'use client';
 
 import type { ProductItem, RegisterResponse, RegisterRow } from '@/components/shop/types';
-import { round2 } from '@/lib/format';
+import { formatNum, formatQty, round2 } from '@/lib/format';
+import { generateTxnId, sanitizeTxnId } from '@/lib/txn-id';
 import {
   clearShopOfflineData,
   countSyncQueueForShop,
@@ -113,8 +114,8 @@ export async function safeSeedRegisterCacheFromSSR(
 }
 
 const warmedShops = new Set<string>();
-const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v8';
-const STATIC_CACHE_NAME = 'hisab-static-v8';
+const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v9';
+const STATIC_CACHE_NAME = 'hisab-static-v9';
 
 async function directCacheShopRoutes(routes: string[]): Promise<void> {
   if (typeof caches === 'undefined') return;
@@ -184,6 +185,27 @@ export async function isShopRouteCachedOffline(pathname: string): Promise<boolea
   }
 }
 
+const WARM_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes — saves Neon CU hours on repeat loads
+const ACCESS_CHECK_COOLDOWN_MS = 15 * 60 * 1000; // 15 minutes — lets Neon scale-to-zero cleanly
+
+function readCooldownTs(key: string, storage: 'local' | 'session'): number {
+  try {
+    const raw = (storage === 'local' ? window.localStorage : window.sessionStorage).getItem(key);
+    const num = Number(raw || 0);
+    return Number.isFinite(num) ? num : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeCooldownTs(key: string, storage: 'local' | 'session', ts: number) {
+  try {
+    (storage === 'local' ? window.localStorage : window.sessionStorage).setItem(key, String(ts));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export async function warmOfflineCaches(
   shopId: string,
   todayIso: string,
@@ -191,24 +213,59 @@ export async function warmOfflineCaches(
 ): Promise<void> {
   const warmKey = `${shopId}:${supportShopId || 'owner'}`;
   if (typeof window === 'undefined' || !navigator.onLine || warmedShops.has(warmKey)) return;
-  warmedShops.add(warmKey);
 
   const qs = supportShopId ? `?tenantId=${encodeURIComponent(supportShopId)}` : '';
-  const routes = [`/shop${qs}`, `/shop/reports${qs}`, `/shop/khata${qs}`];
+  const routes = [`/shop${qs}`, `/shop/reports${qs}`, `/shop/khata${qs}`, `/shop/history${qs}`];
 
-  // 1. Directly cache HTML shells + static chunks right away (doesn't wait for SW activation)
-  const directWarmPromise = directCacheShopRoutes(routes);
+  // Skip warming entirely if already warmed within the last 30 min AND core shells are cached
+  const coolKey = `shop_offline_warmed_at_${warmKey}`;
+  const lastWarmed = readCooldownTs(coolKey, 'local');
+  const recentlyWarmed = Date.now() - lastWarmed < WARM_COOLDOWN_MS;
+  if (recentlyWarmed) {
+    const [hasReports, hasKhata, hasHistory] = await Promise.all([
+      isShopRouteCachedOffline('/shop/reports'),
+      isShopRouteCachedOffline('/shop/khata'),
+      isShopRouteCachedOffline('/shop/history'),
+    ]);
+    if (hasReports && hasKhata && hasHistory) {
+      warmedShops.add(warmKey);
+      return;
+    }
+  }
 
-  // 2. Also notify active SW once ready so SW stays in sync too
-  if ('serviceWorker' in navigator) {
+  warmedShops.add(warmKey);
+
+  // Lazy delay (3s) so initial page render finishes smoothly without a DB burst
+  await new Promise((r) => window.setTimeout(r, 3000));
+  if (!navigator.onLine) {
+    warmedShops.delete(warmKey);
+    return;
+  }
+
+  // Only fetch HTML shells that are NOT already cached
+  const missingRoutes: string[] = [];
+  for (const r of routes) {
+    const pathOnly = r.split('?')[0];
+    const cached = await isShopRouteCachedOffline(pathOnly);
+    if (!cached || !recentlyWarmed) {
+      missingRoutes.push(r);
+    }
+  }
+
+  // 1. Cache missing HTML shells + static chunks directly
+  const directWarmPromise =
+    missingRoutes.length > 0 ? directCacheShopRoutes(missingRoutes) : Promise.resolve();
+
+  // 2. Keep active SW in sync for missing routes only
+  if (missingRoutes.length > 0 && 'serviceWorker' in navigator) {
     navigator.serviceWorker.ready
       .then((reg) => {
-        reg.active?.postMessage({ type: 'WARM_SHOP_ROUTES', routes });
+        reg.active?.postMessage({ type: 'WARM_SHOP_ROUTES', routes: missingRoutes });
       })
       .catch(() => {});
   }
 
-  // 3. Quietly warm default 30-day report & month/year overview into IndexedDB (only when online)
+  // 3. Warm only core offline data caches once every 30 min (no background sales-overview burst)
   try {
     const toDate = new Date(`${todayIso}T00:00:00Z`);
     const fromDate = new Date(toDate);
@@ -227,19 +284,14 @@ export async function warmOfflineCaches(
         url: `/api/shop/reports?${tq}&from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(todayIso)}`,
       },
       {
-        store: 'overviewCache',
-        key: `${shopId}:month:${todayIso}`,
-        url: `/api/shop/sales-overview?${tq}&date=${encodeURIComponent(todayIso)}&period=month`,
-      },
-      {
-        store: 'overviewCache',
-        key: `${shopId}:year:${todayIso}`,
-        url: `/api/shop/sales-overview?${tq}&date=${encodeURIComponent(todayIso)}&period=year`,
-      },
-      {
         store: 'reportsCache',
         key: `customers:${shopId}`,
         url: `/api/shop/customers?${tq}`,
+      },
+      {
+        store: 'reportsCache',
+        key: `history:${shopId}`,
+        url: `/api/shop/history?${tq}&from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(todayIso)}`,
       },
     ];
 
@@ -258,6 +310,8 @@ export async function warmOfflineCaches(
         }
       }),
     ]);
+
+    writeCooldownTs(coolKey, 'local', Date.now());
   } catch {
     warmedShops.delete(warmKey);
   }
@@ -971,11 +1025,28 @@ async function handleOfflineMutation(
       await saveOfflineCustomers(shopId, recalculateCustomerSummary(custState));
     }
 
+    // Mirror offline sale (grouped by transactionId) into History cache
+    const saleTxnId = sanitizeTxnId(body?.transactionId) || generateTxnId(dateParam);
+    const saleNoteRaw = body?.notes ? String(body.notes).trim() : null;
+    await appendOfflineHistorySale(shopId, {
+      txnId: saleTxnId,
+      isCredit,
+      entryDate: dateParam,
+      note: saleNoteRaw,
+      item: {
+        name: product.nameEn,
+        nameUr: product.nameUr ?? null,
+        qtyLabel: `${formatQty(quantity)} ${product.unit}`,
+        rateLabel: `@ ${formatNum(round2(sellingRate))}`,
+        amount: totalSelling,
+      },
+    });
+
     await enqueueSyncItem({
       shopId,
       method: 'POST',
       path: rawPathWithQuery,
-      body,
+      body: { ...(body || {}), transactionId: saleTxnId },
       tempId: offlineCustomerId,
       tempKind: offlineCustomerId ? 'customer' : null,
       label: `Sale${isCredit ? ' (Udhaar)' : ''}: ${product.nameEn}`,
@@ -991,6 +1062,7 @@ async function handleOfflineMutation(
         offline: true,
         tenantId: shopId,
         isCredit,
+        transactionId: saleTxnId,
         customerId: offlineCustomerId,
         sale: {
           productId,
@@ -1538,6 +1610,144 @@ async function saveOfflineCustomers(shopId: string, state: OfflineCustomersCache
   await putGenericCache('reportsCache', shopId, `customers:${shopId}`, state);
 }
 
+interface OfflineHistoryEntry {
+  id: string;
+  txnId: string;
+  category: 'SALE' | 'PURCHASE' | 'EXPENSE' | 'KHATA' | 'VENDOR';
+  subType:
+    | 'CASH_SALE'
+    | 'KHATA_SALE'
+    | 'STOCK_PURCHASE'
+    | 'EXPENSE'
+    | 'KHATA_PAYMENT'
+    | 'KHATA_CREDIT'
+    | 'VENDOR_PAYMENT'
+    | 'VENDOR_PURCHASE';
+  direction: 'IN' | 'OUT' | 'CREDIT';
+  title: string;
+  subtitle: string | null;
+  partyLabel: string | null;
+  referenceNo: string | null;
+  paymentMode: string;
+  entryDate: string;
+  timestamp: string;
+  totalAmount: number;
+  note: string | null;
+  items: Array<{
+    name: string;
+    nameUr?: string | null;
+    qtyLabel: string;
+    rateLabel?: string;
+    amount: number;
+  }>;
+}
+
+interface OfflineHistoryCache {
+  tenantId: string;
+  from: string | null;
+  to: string | null;
+  summary: {
+    totalCount: number;
+    salesCount: number;
+    salesTotal: number;
+    purchasesTotal: number;
+    expensesTotal: number;
+    khataReceivedTotal: number;
+    vendorPaidTotal: number;
+  };
+  entries: OfflineHistoryEntry[];
+}
+
+function recomputeHistorySummary(entries: OfflineHistoryEntry[]): OfflineHistoryCache['summary'] {
+  return {
+    totalCount: entries.length,
+    salesCount: entries.filter((e) => e.category === 'SALE').length,
+    salesTotal: round2(
+      entries
+        .filter((e) => e.subType === 'CASH_SALE' || e.subType === 'KHATA_PAYMENT')
+        .reduce((s, e) => s + e.totalAmount, 0)
+    ),
+    purchasesTotal: round2(
+      entries.filter((e) => e.category === 'PURCHASE').reduce((s, e) => s + e.totalAmount, 0)
+    ),
+    expensesTotal: round2(
+      entries.filter((e) => e.category === 'EXPENSE').reduce((s, e) => s + e.totalAmount, 0)
+    ),
+    khataReceivedTotal: round2(
+      entries.filter((e) => e.subType === 'KHATA_PAYMENT').reduce((s, e) => s + e.totalAmount, 0)
+    ),
+    vendorPaidTotal: round2(
+      entries.filter((e) => e.subType === 'VENDOR_PAYMENT').reduce((s, e) => s + e.totalAmount, 0)
+    ),
+  };
+}
+
+async function loadOfflineHistory(shopId: string): Promise<OfflineHistoryCache> {
+  const cached = await getGenericCache<OfflineHistoryCache>('reportsCache', `history:${shopId}`);
+  if (!cached || !Array.isArray(cached.entries)) {
+    return {
+      tenantId: shopId,
+      from: null,
+      to: null,
+      summary: {
+        totalCount: 0,
+        salesCount: 0,
+        salesTotal: 0,
+        purchasesTotal: 0,
+        expensesTotal: 0,
+        khataReceivedTotal: 0,
+        vendorPaidTotal: 0,
+      },
+      entries: [],
+    };
+  }
+  return structuredClone(cached);
+}
+
+async function appendOfflineHistorySale(
+  shopId: string,
+  payload: {
+    txnId: string;
+    isCredit: boolean;
+    entryDate: string;
+    note: string | null;
+    item: OfflineHistoryEntry['items'][number];
+  }
+): Promise<void> {
+  const state = await loadOfflineHistory(shopId);
+  const existing = state.entries.find((e) => e.txnId === payload.txnId && e.category === 'SALE');
+  if (existing) {
+    existing.items.push(payload.item);
+    existing.totalAmount = round2(existing.totalAmount + payload.item.amount);
+    existing.timestamp = new Date().toISOString();
+    existing.subtitle = `${existing.items.length} items`;
+    existing.title =
+      existing.items.length === 2
+        ? `${existing.items[0].name} + ${existing.items[1].name}`
+        : `${existing.items[0].name}, ${existing.items[1].name} +${existing.items.length - 2} more`;
+  } else {
+    state.entries.unshift({
+      id: `sale-${payload.txnId}`,
+      txnId: payload.txnId,
+      category: 'SALE',
+      subType: payload.isCredit ? 'KHATA_SALE' : 'CASH_SALE',
+      direction: payload.isCredit ? 'CREDIT' : 'IN',
+      title: payload.item.name,
+      subtitle: '1 item',
+      partyLabel: payload.isCredit ? 'Customer Khata (Udhaar)' : 'Walk-in Customer',
+      referenceNo: null,
+      paymentMode: payload.isCredit ? 'KHATA / UDHAAR' : 'CASH PAID',
+      entryDate: payload.entryDate,
+      timestamp: new Date().toISOString(),
+      totalAmount: payload.item.amount,
+      note: payload.note,
+      items: [payload.item],
+    });
+  }
+  state.summary = recomputeHistorySummary(state.entries);
+  await putGenericCache('reportsCache', shopId, `history:${shopId}`, state);
+}
+
 interface OverviewPoint {
   key: string;
   label: string;
@@ -2065,17 +2275,29 @@ export async function wipeOfflineAccessAndRedirect(
 }
 
 /**
- * Checks live server account status whenever online.
- * If Admin blocked/deactivated this user or suspended the shop, immediately wipes
- * all offline IndexedDB & Service Worker caches and redirects to /suspended.
+ * Checks live server account status with a 15-minute cooldown (unless force=true on reconnect).
+ * Lets Neon PostgreSQL scale-to-zero after 5 minutes of inactivity to save free CU hours.
+ * Note: Every normal API call (/register, /sales, /items, etc.) already checks isActive server-side.
  */
-export async function enforceAccessAndWipeIfBlocked(): Promise<boolean> {
+export async function enforceAccessAndWipeIfBlocked(options?: {
+  force?: boolean;
+}): Promise<boolean> {
   if (typeof window === 'undefined' || !navigator.onLine || accessCheckInFlight || wipeInProgress) {
     return true;
   }
+
+  const coolKey = 'shop_last_access_check_at';
+  if (!options?.force) {
+    const last = readCooldownTs(coolKey, 'session');
+    if (Date.now() - last < ACCESS_CHECK_COOLDOWN_MS) {
+      return true;
+    }
+  }
+
   accessCheckInFlight = true;
   try {
     const res = await fetch('/api/auth/me', { cache: 'no-store' });
+    writeCooldownTs(coolKey, 'session', Date.now());
     if (res.status === 401) {
       await wipeOfflineAccessAndRedirect('/login');
       return false;
@@ -2205,6 +2427,15 @@ export async function offlineAwareShopFetch(
               }
             }).catch(() => {});
           }
+        } else if (pathname === '/api/shop/history') {
+          const pendingNow = await countSyncQueueForShop(expectedTenantId).catch(() => 0);
+          if (pendingNow === 0) {
+            response.clone().json().then((json) => {
+              if (json && Array.isArray(json.entries)) {
+                putGenericCache('reportsCache', expectedTenantId, `history:${expectedTenantId}`, json).catch(() => {});
+              }
+            }).catch(() => {});
+          }
         }
       }
 
@@ -2282,6 +2513,25 @@ export async function offlineAwareShopFetch(
     const state = await loadOfflineCustomers(expectedTenantId);
     await refreshOfflineStatus(expectedTenantId);
     return jsonResponse({ ...state, offline: true });
+  }
+
+  if (method === 'GET' && pathname === '/api/shop/history') {
+    const state = await loadOfflineHistory(expectedTenantId);
+    const fromParam = url.searchParams.get('from');
+    const toParam = url.searchParams.get('to');
+    const filtered = state.entries.filter((e) => {
+      if (fromParam && e.entryDate < fromParam) return false;
+      if (toParam && e.entryDate > toParam) return false;
+      return true;
+    });
+    return jsonResponse({
+      tenantId: expectedTenantId,
+      from: fromParam,
+      to: toParam,
+      offline: true,
+      summary: recomputeHistorySummary(filtered),
+      entries: filtered,
+    });
   }
 
   if (method === 'POST' || method === 'PATCH' || method === 'DELETE') {

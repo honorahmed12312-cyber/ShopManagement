@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { shopFetch } from '@/lib/shop-client-fetch';
 import { formatNum, formatQty, round2 } from '@/lib/format';
+import { generateTxnId } from '@/lib/txn-id';
 import type { Lang } from './lang';
 import type { CustomerReceiptData } from './ThermalReceipt';
 
@@ -47,6 +48,7 @@ export function ProductSearchSelect({
   currency,
   lang,
   value,
+  localProducts,
   inputRef,
   onChange,
   onSelectProduct,
@@ -56,6 +58,15 @@ export function ProductSearchSelect({
   currency: string;
   lang: Lang;
   value: string;
+  /** When passed (e.g. data.allProducts from Register), search runs instantaneously in memory with 0 Neon DB queries! */
+  localProducts?: Array<{
+    id: string;
+    nameEn: string;
+    nameUr: string | null;
+    unit: string;
+    sellingRate: number;
+    currentStock: number;
+  }>;
   inputRef?: React.RefObject<HTMLInputElement | null>;
   onChange: (next: string) => void;
   onSelectProduct: (product: SafeSearchProduct) => void;
@@ -81,9 +92,38 @@ export function ProductSearchSelect({
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  // Fetch matching products from API (online + offline fallback)
+  // Instant in-memory search when localProducts is available (0 DB queries, 0ms latency!)
+  // Falls back to /api/shop/products/search only if localProducts isn't supplied.
   useEffect(() => {
     if (!open && value.trim() === '') return;
+
+    if (localProducts) {
+      const q = value.trim().toLowerCase();
+      const matched = q
+        ? localProducts.filter(
+            (p) =>
+              p.id.toLowerCase().includes(q) ||
+              p.nameEn.toLowerCase().includes(q) ||
+              (p.nameUr?.toLowerCase().includes(q) ?? false)
+          )
+        : localProducts;
+      // Strictly expose customer-safe fields ONLY (no purchaseRate / cost / profit)
+      const safeList: SafeSearchProduct[] = matched.slice(0, 40).map((p) => ({
+        id: p.id,
+        nameEn: p.nameEn,
+        nameUr: p.nameUr,
+        unit: p.unit,
+        sellingRate: p.sellingRate,
+        currentStock: p.currentStock,
+      }));
+      setResults(safeList);
+      setIsOffline(typeof navigator !== 'undefined' ? !navigator.onLine : false);
+      setLoading(false);
+      const firstInStock = safeList.findIndex((p) => p.currentStock > 0);
+      setActiveIndex(firstInStock >= 0 ? firstInStock : 0);
+      return;
+    }
+
     let active = true;
     const timer = setTimeout(async () => {
       setLoading(true);
@@ -105,13 +145,13 @@ export function ProductSearchSelect({
       } finally {
         if (active) setLoading(false);
       }
-    }, 120);
+    }, 180);
 
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [shopId, value, open]);
+  }, [shopId, value, open, localProducts]);
 
   function selectOption(p: SafeSearchProduct) {
     if (p.currentStock <= 0) return;
@@ -402,6 +442,7 @@ export function CustomerCartBox({
     setSubmitting(true);
 
     const completedItems: CustomerReceiptData['items'] = [];
+    const txnId = generateTxnId(date);
 
     try {
       for (const item of cart) {
@@ -418,6 +459,7 @@ export function CustomerCartBox({
               sellingRate: item.sellingRate,
               date,
               isCredit,
+              transactionId: txnId,
               notes: note.trim() || undefined,
             }),
           }
@@ -451,10 +493,7 @@ export function CustomerCartBox({
         hour: '2-digit',
         minute: '2-digit',
       });
-      const receiptNo = `${now.getHours().toString().padStart(2, '0')}${now
-        .getMinutes()
-        .toString()
-        .padStart(2, '0')}-${Math.floor(100 + Math.random() * 900)}`;
+      const receiptNo = txnId;
 
       const receipt: CustomerReceiptData = {
         receiptNo,

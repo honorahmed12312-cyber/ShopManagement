@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { parseEntryDate, requireShopContext } from '@/lib/shop-context';
 import { formatQty, formatSubUnit, round2 } from '@/lib/format';
+import { attachTxnTag, generateTxnId, sanitizeTxnId } from '@/lib/txn-id';
 
 export async function POST(request: NextRequest) {
   const queryTenantId =
@@ -21,6 +22,7 @@ export async function POST(request: NextRequest) {
     const productId = String(body?.productId ?? '').trim();
     const isCredit = Boolean(body?.isCredit);
     const creditNote = String(body?.notes ?? '').trim();
+    const txnId = sanitizeTxnId(body?.transactionId) || generateTxnId();
     const rawQtyInput =
       body?.quantity !== undefined && body?.quantity !== '' && body?.quantity !== null
         ? Number(body.quantity)
@@ -138,9 +140,10 @@ export async function POST(request: NextRequest) {
           throw new Error('INSUFFICIENT_STOCK');
         }
 
-        const saleNote = isCredit
+        const rawSaleNote = isCredit
           ? creditNote || `Udhaar sale (${formatQty(quantity)} ${product.unit})`
           : creditNote || null;
+        const saleNote = attachTxnTag(rawSaleNote, txnId);
 
         const sale = await tx.dailySale.create({
           data: {
@@ -179,9 +182,12 @@ export async function POST(request: NextRequest) {
               type: 'CREDIT',
               amount: totalSelling,
               entryDate,
-              notes: creditNote
-                ? `${formatQty(quantity)} ${product.unit} ${product.nameEn} — ${creditNote}`
-                : `${formatQty(quantity)} ${product.unit} ${product.nameEn} (Udhaar Sale)`,
+              notes: attachTxnTag(
+                creditNote
+                  ? `${formatQty(quantity)} ${product.unit} ${product.nameEn} — ${creditNote}`
+                  : `${formatQty(quantity)} ${product.unit} ${product.nameEn} (Udhaar Sale)`,
+                txnId
+              ),
             },
           });
         }
@@ -196,6 +202,7 @@ export async function POST(request: NextRequest) {
         ok: true,
         tenantId: shopId,
         isCredit,
+        transactionId: txnId,
         customerId: result.customerId,
         sale: result.sale,
       },

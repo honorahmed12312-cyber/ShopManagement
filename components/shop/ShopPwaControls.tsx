@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CloudOff, Download, RefreshCw, Wifi } from 'lucide-react';
 import {
   enforceAccessAndWipeIfBlocked,
@@ -30,6 +30,13 @@ export function ShopPwaControls({
   const [pendingCount, setPendingCount] = useState(0);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
+
+  // Keep latest callback in a ref so parent re-renders (clicks, typing, modals)
+  // NEVER re-run the effect or fire extra /api/auth/me DB queries!
+  const onSyncedRef = useRef(onSynced);
+  useEffect(() => {
+    onSyncedRef.current = onSynced;
+  }, [onSynced]);
 
   useEffect(() => {
     setOnline(navigator.onLine);
@@ -65,17 +72,19 @@ export function ShopPwaControls({
     };
     const onOnline = async () => {
       setOnline(true);
-      const allowed = await enforceAccessAndWipeIfBlocked();
+      // Force check only when reconnecting from offline so blocked users are wiped promptly
+      const allowed = await enforceAccessAndWipeIfBlocked({ force: true });
       if (!allowed) return;
       const result = await flushSyncQueue(shopId);
-      if (result.synced > 0 && onSynced) {
-        onSynced();
+      if (result.synced > 0 && onSyncedRef.current) {
+        onSyncedRef.current();
       }
     };
     const onOffline = () => {
       setOnline(false);
     };
     const onVisibility = () => {
+      // Respects 15-minute cooldown internally so switching tabs doesn't wake Neon DB
       if (document.visibilityState === 'visible' && navigator.onLine) {
         enforceAccessAndWipeIfBlocked();
       }
@@ -88,20 +97,16 @@ export function ShopPwaControls({
     window.addEventListener('offline', onOffline);
     document.addEventListener('visibilitychange', onVisibility);
 
-    // Check block status & auto-flush pending queue on mount if online
+    // On initial mount (online): flush pending queue first; check block status with cooldown
+    // (No 60s setInterval! That kept Neon awake 24/7. Every normal API call already checks isActive.)
     if (navigator.onLine) {
       enforceAccessAndWipeIfBlocked().then((allowed) => {
         if (!allowed) return;
         flushSyncQueue(shopId).then((res) => {
-          if (res.synced > 0 && onSynced) onSynced();
+          if (res.synced > 0 && onSyncedRef.current) onSyncedRef.current();
         });
       });
     }
-
-    // Periodic check while online (every 60s) so newly blocked users are kicked promptly
-    const interval = window.setInterval(() => {
-      if (navigator.onLine) enforceAccessAndWipeIfBlocked();
-    }, 60_000);
 
     return () => {
       window.removeEventListener('beforeinstallprompt', onInstallPrompt);
@@ -110,14 +115,13 @@ export function ShopPwaControls({
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       document.removeEventListener('visibilitychange', onVisibility);
-      window.clearInterval(interval);
     };
-  }, [shopId, onSynced]);
+  }, [shopId]);
 
   async function handleManualSync() {
     if (!navigator.onLine || syncing) return;
     const res = await flushSyncQueue(shopId);
-    if (res.synced > 0 && onSynced) onSynced();
+    if (res.synced > 0 && onSyncedRef.current) onSyncedRef.current();
   }
 
   async function handleInstallClick() {

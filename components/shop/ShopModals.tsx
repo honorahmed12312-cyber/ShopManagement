@@ -20,6 +20,7 @@ import {
 import type { ProductItem, RegisterResponse, ReportResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
 import { formatNum, formatQty, formatSubUnit, round2 } from '@/lib/format';
+import { generateTxnId } from '@/lib/txn-id';
 import { useShopText, type Lang } from './lang';
 import {
   DEFAULT_VISIBLE_COLUMNS,
@@ -915,6 +916,7 @@ export function QuickSaleModal({
     }
     setError('');
     setSaving(true);
+    const txnId = generateTxnId(date);
     try {
       const payload = isAmountCalc
         ? {
@@ -924,6 +926,7 @@ export function QuickSaleModal({
             sellingRate: rateNum,
             date,
             isCredit: isUdhaarMode,
+            transactionId: txnId,
             notes: isUdhaarMode ? udhaarNote.trim() : undefined,
           }
         : {
@@ -933,6 +936,7 @@ export function QuickSaleModal({
             sellingRate: rateNum,
             date,
             isCredit: isUdhaarMode,
+            transactionId: txnId,
             notes: isUdhaarMode ? udhaarNote.trim() : undefined,
           };
       const res = await shopFetch(shopId, `/api/shop/sales${supportQuery}`, {
@@ -953,10 +957,7 @@ export function QuickSaleModal({
         hour: '2-digit',
         minute: '2-digit',
       });
-      const receiptNo = `${now.getHours().toString().padStart(2, '0')}${now
-        .getMinutes()
-        .toString()
-        .padStart(2, '0')}-${Math.floor(100 + Math.random() * 900)}`;
+      const receiptNo = data?.transactionId || txnId;
 
       const receipt: CustomerReceiptData = {
         receiptNo,
