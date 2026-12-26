@@ -223,8 +223,12 @@ export function ReportsPageClient({
         <ShopSubHeader
           shopId={tenantId}
           shopName={shop.name}
-          pageTitle={isUr ? 'ڈیلی رپورٹس' : 'Daily Reports'}
-          pageSubtitle={isUr ? 'سیل، منافع اور اسٹاک کا مکمل خلاصہ' : 'Sales, Profit, Stock & Khata summary'}
+          pageTitle={isUr ? 'منافع اور رپورٹس' : 'Profit & Reports'}
+          pageSubtitle={
+            isUr
+              ? 'سیل، خرچہ، منافع اور اسٹاک کا خلاصہ'
+              : 'Daily sale, expense, profit & stock summary'
+          }
           supportShopId={supportShopId}
           isSuperAdminSupport={isSuperAdminSupport}
           lang={lang}
@@ -405,7 +409,7 @@ export function ReportsPageClient({
             <div className="glass-panel-head text-white px-4 py-2.5 text-xs font-bold flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className={isUr ? 'font-urdu text-sm' : ''}>
-                  {isUr ? 'تاریخ وار حساب کی مکمل تفصیل' : 'Day-by-Day Sales & Profit Report'}
+                  {isUr ? 'روزانہ سیل، خرچہ اور منافع' : 'Daily Profit & Expense Report'}
                 </span>
                 {report?.offline && (
                   <span className="px-2 py-0.5 rounded-full bg-amber-400 text-[#1a1400] text-[10px] font-extrabold">

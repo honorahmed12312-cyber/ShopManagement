@@ -68,8 +68,8 @@ export function ShopBottomNav({
     {
       key: 'reports',
       href: `/shop/reports${qs}`,
-      title: isUr ? 'ڈیلی رپورٹس' : 'Daily Reports',
-      subtitle: isUr ? 'سیل، منافع اور اسٹاک' : 'Sales, Profit & Stock',
+      title: isUr ? 'منافع اور رپورٹس' : 'Profit & Reports',
+      subtitle: isUr ? 'سیل، خرچہ اور خالص منافع' : 'Daily sale, expense & profit',
       icon: Calculator,
       iconBg: 'bg-emerald-50 border-emerald-200/80',
       iconColor: 'text-[#0b8a3e]',
@@ -78,8 +78,8 @@ export function ShopBottomNav({
     {
       key: 'history',
       href: `/shop/history${qs}`,
-      title: isUr ? 'ٹرانزیکشن ہسٹری' : 'History / Ledger',
-      subtitle: isUr ? 'ہر بل اور رسید پرنٹ' : 'All bills & receipt logs',
+      title: isUr ? 'بل اور واپسی' : 'Bills & Returns',
+      subtitle: isUr ? 'بل تلاش، پرنٹ اور واپسی' : 'Find, print & return bills',
       icon: History,
       iconBg: 'bg-indigo-50 border-indigo-200/80',
       iconColor: 'text-[#4338ca]',

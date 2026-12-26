@@ -16,11 +16,17 @@ import {
   BookText,
   Handshake,
   ReceiptText,
+  RotateCcw,
+  AlertTriangle,
+  CheckCircle2,
   X,
 } from 'lucide-react';
 import { shopFetch } from '@/lib/shop-client-fetch';
-import { OFFLINE_DATA_CHANGED_EVENT } from '@/lib/offline-sync';
-import { formatNum } from '@/lib/format';
+import {
+  OFFLINE_DATA_CHANGED_EVENT,
+  emitOfflineDataChanged,
+} from '@/lib/offline-sync';
+import { formatNum, formatQty, round2 } from '@/lib/format';
 import type { Lang } from './lang';
 import type { ShopInfo } from './types';
 import { ShopSubHeader } from './ShopSubHeader';
@@ -36,6 +42,11 @@ type LedgerCategory = 'SALE' | 'PURCHASE' | 'EXPENSE' | 'KHATA' | 'VENDOR';
 type FilterType = 'ALL' | LedgerCategory;
 
 interface HistoryItemLine {
+  saleId?: string;
+  productId?: string;
+  rawQty?: number;
+  unit?: string;
+  sellingRate?: number;
   name: string;
   nameUr?: string | null;
   qtyLabel: string;
@@ -131,8 +142,117 @@ export function HistoryClient({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [activeReceipt, setActiveReceipt] = useState<HistoryReceiptData | null>(null);
+  const [returnTarget, setReturnTarget] = useState<
+    | { mode: 'FULL_TXN'; entry: HistoryEntry }
+    | { mode: 'ITEM'; entry: HistoryEntry; item: HistoryItemLine }
+    | null
+  >(null);
+  const [returnQtyInput, setReturnQtyInput] = useState('');
+  const [returning, setReturning] = useState(false);
+  const [returnError, setReturnError] = useState('');
+  const [notify, setNotify] = useState<{ msg: string; type: 'ok' | 'err' } | null>(null);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 7;
+
+  function showToast(msg: string, type: 'ok' | 'err' = 'ok') {
+    setNotify({ msg, type });
+    setTimeout(() => setNotify(null), 3500);
+  }
+
+  function openFullReturnModal(entry: HistoryEntry) {
+    setReturnError('');
+    setReturnQtyInput('');
+    setReturnTarget({ mode: 'FULL_TXN', entry });
+  }
+
+  function openItemReturnModal(entry: HistoryEntry, item: HistoryItemLine) {
+    setReturnError('');
+    setReturnQtyInput(String(item.rawQty ?? 1));
+    setReturnTarget({ mode: 'ITEM', entry, item });
+  }
+
+  async function confirmReturn() {
+    if (!returnTarget || returning) return;
+    setReturnError('');
+    setReturning(true);
+
+    try {
+      const { entry } = returnTarget;
+      const body =
+        returnTarget.mode === 'ITEM'
+          ? {
+              tenantId,
+              mode: 'ITEM',
+              txnId: entry.txnId,
+              saleId: returnTarget.item.saleId,
+              returnQty: Number(returnQtyInput),
+            }
+          : {
+              tenantId,
+              mode: 'FULL_TXN',
+              txnId: entry.txnId,
+              saleIds: entry.items.map((it) => it.saleId).filter(Boolean),
+            };
+
+      if (returnTarget.mode === 'ITEM') {
+        const qty = Number(returnQtyInput);
+        const maxQty = returnTarget.item.rawQty ?? 0;
+        if (!Number.isFinite(qty) || qty <= 0) {
+          setReturnError(isUr ? 'درست مقدار درج کریں۔' : 'Enter a valid return quantity.');
+          return;
+        }
+        if (qty > maxQty + 0.0001) {
+          setReturnError(
+            isUr
+              ? `زیادہ سے زیادہ ${formatQty(maxQty)} ${returnTarget.item.unit || ''} واپس ہو سکتا ہے۔`
+              : `Cannot return more than ${formatQty(maxQty)} ${returnTarget.item.unit || ''}.`
+          );
+          return;
+        }
+      }
+
+      const res = await shopFetch(
+        tenantId,
+        `/api/shop/history/return?tenantId=${encodeURIComponent(tenantId)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }
+      );
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setReturnError(data.error || 'Failed to process return.');
+        return;
+      }
+
+      setReturnTarget(null);
+      emitOfflineDataChanged(tenantId, entry.entryDate);
+      if (returnTarget.mode === 'ITEM') {
+        showToast(
+          isUr
+            ? `${returnTarget.item.name} (${formatQty(Number(data.returnedQty ?? returnQtyInput))} ${data.returnedUnit || ''}) واپس ہو گیا — اسٹاک اور بل اپ ڈیٹ ہو گئے!`
+            : `Returned ${formatQty(Number(data.returnedQty ?? returnQtyInput))} ${data.returnedUnit || ''} of ${returnTarget.item.name} — stock & bill updated!`
+        );
+      } else {
+        showToast(
+          isUr
+            ? `پورا بل ${entry.txnId} واپس ہو گیا (${currency} ${formatNum(Number(data.returnedAmount ?? entry.totalAmount))}) — اسٹاک بحال اور رقم مائنس!`
+            : `Reversed ${entry.txnId} (${currency} ${formatNum(Number(data.returnedAmount ?? entry.totalAmount))}) — stock restored & totals updated!`
+        );
+      }
+      await loadHistory();
+    } catch {
+      setReturnError(
+        isUr
+          ? 'انٹرنیٹ کنکشن درکار ہے واپسی مکمل کرنے کے لیے۔'
+          : 'Network error while processing return. Please connect to internet.'
+      );
+    } finally {
+      setReturning(false);
+    }
+  }
 
   const isUr = lang === 'ur';
   const currency = shop.currencySymbol || 'Rs.';
@@ -361,6 +481,20 @@ export function HistoryClient({
       {activeReceipt && <ThermalTransactionReceipt receipt={activeReceipt} />}
 
       <div className="screen-only-print-hide">
+        {notify && (
+          <div
+            className={`fixed top-5 right-5 z-[100] px-4 py-3 rounded-2xl shadow-2xl border border-white/30 backdrop-blur-xl text-sm font-bold flex items-center gap-2 ${
+              notify.type === 'err' ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
+            }`}
+          >
+            {notify.type === 'err' ? (
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            )}
+            <span>{notify.msg}</span>
+          </div>
+        )}
         <div className="pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full bg-indigo-400/20 blur-3xl no-print" />
         <div className="pointer-events-none fixed -bottom-28 right-1/4 w-96 h-96 rounded-full bg-emerald-400/18 blur-3xl no-print" />
 
@@ -370,13 +504,13 @@ export function HistoryClient({
             shopName={shop.name}
             pageTitle={
               isUr
-                ? `ٹرانزیکشن ہسٹری / لیجر${isOfflineData ? ' (آف لائن)' : ''}`
-                : `Transaction History${isOfflineData ? ' (Offline)' : ''}`
+                ? `بل اور واپسی${isOfflineData ? ' (آف لائن)' : ''}`
+                : `Bills & Returns${isOfflineData ? ' (Offline)' : ''}`
             }
             pageSubtitle={
               isUr
-                ? 'ہر بل، ٹرانزیکشن ID اور مکمل لین دین کا ریکارڈ'
-                : 'Auto-generated ledger, Transaction IDs & reprintable receipts'
+                ? 'بل تلاش، رسید پرنٹ اور آئٹم واپسی'
+                : 'Find, reprint & return any bill by Transaction ID'
             }
             supportShopId={supportShopId}
             isSuperAdminSupport={isSuperAdminSupport}
@@ -552,7 +686,7 @@ export function HistoryClient({
                 <span className="inline-flex items-center gap-1.5">
                   <ReceiptText className="w-4 h-4 text-[#FFD166]" />
                   <span className={isUr ? 'font-urdu text-sm' : ''}>
-                    {isUr ? 'تمام لین دین (لیجر لاگز)' : 'Complete Transaction Ledger'}
+                    {isUr ? 'تمام بل اور واپسی' : 'All Bills & Returns'}
                   </span>
                 </span>
                 <span className="font-mono text-[10.5px] text-sky-100">
@@ -680,6 +814,24 @@ export function HistoryClient({
                                 </button>
                               )}
 
+                              {entry.category === 'SALE' && (
+                                <button
+                                  type="button"
+                                  onClick={() => openFullReturnModal(entry)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition"
+                                  title={
+                                    isUr
+                                      ? 'پورا بل واپس کریں (اسٹاک اور رقم ریورس)'
+                                      : 'Return full bill (reverse stock & payment)'
+                                  }
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <span className="hidden md:inline">
+                                    {isUr ? 'واپسی' : 'Return'}
+                                  </span>
+                                </button>
+                              )}
+
                               <button
                                 type="button"
                                 onClick={() => handlePrintEntry(entry)}
@@ -712,6 +864,11 @@ export function HistoryClient({
                                     <th className="px-3 py-1.5 text-right">
                                       {isUr ? 'رقم' : 'Amount'}
                                     </th>
+                                    {entry.category === 'SALE' && (
+                                      <th className="px-3 py-1.5 text-center w-24 no-print">
+                                        {isUr ? 'واپسی' : 'Action'}
+                                      </th>
+                                    )}
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-200/70 bg-white">
@@ -734,6 +891,22 @@ export function HistoryClient({
                                       <td className="px-3 py-1.5 text-right font-extrabold text-slate-900">
                                         {currency} {formatNum(it.amount)}
                                       </td>
+                                      {entry.category === 'SALE' && (
+                                        <td className="px-3 py-1.5 text-center no-print">
+                                          {it.saleId ? (
+                                            <button
+                                              type="button"
+                                              onClick={() => openItemReturnModal(entry, it)}
+                                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10.5px] font-bold cursor-pointer transition"
+                                            >
+                                              <RotateCcw className="w-3 h-3" />
+                                              <span>{isUr ? 'واپس' : 'Return'}</span>
+                                            </button>
+                                          ) : (
+                                            <span className="text-slate-300">—</span>
+                                          )}
+                                        </td>
+                                      )}
                                     </tr>
                                   ))}
                                 </tbody>
@@ -821,6 +994,174 @@ export function HistoryClient({
           <ShopBottomNav active="history" supportShopId={supportShopId} lang={lang} />
         </div>
       </div>
+
+      {/* Sale Return / Reverse Modal (Full Bill OR Single Item with Partial Qty) */}
+      {returnTarget && (
+        <div className="fixed inset-0 z-[80] bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-3 no-print">
+          <div
+            dir={isUr ? 'rtl' : 'ltr'}
+            className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden"
+          >
+            <div className="bg-gradient-to-r from-rose-600 to-red-600 text-white px-5 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <RotateCcw className="w-5 h-5" />
+                <div>
+                  <h3 className={`text-base font-extrabold leading-tight ${isUr ? 'font-urdu' : ''}`}>
+                    {returnTarget.mode === 'FULL_TXN'
+                      ? isUr
+                        ? 'پورا بل واپس / ریورس کریں؟'
+                        : 'Return Full Bill?'
+                      : isUr
+                        ? 'ایک آئٹم واپس کریں'
+                        : 'Return Single Item'}
+                  </h3>
+                  <p className="text-[11px] font-mono text-rose-100">
+                    {returnTarget.entry.txnId}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={returning}
+                onClick={() => setReturnTarget(null)}
+                className="p-1.5 rounded-lg hover:bg-white/20 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-sm">
+              {returnError && (
+                <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">
+                  {returnError}
+                </div>
+              )}
+
+              {returnTarget.mode === 'FULL_TXN' ? (
+                <>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 divide-y divide-slate-200 max-h-44 overflow-y-auto text-xs">
+                    {returnTarget.entry.items.map((it, idx) => (
+                      <div key={idx} className="px-3 py-2 flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-800 truncate">
+                          {it.name} <span className="text-slate-500 font-semibold">({it.qtyLabel})</span>
+                        </span>
+                        <span className="font-extrabold text-slate-900 whitespace-nowrap">
+                          {currency} {formatNum(it.amount)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-950 font-semibold leading-relaxed">
+                    {returnTarget.entry.subType === 'KHATA_SALE'
+                      ? isUr
+                        ? 'تمام آئٹمز کا اسٹاک واپس جمع ہو جائے گا اور کسٹمر کے کھاتے سے ادھار بھی ختم/مائنس ہو جائے گا۔'
+                        : 'Stock for all items will be restored and the linked Khata credit entry will be removed/adjusted.'
+                      : isUr
+                        ? `تمام آئٹمز کا اسٹاک واپس جمع ہو جائے گا اور ${currency} ${formatNum(returnTarget.entry.totalAmount)} Today's Sale اور Profit سے مائنس ہو جائے گا۔`
+                        : `Stock for all items will be restored and ${currency} ${formatNum(returnTarget.entry.totalAmount)} will be deducted from Today's Sale & Profit.`}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between">
+                    <div>
+                      <div className="font-extrabold text-slate-900">
+                        {returnTarget.item.name}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {isUr ? 'بیچی گئی مقدار:' : 'Sold:'} {returnTarget.item.qtyLabel} • {returnTarget.item.rateLabel}
+                      </div>
+                    </div>
+                    <div className="text-right font-extrabold text-slate-900">
+                      {currency} {formatNum(returnTarget.item.amount)}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={`block text-xs font-bold text-slate-700 mb-1 ${isUr ? 'font-urdu' : ''}`}>
+                      {isUr
+                        ? `کتنی مقدار واپس کرنی ہے؟ (زیادہ سے زیادہ ${formatQty(returnTarget.item.rawQty ?? 1)} ${returnTarget.item.unit || ''})`
+                        : `Return Quantity (max ${formatQty(returnTarget.item.rawQty ?? 1)} ${returnTarget.item.unit || ''})`}
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0.01"
+                      max={returnTarget.item.rawQty ?? 1}
+                      value={returnQtyInput}
+                      onChange={(e) => setReturnQtyInput(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border-2 border-rose-300 text-base font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-400/35"
+                    />
+                  </div>
+
+                  {(() => {
+                    const qty = Number(returnQtyInput || 0);
+                    const rate = returnTarget.item.sellingRate ?? 0;
+                    const maxQty = returnTarget.item.rawQty ?? 1;
+                    const estRefund =
+                      qty >= maxQty - 0.0001
+                        ? returnTarget.item.amount
+                        : round2(Math.max(0, qty) * rate);
+                    return (
+                      <div className="grid grid-cols-2 gap-2 text-center text-xs">
+                        <div className="rounded-xl bg-emerald-50 border border-emerald-200 py-2 px-2">
+                          <div className="text-[10px] font-bold text-emerald-800 uppercase">
+                            {isUr ? 'اسٹاک واپس' : 'Stock Restored'}
+                          </div>
+                          <div className="text-sm font-extrabold text-emerald-700 mt-0.5">
+                            +{formatQty(Math.max(0, qty))} {returnTarget.item.unit || ''}
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-rose-50 border border-rose-200 py-2 px-2">
+                          <div className="text-[10px] font-bold text-rose-800 uppercase">
+                            {isUr ? 'واپسی رقم' : 'Refund / Minus'}
+                          </div>
+                          <div className="text-sm font-extrabold text-rose-700 mt-0.5">
+                            {currency} {formatNum(estRefund)}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  disabled={returning}
+                  onClick={() => setReturnTarget(null)}
+                  className="py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-slate-700 cursor-pointer disabled:opacity-50"
+                >
+                  {isUr ? 'منسوخ' : 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  disabled={returning}
+                  onClick={confirmReturn}
+                  className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white text-sm font-extrabold shadow-md cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>
+                    {returning
+                      ? isUr
+                        ? 'واپسی ہو رہی ہے...'
+                        : 'Returning...'
+                      : returnTarget.mode === 'FULL_TXN'
+                        ? isUr
+                          ? 'پورا بل ریورس کریں'
+                          : 'Reverse Full Bill'
+                        : isUr
+                          ? 'آئٹم واپس کریں'
+                          : 'Confirm Return'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

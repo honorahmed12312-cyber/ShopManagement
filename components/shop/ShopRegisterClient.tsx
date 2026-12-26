@@ -128,6 +128,8 @@ export function ShopRegisterClient({
   }, [initialData, todayIso]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
+  const [regPage, setRegPage] = useState(1);
+  const REG_PAGE_SIZE = 7;
 
   // Modals
   const [showAddItem, setShowAddItem] = useState(false);
@@ -347,6 +349,15 @@ export function ShopRegisterClient({
       r.nameEn.toLowerCase().includes(search.toLowerCase()) ||
       (r.nameUr && r.nameUr.includes(search))
   );
+
+  const regTotalPages = Math.max(1, Math.ceil(filteredRows.length / REG_PAGE_SIZE));
+  const regSafePage = Math.min(regPage, regTotalPages);
+  const regStartIdx = (regSafePage - 1) * REG_PAGE_SIZE;
+  const pagedRows = filteredRows.slice(regStartIdx, regStartIdx + REG_PAGE_SIZE);
+
+  useEffect(() => {
+    setRegPage(1);
+  }, [search, selectedDate]);
 
   const tableTotals = filteredRows.reduce(
     (acc, r) => ({
@@ -787,7 +798,7 @@ export function ShopRegisterClient({
             />
           ) : (
           <div className="glass-card rounded-2xl overflow-hidden">
-            <div className="overflow-x-auto overflow-y-auto max-h-[420px]">
+            <div className="overflow-x-auto">
             <table dir={t.dir} className="w-full text-xs sm:text-[13px] border-collapse min-w-[680px]">
               <thead>
                 <tr className={`glass-panel-head text-white sticky top-0 z-10 ${t.isUr ? 'font-urdu' : ''}`}>
@@ -841,7 +852,7 @@ export function ShopRegisterClient({
                     </td>
                   </tr>
                 ) : (
-                  filteredRows.map((row, idx) => {
+                  pagedRows.map((row, idx) => {
                     const matchedProduct = data.allProducts.find(
                       (p) => p.id === row.productId
                     );
@@ -858,7 +869,7 @@ export function ShopRegisterClient({
                         className={`cursor-pointer ${idx % 2 === 0 ? 'bg-white hover:bg-sky-50/60' : 'bg-[#F7FAFE] hover:bg-sky-50/60'}`}
                       >
                         <td className="py-1.5 px-2.5 text-center font-semibold text-slate-600 border-r border-slate-200">
-                          {idx + 1}
+                          {regStartIdx + idx + 1}
                         </td>
                         <td className="py-1.5 px-2.5 text-center text-slate-700 border-r border-slate-200 whitespace-nowrap">
                           {formatTableDate(row.date)}
@@ -1020,6 +1031,67 @@ export function ShopRegisterClient({
               </tfoot>
             </table>
             </div>
+
+            {/* Pagination Bar (7 products per page) */}
+            {!loading && filteredRows.length > REG_PAGE_SIZE && (
+              <div className="border-t border-slate-200 bg-slate-50/90 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 no-print">
+                <div className="text-[11.5px] font-bold text-slate-600">
+                  {t.isUr
+                    ? `${regStartIdx + 1}–${Math.min(regStartIdx + REG_PAGE_SIZE, filteredRows.length)} از ${filteredRows.length} پروڈکٹس (صفحہ ${regSafePage} / ${regTotalPages})`
+                    : `Showing ${regStartIdx + 1}–${Math.min(regStartIdx + REG_PAGE_SIZE, filteredRows.length)} of ${filteredRows.length} products • Page ${regSafePage} of ${regTotalPages}`}
+                </div>
+                <div className="inline-flex items-center gap-1" dir="ltr">
+                  <button
+                    type="button"
+                    disabled={regSafePage <= 1}
+                    onClick={() => setRegPage((p) => Math.max(1, p - 1))}
+                    className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  >
+                    {t.isUr ? 'پچھلا' : 'Prev'}
+                  </button>
+                  {Array.from({ length: regTotalPages }, (_, i) => i + 1)
+                    .filter(
+                      (num) =>
+                        num === 1 ||
+                        num === regTotalPages ||
+                        Math.abs(num - regSafePage) <= 1
+                    )
+                    .reduce<Array<number | 'ellipsis'>>((acc, num, idx, arr) => {
+                      if (idx > 0 && num - arr[idx - 1] > 1) acc.push('ellipsis');
+                      acc.push(num);
+                      return acc;
+                    }, [])
+                    .map((item, idx) =>
+                      item === 'ellipsis' ? (
+                        <span key={`rel-${idx}`} className="px-1 text-xs font-bold text-slate-400">
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setRegPage(item)}
+                          className={`w-7 h-7 rounded-lg text-[11px] font-extrabold cursor-pointer transition border ${
+                            item === regSafePage
+                              ? 'bg-[#0F4C81] text-white border-[#0F4C81] shadow-xs'
+                              : 'bg-white text-slate-700 border-slate-300 hover:bg-sky-50'
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      )
+                    )}
+                  <button
+                    type="button"
+                    disabled={regSafePage >= regTotalPages}
+                    onClick={() => setRegPage((p) => Math.min(regTotalPages, p + 1))}
+                    className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  >
+                    {t.isUr ? 'اگلا' : 'Next'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
           )}
 

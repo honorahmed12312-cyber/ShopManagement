@@ -7,6 +7,11 @@ import { extractTxnTag, fallbackTxnId } from '@/lib/txn-id';
 export type LedgerCategory = 'SALE' | 'PURCHASE' | 'EXPENSE' | 'KHATA' | 'VENDOR';
 
 export interface HistoryItemLine {
+  saleId?: string;
+  productId?: string;
+  rawQty?: number;
+  unit?: string;
+  sellingRate?: number;
   name: string;
   nameUr?: string | null;
   qtyLabel: string;
@@ -121,6 +126,11 @@ export async function GET(request: NextRequest) {
     const prodUnit = s.product?.unit || 'Pcs';
 
     const line: HistoryItemLine = {
+      saleId: s.id,
+      productId: s.productId,
+      rawQty: qty,
+      unit: prodUnit,
+      sellingRate: rate,
       name: prodName,
       nameUr: s.product?.nameUr ?? null,
       qtyLabel: `${formatQty(qty)} ${prodUnit}`,
