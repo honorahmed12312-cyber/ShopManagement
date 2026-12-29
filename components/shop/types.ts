@@ -8,6 +8,8 @@ export interface ShopInfo {
   bilingualMode: boolean;
   showOtherExpenses: boolean;
   printFormat: string;
+  status?: string;
+  planExpiresAt?: string | null;
 }
 
 export interface RegisterRow {

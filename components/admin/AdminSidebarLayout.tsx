@@ -79,7 +79,13 @@ export function AdminSidebarLayout({
   adminName,
   children,
 }: {
-  activePath: '/admin' | '/admin/users' | '/admin/logs';
+  activePath:
+    | '/admin'
+    | '/admin/users'
+    | '/admin/billing'
+    | '/admin/plans'
+    | '/admin/announcements'
+    | '/admin/logs';
   adminName: string;
   children: React.ReactNode;
 }) {
@@ -106,11 +112,11 @@ export function AdminSidebarLayout({
   const navItems = [
     { href: '/admin', label: 'Overview', icon: LayoutDashboard, ready: true },
     { href: '/admin/users', label: 'Users & Tenants', icon: Users, ready: true },
+    { href: '/admin/billing', label: 'Shops / Billing', icon: Store, ready: true },
+    { href: '/admin/plans', label: 'Plans & Payments', icon: CreditCard, ready: true },
+    { href: '/admin/announcements', label: 'Announcements', icon: Megaphone, ready: true },
     { href: '/admin/logs', label: 'Recent Activity Logs', icon: FileText, ready: true },
-    { href: '#', label: 'Shops / Billing', icon: Store, ready: false },
-    { href: '#', label: 'Plans & Payments', icon: CreditCard, ready: false },
     { href: '#', label: 'Starter Templates', icon: Package, ready: false },
-    { href: '#', label: 'Announcements', icon: Megaphone, ready: false },
   ];
 
   const initials = (adminName || 'A')

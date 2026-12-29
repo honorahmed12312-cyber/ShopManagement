@@ -26,6 +26,7 @@ async function ActivityLogsContent() {
   if (session.role !== 'SUPER_ADMIN') redirect('/shop');
 
   const logs = await prisma.auditLog.findMany({
+    where: { action: { not: 'SALE_RETURN' } },
     include: {
       shop: { select: { name: true } },
       actorUser: { select: { username: true, fullName: true } },

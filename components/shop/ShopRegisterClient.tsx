@@ -87,6 +87,7 @@ function formatDisplayDate(iso: string): string {
 }
 
 function formatTableDate(iso: string): string {
+  if (!iso || !iso.includes('-')) return '—';
   const [y, m, d] = iso.split('-');
   return `${d}-${m}-${y}`;
 }
@@ -357,11 +358,20 @@ export function ShopRegisterClient({
   }
 
   const currency = data.shop.currencySymbol || 'Rs.';
-  const filteredRows = data.rows.filter(
-    (r) =>
+  const purchasedCountForDate = data.rows.filter((r) => r.purchasedQty > 0).length;
+  const soldCountForDate = data.rows.filter(
+    (r) => r.soldQty > 0 || (r.udhaarQty ?? 0) > 0
+  ).length;
+  const filteredRows = data.rows.filter((r) => {
+    const matchesSearch =
       r.nameEn.toLowerCase().includes(search.toLowerCase()) ||
-      (r.nameUr && r.nameUr.includes(search))
-  );
+      (r.nameUr && r.nameUr.includes(search));
+    if (!matchesSearch) return false;
+    if (!isViewingToday) {
+      return r.purchasedQty > 0 || r.soldQty > 0 || (r.udhaarQty ?? 0) > 0;
+    }
+    return true;
+  });
 
   const regTotalPages = Math.max(1, Math.ceil(filteredRows.length / REG_PAGE_SIZE));
   const regSafePage = Math.min(regPage, regTotalPages);
@@ -495,6 +505,54 @@ export function ShopRegisterClient({
             </a>
           </div>
         )}
+
+        {/* Auto Plan Expiry Warning Banner (shows when plan expires within 3 days) */}
+        {(() => {
+          const expRaw = data.shop.planExpiresAt;
+          if (!expRaw || isSuperAdminSupport) return null;
+          const expMs = new Date(expRaw).getTime();
+          if (!Number.isFinite(expMs)) return null;
+          const diffMs = expMs - new Date(`${todayIso}T00:00:00Z`).getTime();
+          const daysLeft = Math.ceil(diffMs / (24 * 60 * 60 * 1000));
+          if (daysLeft > 3) return null;
+          const isExpired = daysLeft <= 0;
+          return (
+            <div
+              className={`border-b px-4 sm:px-5 py-2 text-xs flex flex-wrap items-center justify-between gap-2 no-print ${
+                isExpired
+                  ? 'bg-rose-600 text-white border-rose-700'
+                  : 'bg-amber-400 text-[#1a1400] border-amber-500/70'
+              }`}
+              dir={lang === 'ur' ? 'rtl' : 'ltr'}
+            >
+              <div className={`inline-flex items-center gap-2 font-bold ${lang === 'ur' ? 'font-urdu' : ''}`}>
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>
+                  {isExpired
+                    ? lang === 'ur'
+                      ? 'آپ کا ماہانہ پلان ختم ہو چکا ہے! اکاؤنٹ جاری رکھنے کے لیے فوری تجدید کروائیں۔'
+                      : 'Your monthly plan has expired! Please renew now to avoid interruption.'
+                    : lang === 'ur'
+                      ? `یاددہانی: آپ کا پلان ${daysLeft} دن میں ختم ہونے والا ہے (${formatTableDate(expRaw.slice(0, 10))})۔`
+                      : `Reminder: Your plan expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'} (${formatTableDate(expRaw.slice(0, 10))}).`}
+                </span>
+              </div>
+              <a
+                href="https://wa.me/923155063557"
+                target="_blank"
+                rel="noreferrer"
+                dir="ltr"
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold shrink-0 transition ${
+                  isExpired
+                    ? 'bg-white text-rose-700 hover:bg-rose-50'
+                    : 'bg-[#1a1400] text-amber-300 hover:bg-slate-900'
+                }`}
+              >
+                Renew • 03155063557
+              </a>
+            </div>
+          );
+        })()}
 
         {/* Dynamic Broadcast Announcement from DB */}
         {data.announcement && data.announcement.id !== dismissedAnnouncementId && (
@@ -653,9 +711,17 @@ export function ShopRegisterClient({
                   </span>
                   <span
                     className="text-[9px] font-bold text-[#1d4ed8] bg-[#1d4ed8]/10 rounded px-1 shrink-0"
-                    title={t.isUr ? 'کل پروڈکٹس' : 'Total Products'}
+                    title={
+                      isViewingToday
+                        ? t.isUr
+                          ? 'آج خریدے گئے پروڈکٹس'
+                          : 'Products purchased today'
+                        : t.isUr
+                          ? `${formatTableDate(selectedDate)} کو خریدے گئے پروڈکٹس`
+                          : `Products purchased on ${formatTableDate(selectedDate)}`
+                    }
                   >
-                    {data.allProducts.length}
+                    {purchasedCountForDate}
                   </span>
                 </div>
                 <div className="text-sm sm:text-[15px] xl:text-base font-extrabold text-slate-900 leading-tight mt-0.5 truncate">
@@ -678,15 +744,31 @@ export function ShopRegisterClient({
                         ? `فروخت (${formatTableDate(selectedDate)})`
                         : `Sale (${formatTableDate(selectedDate)})`}
                   </span>
-                  {data.kpis.todayKhataPayments > 0 ? (
-                    <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1 truncate">
-                      +{formatNum(data.kpis.todayKhataPayments)}
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <span
+                      className="text-[9px] font-bold text-emerald-700 bg-emerald-600/10 rounded px-1"
+                      title={
+                        isViewingToday
+                          ? t.isUr
+                            ? 'آج فروخت شدہ پروڈکٹس'
+                            : 'Products sold today'
+                          : t.isUr
+                            ? `${formatTableDate(selectedDate)} کو فروخت شدہ پروڈکٹس`
+                            : `Products sold on ${formatTableDate(selectedDate)}`
+                      }
+                    >
+                      {soldCountForDate}
                     </span>
-                  ) : data.kpis.todayUdhaarSales > 0 ? (
-                    <span className="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1 truncate">
-                      {t.isUr ? 'ادھار' : 'Cr'}: {formatNum(data.kpis.todayUdhaarSales)}
-                    </span>
-                  ) : null}
+                    {data.kpis.todayKhataPayments > 0 ? (
+                      <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1 truncate">
+                        +{formatNum(data.kpis.todayKhataPayments)}
+                      </span>
+                    ) : data.kpis.todayUdhaarSales > 0 ? (
+                      <span className="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1 truncate">
+                        {t.isUr ? 'ادھار' : 'Cr'}: {formatNum(data.kpis.todayUdhaarSales)}
+                      </span>
+                    ) : null}
+                  </span>
                 </div>
                 <div className="text-sm sm:text-[15px] xl:text-base font-extrabold text-emerald-800 leading-tight mt-0.5 truncate">
                   {currency} {formatNum(data.kpis.todaySale)}
@@ -905,7 +987,20 @@ export function ShopRegisterClient({
                         <td className="py-1.5 px-2.5 text-center font-semibold text-slate-600 border-r border-slate-200">
                           {regStartIdx + idx + 1}
                         </td>
-                        <td className="py-1.5 px-2.5 text-center text-slate-700 border-r border-slate-200 whitespace-nowrap">
+                        <td
+                          className={`py-1.5 px-2.5 text-center border-r border-slate-200 whitespace-nowrap ${
+                            row.purchasedQty === 0 && row.soldQty === 0
+                              ? 'text-slate-400'
+                              : 'text-slate-700 font-medium'
+                          }`}
+                          title={
+                            row.purchasedQty === 0 && row.soldQty === 0 && row.date
+                              ? t.isUr
+                                ? `آخری خریداری کی تاریخ: ${formatTableDate(row.date)}`
+                                : `Last purchase date: ${formatTableDate(row.date)}`
+                              : undefined
+                          }
+                        >
                           {formatTableDate(row.date)}
                         </td>
                         {visibleCols.product && (
