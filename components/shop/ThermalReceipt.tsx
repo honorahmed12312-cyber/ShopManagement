@@ -39,9 +39,6 @@ export function ThermalRegisterReceipt({
         <div className="text-[23px] font-black uppercase tracking-wide leading-tight break-words">
           {data.shop.name}
         </div>
-        <div className="text-[13.5px] font-semibold leading-tight mt-0.5">
-          {data.shop.subtitle}
-        </div>
         <div className="text-[14px] font-extrabold mt-1">
           DAILY CLOSING RECEIPT
         </div>
@@ -203,11 +200,6 @@ export function ThermalCustomerSaleReceipt({
         <div className="text-[23px] font-black uppercase tracking-wide leading-tight break-words">
           {receipt.shopName}
         </div>
-        {receipt.shopSubtitle && (
-          <div className="text-[13.5px] font-semibold leading-tight mt-0.5">
-            {receipt.shopSubtitle}
-          </div>
-        )}
         <div className="text-[14px] font-black mt-1">
           {receipt.isCredit ? 'KHATA / UDHAAR SLIP' : 'CASH SALE RECEIPT'}
         </div>
@@ -420,11 +412,6 @@ export function ThermalTransactionReceipt({
         <div className="text-[23px] font-black uppercase tracking-wide leading-tight break-words">
           {receipt.shopName}
         </div>
-        {receipt.shopSubtitle && (
-          <div className="text-[13.5px] font-semibold leading-tight mt-0.5">
-            {receipt.shopSubtitle}
-          </div>
-        )}
         <div className="text-[14px] font-black mt-1 uppercase">
           {receipt.typeLabel}
         </div>
