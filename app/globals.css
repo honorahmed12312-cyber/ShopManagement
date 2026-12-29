@@ -1423,19 +1423,20 @@ html {
     width: 76mm !important;
     max-width: 76mm !important;
     margin: 0 auto !important;
-    padding: 2mm 1mm !important;
+    padding: 2mm 0.5mm !important;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace !important;
-    font-size: 12px !important;
-    line-height: 1.3 !important;
+    font-size: 13.5px !important;
+    line-height: 1.32 !important;
     color: #000000 !important;
     background: #ffffff !important;
   }
   html[data-thermal-width="58"] .thermal-only {
     page: thermal58;
-    width: 54mm !important;
-    max-width: 54mm !important;
-    font-size: 10.5px !important;
-    line-height: 1.25 !important;
+    width: 72mm !important;
+    max-width: 72mm !important;
+    zoom: 0.75;
+    font-size: 13.5px !important;
+    line-height: 1.3 !important;
   }
   .has-thermal-receipt .screen-only-print-hide {
     display: none !important;
@@ -1461,7 +1462,7 @@ html {
   }
   /* Compact fallback for Khata/Vendor thermal print */
   .print-clean table {
-    font-size: 9px !important;
+    font-size: 11.5px !important;
     min-width: 0 !important;
     width: 100% !important;
   }
