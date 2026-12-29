@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { parseEntryDate, requireShopContext } from '@/lib/shop-context';
 
+function sanitizeReqId(raw?: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const clean = raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  if (clean.length < 4 || clean.length > 40) return null;
+  return clean.startsWith('REQ-') ? clean : `REQ-${clean}`;
+}
+
 export async function POST(request: NextRequest) {
   const queryTenantId =
     request.nextUrl.searchParams.get('tenantId') ||
@@ -30,6 +37,8 @@ export async function POST(request: NextRequest) {
         ? Number(body.lowStockAlert)
         : null;
     const entryDate = parseEntryDate(body?.date);
+    const reqId = sanitizeReqId(body?.clientRequestId);
+    const reqTag = reqId ? `[${reqId}]` : null;
 
     if (!nameEn || purchaseRate < 0 || sellingRate < 0 || purchaseQty < 0 || soldQty < 0) {
       return NextResponse.json(
@@ -39,8 +48,32 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      const existing = await tx.product.findUnique({
-        where: { shopId_nameEn: { shopId, nameEn } },
+      // Idempotency guard: if this exact clientRequestId was already processed
+      // (e.g. slow network retry, offline queue flush after timeout, or double submit),
+      // return the already-created product without doubling stock or DailyPurchase!
+      if (reqTag) {
+        const alreadyPurchase = await tx.dailyPurchase.findFirst({
+          where: { shopId, notes: { contains: reqTag } },
+          include: { product: true },
+        });
+        if (alreadyPurchase?.product) {
+          return { product: alreadyPurchase.product, duplicatePrevented: true };
+        }
+        const alreadySale = await tx.dailySale.findFirst({
+          where: { shopId, notes: { contains: reqTag } },
+          include: { product: true },
+        });
+        if (alreadySale?.product) {
+          return { product: alreadySale.product, duplicatePrevented: true };
+        }
+      }
+
+      // Case-insensitive lookup prevents "Sugar" vs "sugar" duplicate products
+      const existing = await tx.product.findFirst({
+        where: {
+          shopId,
+          nameEn: { equals: nameEn, mode: 'insensitive' },
+        },
       });
 
       const currentStockBase =
@@ -88,6 +121,7 @@ export async function POST(request: NextRequest) {
             quantity: purchaseQty,
             purchaseRate,
             totalCost: purchaseQty * purchaseRate,
+            ...(reqTag ? { notes: reqTag } : {}),
           },
         });
       }
@@ -106,14 +140,23 @@ export async function POST(request: NextRequest) {
             totalCost,
             totalSelling,
             profit: totalSelling - totalCost,
+            ...(reqTag ? { notes: reqTag } : {}),
           },
         });
       }
 
-      return product;
+      return { product, duplicatePrevented: false };
     });
 
-    return NextResponse.json({ ok: true, tenantId: shopId, product: result }, { status: 201 });
+    return NextResponse.json(
+      {
+        ok: true,
+        tenantId: shopId,
+        product: result.product,
+        duplicatePrevented: result.duplicatePrevented,
+      },
+      { status: result.duplicatePrevented ? 200 : 201 }
+    );
   } catch (error) {
     if (error instanceof Error && error.message === 'INSUFFICIENT_STOCK') {
       return NextResponse.json(

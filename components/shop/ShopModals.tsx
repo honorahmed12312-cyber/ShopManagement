@@ -106,18 +106,33 @@ export function AddItemModal({
   const [purchaseQty, setPurchaseQty] = useState('');
   const [lowStockAlert, setLowStockAlert] = useState('');
   const [saving, setSaving] = useState(false);
+  const [locked, setLocked] = useState(false);
   const [error, setError] = useState('');
+  const submittingRef = useRef(false);
+  const submitBtnRef = useRef<HTMLButtonElement | null>(null);
+  const clientRequestIdRef = useRef(
+    `REQ-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`
+  );
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current || locked) return;
+    submittingRef.current = true;
+    // Immediately disable native DOM button before React even finishes re-rendering
+    if (submitBtnRef.current) {
+      submitBtnRef.current.disabled = true;
+    }
     setError('');
     setSaving(true);
+    setLocked(true);
+    let succeeded = false;
     try {
       const res = await shopFetch(shopId, `/api/shop/items${supportQuery}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           tenantId: shopId,
+          clientRequestId: clientRequestIdRef.current,
           nameEn,
           nameUr: nameUr || null,
           unit,
@@ -135,11 +150,19 @@ export function AddItemModal({
         setError(data.error || 'Failed to save item');
         return;
       }
+      succeeded = true;
       onSaved();
       onClose();
     } catch {
       setError('Network error while saving item.');
     } finally {
+      if (!succeeded) {
+        submittingRef.current = false;
+        setLocked(false);
+        if (submitBtnRef.current) {
+          submitBtnRef.current.disabled = false;
+        }
+      }
       setSaving(false);
     }
   }
@@ -349,12 +372,13 @@ export function AddItemModal({
             {t.cancel}
           </button>
           <button
+            ref={submitBtnRef}
             type="submit"
-            disabled={saving}
-            className={`px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#0F4C81] to-[#1D74D8] hover:from-[#0B3A63] hover:to-[#1764BE] text-white text-sm font-bold shadow-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition ${t.isUr ? 'font-urdu' : ''}`}
+            disabled={saving || locked}
+            className={`px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#0F4C81] to-[#1D74D8] hover:from-[#0B3A63] hover:to-[#1764BE] text-white text-sm font-bold shadow-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition ${t.isUr ? 'font-urdu' : ''}`}
           >
             <Plus className="w-4 h-4" />
-            <span>{saving ? t.saving : t.saveItem}</span>
+            <span>{saving || locked ? t.saving : t.saveItem}</span>
           </button>
         </div>
       </form>

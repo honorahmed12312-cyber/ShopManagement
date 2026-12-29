@@ -114,8 +114,8 @@ export async function safeSeedRegisterCacheFromSSR(
 }
 
 const warmedShops = new Set<string>();
-const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v9';
-const STATIC_CACHE_NAME = 'hisab-static-v9';
+const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v10';
+const STATIC_CACHE_NAME = 'hisab-static-v10';
 
 async function directCacheShopRoutes(routes: string[]): Promise<void> {
   if (typeof caches === 'undefined') return;
@@ -2342,6 +2342,17 @@ export async function offlineAwareShopFetch(
     }
   }
 
+  // Ensure every POST mutation carries a stable clientRequestId so retries/flushes NEVER double-add
+  let requestBodyToSend = init.body;
+  if (method === 'POST' && parsedBody && !parsedBody.clientRequestId) {
+    const reqRand =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 14).toUpperCase()
+        : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`.toUpperCase();
+    parsedBody = { ...parsedBody, clientRequestId: `REQ-${reqRand}` };
+    requestBodyToSend = JSON.stringify(parsedBody);
+  }
+
   const isOnline = navigator.onLine;
 
   // ONLINE PATH
@@ -2362,10 +2373,12 @@ export async function offlineAwareShopFetch(
         input,
         {
           ...init,
+          ...(requestBodyToSend !== undefined ? { body: requestBodyToSend } : {}),
           cache: 'no-store',
           headers,
         },
-        method === 'GET' ? 6000 : 8000
+        // Generous 25s timeout for online writes so Neon cold-starts NEVER abort mid-write and cause duplicate replay!
+        method === 'GET' ? 10000 : 25000
       );
 
       if (response.status >= 502) {
@@ -2440,8 +2453,23 @@ export async function offlineAwareShopFetch(
       }
 
       return response;
-    } catch {
-      // Network dropped mid-request or timed out — gracefully fall through to offline engine below!
+    } catch (err) {
+      // CRITICAL: If an online WRITE (POST/PATCH/DELETE) timed out or aborted while internet is ON,
+      // the server may ALREADY have committed the row! NEVER enqueue a blind offline duplicate.
+      const isWrite = method === 'POST' || method === 'PATCH' || method === 'DELETE';
+      const isAbort =
+        err instanceof Error &&
+        (err.name === 'AbortError' || err.message.toLowerCase().includes('abort'));
+      if (isWrite && navigator.onLine && isAbort) {
+        return jsonResponse(
+          {
+            error:
+              'Server is taking longer than usual. Please close & refresh to check if it was already saved before trying again.',
+          },
+          504
+        );
+      }
+      // Network genuinely dropped mid-request — gracefully fall through to offline engine below!
     }
   }
 

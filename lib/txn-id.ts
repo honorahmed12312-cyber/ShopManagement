@@ -1,4 +1,5 @@
 export const TXN_TAG_REGEX = /^\[(TXN-[A-Z0-9-]+)\]\s*/i;
+export const REQ_TAG_REGEX = /^\[(REQ-[A-Z0-9-]+)\]\s*/i;
 
 export function generateTxnId(dateIso?: string): string {
   const cleanDate = (dateIso || '').replace(/[^0-9]/g, '').slice(0, 8);
@@ -43,15 +44,20 @@ export function extractTxnTag(notes: string | null | undefined): {
   cleanNotes: string | null;
 } {
   if (!notes) return { txnId: null, cleanNotes: null };
-  const trimmed = notes.trim();
-  const match = trimmed.match(TXN_TAG_REGEX);
-  if (!match) {
-    return { txnId: null, cleanNotes: trimmed || null };
+  let working = notes.trim();
+  let txnId: string | null = null;
+  const match = working.match(TXN_TAG_REGEX);
+  if (match) {
+    txnId = match[1].toUpperCase();
+    working = working.slice(match[0].length).trim();
   }
-  const rest = trimmed.slice(match[0].length).trim();
+  const reqMatch = working.match(REQ_TAG_REGEX);
+  if (reqMatch) {
+    working = working.slice(reqMatch[0].length).trim();
+  }
   return {
-    txnId: match[1].toUpperCase(),
-    cleanNotes: rest || null,
+    txnId,
+    cleanNotes: working || null,
   };
 }
 
