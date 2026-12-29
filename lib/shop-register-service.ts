@@ -38,55 +38,59 @@ export async function getShopRegisterData(
   const windowStart = new Date(targetDate);
   windowStart.setUTCDate(windowStart.getUTCDate() - 6);
 
-  // Run in two small batches (max 4 concurrent queries) so we never exhaust the Prisma connection pool
-  const [products, weeklyPurchases, weeklySales, weeklyKhataPayments] =
-    await Promise.all([
-      prisma.product.findMany({
-        where: { shopId, isActive: true },
-        orderBy: { createdAt: 'asc' },
-      }),
-      prisma.dailyPurchase.findMany({
-        where: {
-          shopId,
-          entryDate: { gte: windowStart, lte: targetDate },
-        },
-        orderBy: { createdAt: 'asc' },
-      }),
-      prisma.dailySale.findMany({
-        where: {
-          shopId,
-          entryDate: { gte: windowStart, lte: targetDate },
-        },
-        orderBy: { createdAt: 'asc' },
-      }),
-      prisma.customerTransaction.findMany({
-        where: {
-          shopId,
-          type: 'PAYMENT',
-          entryDate: { gte: windowStart, lte: targetDate },
-        },
-        select: { entryDate: true, amount: true },
-      }),
-    ]);
-
-  const [dayExpenses, activeAnnouncement, pastPurchaseProducts, pastSaleProducts] =
-    await Promise.all([
-      prisma.dailyExpense.findMany({
-        where: { shopId, entryDate: targetDate },
-        orderBy: { createdAt: 'asc' },
-      }),
-      getCachedAnnouncement(),
-      prisma.dailyPurchase.findMany({
-        where: { shopId, entryDate: { not: todayDate } },
-        select: { productId: true },
-        distinct: ['productId'],
-      }),
-      prisma.dailySale.findMany({
-        where: { shopId, entryDate: { not: todayDate } },
-        select: { productId: true },
-        distinct: ['productId'],
-      }),
-    ]);
+  // Run all independent read queries in a single parallel batch (1 round-trip instead of 2!)
+  const [
+    products,
+    weeklyPurchases,
+    weeklySales,
+    weeklyKhataPayments,
+    dayExpenses,
+    activeAnnouncement,
+    pastPurchaseProducts,
+    pastSaleProducts,
+  ] = await Promise.all([
+    prisma.product.findMany({
+      where: { shopId, isActive: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+    prisma.dailyPurchase.findMany({
+      where: {
+        shopId,
+        entryDate: { gte: windowStart, lte: targetDate },
+      },
+      orderBy: { createdAt: 'asc' },
+    }),
+    prisma.dailySale.findMany({
+      where: {
+        shopId,
+        entryDate: { gte: windowStart, lte: targetDate },
+      },
+      orderBy: { createdAt: 'asc' },
+    }),
+    prisma.customerTransaction.findMany({
+      where: {
+        shopId,
+        type: 'PAYMENT',
+        entryDate: { gte: windowStart, lte: targetDate },
+      },
+      select: { entryDate: true, amount: true },
+    }),
+    prisma.dailyExpense.findMany({
+      where: { shopId, entryDate: targetDate },
+      orderBy: { createdAt: 'asc' },
+    }),
+    getCachedAnnouncement(),
+    prisma.dailyPurchase.findMany({
+      where: { shopId, entryDate: { not: todayDate } },
+      select: { productId: true },
+      distinct: ['productId'],
+    }),
+    prisma.dailySale.findMany({
+      where: { shopId, entryDate: { not: todayDate } },
+      select: { productId: true },
+      distinct: ['productId'],
+    }),
+  ]);
 
   const pastProductIds = new Set<string>([
     ...pastPurchaseProducts.map((p) => p.productId),

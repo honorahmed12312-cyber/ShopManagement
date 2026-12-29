@@ -55,6 +55,7 @@ import {
   safeSeedRegisterCacheFromSSR,
   warmOfflineCaches,
 } from '@/lib/offline-sync';
+import { getRegisterCache } from '@/lib/offline-db';
 import { SalesOverviewChart } from './SalesOverviewChart';
 import {
   AddItemModal,
@@ -235,7 +236,19 @@ export function ShopRegisterClient({
 
   const fetchRegister = useCallback(
     async (dateStr: string) => {
-      setLoading(true);
+      // Stale-While-Revalidate: show cached IndexedDB snapshot instantly (0ms)
+      // while fresh Neon data loads silently in the background!
+      let showedCache = false;
+      try {
+        const cached = await getRegisterCache(tenantId, dateStr);
+        if (cached) {
+          setData(cached);
+          showedCache = true;
+        }
+      } catch {
+        // ignore cache read error
+      }
+      if (!showedCache) setLoading(true);
       try {
         const res = await shopFetch(
           tenantId,

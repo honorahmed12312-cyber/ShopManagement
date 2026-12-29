@@ -21,8 +21,8 @@ export interface ShopContext {
   };
 }
 
-const SHOP_CACHE_TTL_MS = 15_000;
-const USER_ACTIVE_CACHE_TTL_MS = 10_000;
+const SHOP_CACHE_TTL_MS = 60_000;
+const USER_ACTIVE_CACHE_TTL_MS = 30_000;
 const shopCache = new Map<
   string,
   { shop: ShopContext['shop']; expiresAt: number }
@@ -99,29 +99,58 @@ export async function requireShopContext(
   const cached = shopCache.get(resolvedShopId);
   let shop = cached && cached.expiresAt > nowMs ? cached.shop : null;
 
-  if (!shop) {
-    shop = await withDbRetry(() =>
-      prisma.shop.findUnique({
-        where: { id: resolvedShopId },
-        select: {
-          id: true,
-          name: true,
-          subtitle: true,
-          category: true,
-          currencySymbol: true,
-          lowStockThreshold: true,
-          bilingualMode: true,
-          showOtherExpenses: true,
-          printFormat: true,
-          status: true,
-          planExpiresAt: true,
-        },
-      })
-    );
-    if (shop) {
+  const needsUserCheck = session.role === 'SHOP_OWNER';
+  const cachedUser = needsUserCheck ? userActiveCache.get(session.userId) : undefined;
+  let preloadedIsActive: boolean | null =
+    needsUserCheck && cachedUser && cachedUser.expiresAt > nowMs
+      ? cachedUser.isActive
+      : null;
+
+  // Fetch shop and user.isActive in PARALLEL when both cache entries miss (1 round-trip instead of 2!)
+  if (!shop || (needsUserCheck && preloadedIsActive === null)) {
+    const [fetchedShop, fetchedUser] = await Promise.all([
+      !shop
+        ? withDbRetry(() =>
+            prisma.shop.findUnique({
+              where: { id: resolvedShopId },
+              select: {
+                id: true,
+                name: true,
+                subtitle: true,
+                category: true,
+                currencySymbol: true,
+                lowStockThreshold: true,
+                bilingualMode: true,
+                showOtherExpenses: true,
+                printFormat: true,
+                status: true,
+                planExpiresAt: true,
+              },
+            })
+          )
+        : Promise.resolve(shop),
+      needsUserCheck && preloadedIsActive === null
+        ? withDbRetry(() =>
+            prisma.user.findUnique({
+              where: { id: session.userId },
+              select: { isActive: true },
+            })
+          )
+        : Promise.resolve(null),
+    ]);
+
+    if (!shop && fetchedShop) {
+      shop = fetchedShop;
       shopCache.set(resolvedShopId, {
         shop,
         expiresAt: nowMs + SHOP_CACHE_TTL_MS,
+      });
+    }
+    if (needsUserCheck && preloadedIsActive === null) {
+      preloadedIsActive = Boolean(fetchedUser?.isActive);
+      userActiveCache.set(session.userId, {
+        isActive: preloadedIsActive,
+        expiresAt: nowMs + USER_ACTIVE_CACHE_TTL_MS,
       });
     }
   }
@@ -149,26 +178,7 @@ export async function requireShopContext(
   }
 
   if (session.role === 'SHOP_OWNER') {
-    const nowCheck = Date.now();
-    const cachedUser = userActiveCache.get(session.userId);
-    let isActive =
-      cachedUser && cachedUser.expiresAt > nowCheck
-        ? cachedUser.isActive
-        : null;
-
-    if (isActive === null) {
-      const dbUser = await withDbRetry(() =>
-        prisma.user.findUnique({
-          where: { id: session.userId },
-          select: { isActive: true },
-        })
-      );
-      isActive = Boolean(dbUser?.isActive);
-      userActiveCache.set(session.userId, {
-        isActive,
-        expiresAt: nowCheck + USER_ACTIVE_CACHE_TTL_MS,
-      });
-    }
+    const isActive = Boolean(preloadedIsActive);
 
     if (!isActive) {
       const blockedRes = NextResponse.json(

@@ -1,6 +1,6 @@
 /* onlinekhataapp — Offline-First Service Worker (Shop Panel ONLY) */
-const STATIC_CACHE = 'hisab-static-v19';
-const SHOP_SHELL_CACHE = 'hisab-shop-shell-v19';
+const STATIC_CACHE = 'hisab-static-v20';
+const SHOP_SHELL_CACHE = 'hisab-shop-shell-v20';
 
 async function cacheStaticAssetsFromHtml(html) {
   if (!html) return;
@@ -140,8 +140,31 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 1. Static assets: Network-First with cache fallback so updates/deploys NEVER serve stale JS
+  // 1. Static assets: Cache-First for immutable hashed /_next/static/ & icons (0ms instant load!)
+  // HTML stays Network-First below, so new deploys always fetch fresh JS/CSS hashes automatically.
   if (isStaticAsset(pathname)) {
+    const isImmutableHashed =
+      pathname.startsWith('/_next/static/') ||
+      pathname.startsWith('/icons/') ||
+      /\.(?:woff2?|ttf|png|jpg|jpeg|webp|avif|svg|ico)$/i.test(pathname);
+
+    if (isImmutableHashed) {
+      event.respondWith(
+        caches.open(STATIC_CACHE).then(async (cache) => {
+          const cached = await cache.match(request);
+          if (cached) return cached;
+          try {
+            const fresh = await fetch(request);
+            if (fresh && fresh.ok) cache.put(request, fresh.clone());
+            return fresh;
+          } catch {
+            return Response.error();
+          }
+        })
+      );
+      return;
+    }
+
     event.respondWith(
       caches.open(STATIC_CACHE).then(async (cache) => {
         try {
