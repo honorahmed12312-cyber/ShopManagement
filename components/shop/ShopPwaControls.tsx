@@ -61,9 +61,31 @@ export function ShopPwaControls({
     setOnline(navigator.onLine);
     refreshOfflineStatus(shopId);
 
+    const autoVerifyInFlight = { current: false };
     const checkLease = () => {
       evaluateOfflineLeaseStatus(shopId)
-        .then((status) => setLease(status))
+        .then(async (status) => {
+          // If the device is currently online and the lease looks warned/expired
+          // (e.g. from earlier offline time or stale cooldown), silently verify ONCE
+          // with the server before EVER showing an offline popup!
+          if (
+            navigator.onLine &&
+            (status.warning || status.locked) &&
+            !autoVerifyInFlight.current
+          ) {
+            autoVerifyInFlight.current = true;
+            try {
+              const allowed = await enforceAccessAndWipeIfBlocked({ force: true, shopId });
+              if (!allowed) return;
+              const refreshed = await evaluateOfflineLeaseStatus(shopId);
+              setLease(refreshed);
+              return;
+            } finally {
+              autoVerifyInFlight.current = false;
+            }
+          }
+          setLease(status);
+        })
         .catch(() => {});
     };
     checkLease();
@@ -212,8 +234,10 @@ export function ShopPwaControls({
     setInstallPrompt(null);
   }
 
+  // Only show the offline warning/lock when genuinely unverified after 4/5 days offline.
+  // While connected to internet, warning never interrupts the user.
   const leaseLocked = Boolean(lease?.locked);
-  const leaseWarning = Boolean(lease?.warning && !lease?.locked && !warnDismissed);
+  const leaseWarning = Boolean(!online && lease?.warning && !lease?.locked && !warnDismissed);
 
   return (
     <div className="inline-flex items-center gap-1.5">
