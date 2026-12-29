@@ -128,17 +128,27 @@ export async function PATCH(
 
       // Keep same-date purchase and sale rows synced with edited rates
       if (hasDate) {
-        const [dayPurchases, daySales] = await Promise.all([
+        const [dayPurchases, daySales, totalSalesCount] = await Promise.all([
           tx.dailyPurchase.findMany({ where: { shopId, productId, entryDate } }),
           tx.dailySale.findMany({ where: { shopId, productId, entryDate } }),
+          tx.dailySale.count({ where: { shopId, productId } }),
         ]);
+
+        const isDirectStockFix =
+          !stockAction &&
+          stockChangeQty === 0 &&
+          baseStock !== Number(existing.currentStock) &&
+          totalSalesCount === 0 &&
+          dayPurchases.length === 1 &&
+          Number(dayPurchases[0].quantity) === Number(existing.currentStock);
 
         for (const p of dayPurchases) {
           if (movedPurchaseIds.has(p.id)) continue;
-          const qty = Number(p.quantity);
+          const qty = isDirectStockFix ? finalStock : Number(p.quantity);
           await tx.dailyPurchase.update({
             where: { id: p.id },
             data: {
+              quantity: qty,
               purchaseRate,
               totalCost: qty * purchaseRate,
             },
