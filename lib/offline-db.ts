@@ -308,9 +308,30 @@ export async function getIdMapForShop(shopId: string): Promise<Map<string, strin
 }
 
 /**
+ * Wipes cached view data (register, overview, reports) when a user is logged out
+ * or temporarily suspended so they cannot access the app offline, while safely
+ * PRESERVING `syncQueue` and `idMap` so no unsynced offline entries are ever lost.
+ * When the user logs back in / is re-activated, their queued entries auto-sync!
+ */
+export async function clearShopOfflineViewCache(): Promise<void> {
+  if (!isIndexedDbAvailable()) return;
+  try {
+    const db = await openOfflineDb();
+    const storeNames = ['registerCache', 'overviewCache', 'reportsCache'];
+    const tx = db.transaction(storeNames, 'readwrite');
+    for (const name of storeNames) {
+      if (db.objectStoreNames.contains(name)) {
+        tx.objectStore(name).clear();
+      }
+    }
+    await txDone(tx);
+  } catch {
+    // ignore — never destroy syncQueue on partial failure
+  }
+}
+
+/**
  * Completely wipes offline IndexedDB cache + queued mutations + temp ID maps.
- * Used when Admin blocks/deactivates a user or suspends a shop so they can no
- * longer access cached data even after disconnecting internet again.
  */
 export async function clearShopOfflineData(): Promise<void> {
   if (!isIndexedDbAvailable()) return;

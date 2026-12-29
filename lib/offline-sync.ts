@@ -4,7 +4,7 @@ import type { ProductItem, RegisterResponse, RegisterRow } from '@/components/sh
 import { formatNum, formatQty, round2 } from '@/lib/format';
 import { generateTxnId, sanitizeTxnId } from '@/lib/txn-id';
 import {
-  clearShopOfflineData,
+  clearShopOfflineViewCache,
   countSyncQueueForShop,
   deleteSyncQueueItem,
   enqueueSyncItem,
@@ -114,8 +114,8 @@ export async function safeSeedRegisterCacheFromSSR(
 }
 
 const warmedShops = new Set<string>();
-const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v14';
-const STATIC_CACHE_NAME = 'hisab-static-v14';
+const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v18';
+const STATIC_CACHE_NAME = 'hisab-static-v18';
 
 async function directCacheShopRoutes(routes: string[]): Promise<void> {
   if (typeof caches === 'undefined') return;
@@ -187,6 +187,198 @@ export async function isShopRouteCachedOffline(pathname: string): Promise<boolea
 
 const WARM_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes — saves Neon CU hours on repeat loads
 const ACCESS_CHECK_COOLDOWN_MS = 15 * 60 * 1000; // 15 minutes — lets Neon scale-to-zero cleanly
+export const OFFLINE_LEASE_MAX_MS = 5 * 24 * 60 * 60 * 1000; // 5 days (120 hours) max offline usage
+export const OFFLINE_LEASE_WARN_MS = 4 * 24 * 60 * 60 * 1000; // Warning after 4 days offline
+const CLOCK_ROLLBACK_TOLERANCE_MS = 10 * 60 * 1000; // 10 min tolerance for minor clock drift
+const LEASE_LAST_VERIFIED_KEY = 'shop_last_verified_at';
+const LEASE_MAX_SEEN_KEY = 'shop_max_seen_at';
+const LEASE_WRITE_THROTTLE_MS = 5 * 60 * 1000; // Throttle passive IndexedDB lease writes
+export const OFFLINE_LEASE_EVENT = 'shop-offline-lease';
+
+export interface OfflineLeaseStatus {
+  locked: boolean;
+  warning: boolean;
+  reason: 'none' | 'expired' | 'clock_tamper';
+  elapsedMs: number;
+  remainingMs: number;
+  lastVerifiedAt: number | null;
+}
+
+interface StoredLeaseData {
+  lastVerifiedAt: number;
+  maxSeenAt: number;
+}
+
+let lastPassiveLeaseWriteAt = 0;
+
+function emitLeaseUpdated() {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(OFFLINE_LEASE_EVENT));
+}
+
+function readLeaseFromLocal(): StoredLeaseData | null {
+  try {
+    const lv = Number(window.localStorage.getItem(LEASE_LAST_VERIFIED_KEY) || 0);
+    const ms = Number(window.localStorage.getItem(LEASE_MAX_SEEN_KEY) || 0);
+    if (!Number.isFinite(lv) || lv <= 0) return null;
+    return {
+      lastVerifiedAt: lv,
+      maxSeenAt: Number.isFinite(ms) && ms > 0 ? Math.max(ms, lv) : lv,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeLeaseToLocal(data: StoredLeaseData) {
+  try {
+    window.localStorage.setItem(LEASE_LAST_VERIFIED_KEY, String(data.lastVerifiedAt));
+    window.localStorage.setItem(LEASE_MAX_SEEN_KEY, String(data.maxSeenAt));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearOfflineLease() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(LEASE_LAST_VERIFIED_KEY);
+    window.localStorage.removeItem(LEASE_MAX_SEEN_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export async function markOnlineVerified(
+  shopId?: string | null,
+  options?: { force?: boolean }
+): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const now = Date.now();
+  if (!options?.force && now - lastPassiveLeaseWriteAt < LEASE_WRITE_THROTTLE_MS) {
+    return;
+  }
+  lastPassiveLeaseWriteAt = now;
+
+  const local = readLeaseFromLocal();
+  const next: StoredLeaseData = {
+    lastVerifiedAt: now,
+    maxSeenAt: Math.max(local?.maxSeenAt ?? 0, now),
+  };
+  writeLeaseToLocal(next);
+
+  if (shopId) {
+    const idb = await getGenericCache<StoredLeaseData>('reportsCache', `offline_lease:${shopId}`).catch(() => null);
+    if (idb && idb.maxSeenAt > next.maxSeenAt) {
+      // Only update from real server time when called via online success; trust now
+      next.maxSeenAt = now;
+    }
+    await putGenericCache('reportsCache', shopId, `offline_lease:${shopId}`, next).catch(() => {});
+  }
+  emitLeaseUpdated();
+}
+
+export async function evaluateOfflineLeaseStatus(
+  shopId?: string | null
+): Promise<OfflineLeaseStatus> {
+  if (typeof window === 'undefined') {
+    return {
+      locked: false,
+      warning: false,
+      reason: 'none',
+      elapsedMs: 0,
+      remainingMs: OFFLINE_LEASE_MAX_MS,
+      lastVerifiedAt: null,
+    };
+  }
+
+  const now = Date.now();
+  const local = readLeaseFromLocal();
+  const idb = shopId
+    ? await getGenericCache<StoredLeaseData>('reportsCache', `offline_lease:${shopId}`).catch(() => null)
+    : null;
+
+  // Dual-storage check: deleting localStorage alone cannot reset an expired lease if IndexedDB still has it
+  const lastVerifiedAt =
+    local && idb
+      ? Math.max(local.lastVerifiedAt, idb.lastVerifiedAt)
+      : local?.lastVerifiedAt ?? idb?.lastVerifiedAt ?? null;
+  const maxSeenAt = Math.max(local?.maxSeenAt ?? 0, idb?.maxSeenAt ?? 0);
+
+  // First-time migration grace: initialize once if neither storage has a lease yet
+  if (!lastVerifiedAt || lastVerifiedAt <= 0) {
+    const init: StoredLeaseData = { lastVerifiedAt: now, maxSeenAt: now };
+    writeLeaseToLocal(init);
+    if (shopId) {
+      await putGenericCache('reportsCache', shopId, `offline_lease:${shopId}`, init).catch(() => {});
+    }
+    return {
+      locked: false,
+      warning: false,
+      reason: 'none',
+      elapsedMs: 0,
+      remainingMs: OFFLINE_LEASE_MAX_MS,
+      lastVerifiedAt: now,
+    };
+  }
+
+  // Clock rollback detection: if device clock was moved backward > 10 minutes
+  if (maxSeenAt > 0 && now < maxSeenAt - CLOCK_ROLLBACK_TOLERANCE_MS) {
+    return {
+      locked: true,
+      warning: false,
+      reason: 'clock_tamper',
+      elapsedMs: OFFLINE_LEASE_MAX_MS,
+      remainingMs: 0,
+      lastVerifiedAt,
+    };
+  }
+
+  // Advance high-water mark so user can't rewind clock later
+  const updatedMaxSeen = Math.max(maxSeenAt, now);
+  if (updatedMaxSeen > maxSeenAt) {
+    const merged: StoredLeaseData = { lastVerifiedAt, maxSeenAt: updatedMaxSeen };
+    writeLeaseToLocal(merged);
+    if (shopId && now - lastPassiveLeaseWriteAt >= LEASE_WRITE_THROTTLE_MS) {
+      lastPassiveLeaseWriteAt = now;
+      await putGenericCache('reportsCache', shopId, `offline_lease:${shopId}`, merged).catch(() => {});
+    }
+  }
+
+  const elapsedMs = Math.max(0, now - lastVerifiedAt);
+  const remainingMs = Math.max(0, OFFLINE_LEASE_MAX_MS - elapsedMs);
+
+  if (elapsedMs >= OFFLINE_LEASE_MAX_MS) {
+    return {
+      locked: true,
+      warning: false,
+      reason: 'expired',
+      elapsedMs,
+      remainingMs: 0,
+      lastVerifiedAt,
+    };
+  }
+
+  if (elapsedMs >= OFFLINE_LEASE_WARN_MS) {
+    return {
+      locked: false,
+      warning: true,
+      reason: 'none',
+      elapsedMs,
+      remainingMs,
+      lastVerifiedAt,
+    };
+  }
+
+  return {
+    locked: false,
+    warning: false,
+    reason: 'none',
+    elapsedMs,
+    remainingMs,
+    lastVerifiedAt,
+  };
+}
 
 function readCooldownTs(key: string, storage: 'local' | 'session'): number {
   try {
@@ -2660,8 +2852,11 @@ export async function wipeOfflineAccessAndRedirect(
   wipeInProgress = true;
 
   try {
-    // 1. Wipe ALL IndexedDB offline records & sync queue
-    await clearShopOfflineData();
+    // 1. Wipe cached offline pages/views & lease timestamps so blocked/logged-out users
+    // cannot use the app offline — while SAFELY PRESERVING `syncQueue` & `idMap` so
+    // zero unsynced offline entries are ever lost if they re-activate or log back in!
+    clearOfflineLease();
+    await clearShopOfflineViewCache();
 
     // 2. Ask Service Worker to delete cached /shop HTML shells
     if ('serviceWorker' in navigator) {
@@ -2690,6 +2885,7 @@ export async function wipeOfflineAccessAndRedirect(
  */
 export async function enforceAccessAndWipeIfBlocked(options?: {
   force?: boolean;
+  shopId?: string | null;
 }): Promise<boolean> {
   if (typeof window === 'undefined' || !navigator.onLine || accessCheckInFlight || wipeInProgress) {
     return true;
@@ -2717,6 +2913,9 @@ export async function enforceAccessAndWipeIfBlocked(options?: {
         await wipeOfflineAccessAndRedirect('/suspended');
         return false;
       }
+    }
+    if (res.ok) {
+      await markOnlineVerified(options?.shopId, { force: true });
     }
     return true;
   } catch {
@@ -2814,6 +3013,11 @@ export async function offlineAwareShopFetch(
       if (response.status === 401) {
         await wipeOfflineAccessAndRedirect('/login');
         return response;
+      }
+
+      // Passive lease refresh on any successful online shop API call (0 extra DB queries!)
+      if (response.ok) {
+        markOnlineVerified(expectedTenantId).catch(() => {});
       }
 
       // Cache successful GET responses for instant offline access later
