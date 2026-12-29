@@ -631,7 +631,13 @@ export function ShopRegisterClient({
               </div>
               <div className="flex-1 min-w-0 text-left">
                 <div className={`flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-600 leading-none ${t.isUr ? 'font-urdu flex-row-reverse' : ''}`}>
-                  <span className="truncate">{t.todayPurchase}</span>
+                  <span className="truncate">
+                    {isViewingToday
+                      ? t.todayPurchase
+                      : t.isUr
+                        ? `خریداری (${formatTableDate(selectedDate)})`
+                        : `Purchase (${formatTableDate(selectedDate)})`}
+                  </span>
                   <span className="text-[9px] font-bold text-[#1d4ed8] bg-[#1d4ed8]/10 rounded px-1 shrink-0">
                     {data.kpis.todayPurchaseCount}
                   </span>
@@ -649,7 +655,13 @@ export function ShopRegisterClient({
               </div>
               <div className="flex-1 min-w-0 text-left">
                 <div className={`flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-600 leading-none ${t.isUr ? 'font-urdu flex-row-reverse' : ''}`}>
-                  <span className="truncate">{t.todaySale}</span>
+                  <span className="truncate">
+                    {isViewingToday
+                      ? t.todaySale
+                      : t.isUr
+                        ? `فروخت (${formatTableDate(selectedDate)})`
+                        : `Sale (${formatTableDate(selectedDate)})`}
+                  </span>
                   {data.kpis.todayKhataPayments > 0 ? (
                     <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1 truncate">
                       +{formatNum(data.kpis.todayKhataPayments)}
@@ -673,7 +685,13 @@ export function ShopRegisterClient({
               </div>
               <div className="flex-1 min-w-0 text-left">
                 <div className={`flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-600 leading-none ${t.isUr ? 'font-urdu flex-row-reverse' : ''}`}>
-                  <span className="truncate">{t.todayProfit}</span>
+                  <span className="truncate">
+                    {isViewingToday
+                      ? t.todayProfit
+                      : t.isUr
+                        ? `منافع (${formatTableDate(selectedDate)})`
+                        : `Profit (${formatTableDate(selectedDate)})`}
+                  </span>
                   <span className="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1 shrink-0">
                     {data.kpis.todayMarginPct.toFixed(1)}%
                   </span>
@@ -1216,7 +1234,13 @@ export function ShopRegisterClient({
               <div className="glass-panel-head text-white px-4 py-2.5 flex items-center justify-between text-xs font-bold">
                 <span className={`inline-flex items-center gap-1.5 ${t.isUr ? 'font-urdu' : ''}`}>
                   <ClipboardList className="w-4 h-4 text-sky-200" />
-                  <span>{t.todaysDetails}</span>
+                  <span>
+                    {isViewingToday
+                      ? t.todaysDetails
+                      : t.isUr
+                        ? `تفصیلات (${formatTableDate(selectedDate)})`
+                        : `Details (${formatTableDate(selectedDate)})`}
+                  </span>
                 </span>
               </div>
 
@@ -1381,17 +1405,16 @@ export function ShopRegisterClient({
           lang={lang}
           onClose={() => setShowAddItem(false)}
           onSaved={(savedDate) => {
-            const targetDate = savedDate && savedDate !== selectedDate ? savedDate : selectedDate;
-            showNotify(
-              savedDate && savedDate !== selectedDate
-                ? `Item saved for ${savedDate}.`
-                : 'Item saved successfully.'
-            );
-            if (targetDate !== selectedDate) {
-              handleDateChange(targetDate);
+            if (savedDate && savedDate !== selectedDate) {
+              showNotify(
+                lang === 'ur'
+                  ? `آئٹم ${formatTableDate(savedDate)} پر محفوظ ہو گیا (آج کی خریداری میں شامل نہیں ہوا)۔`
+                  : `Item saved for ${formatTableDate(savedDate)} (not added to ${formatTableDate(selectedDate)}'s purchase).`
+              );
             } else {
-              fetchRegister(selectedDate);
+              showNotify('Item saved successfully.');
             }
+            fetchRegister(selectedDate);
           }}
         />
       )}
@@ -1406,17 +1429,16 @@ export function ShopRegisterClient({
           lang={lang}
           onClose={() => setEditingProduct(null)}
           onSaved={(savedDate) => {
-            const targetDate = savedDate && savedDate !== selectedDate ? savedDate : selectedDate;
-            showNotify(
-              savedDate && savedDate !== selectedDate
-                ? `Product & stock updated for ${savedDate}.`
-                : 'Product & stock updated.'
-            );
-            if (targetDate !== selectedDate) {
-              handleDateChange(targetDate);
+            if (savedDate && savedDate !== selectedDate) {
+              showNotify(
+                lang === 'ur'
+                  ? `پروڈکٹ کی خریداری ${formatTableDate(savedDate)} پر منتقل ہو گئی۔`
+                  : `Product updated & purchase moved to ${formatTableDate(savedDate)}.`
+              );
             } else {
-              fetchRegister(selectedDate);
+              showNotify('Product & stock updated.');
             }
+            fetchRegister(selectedDate);
           }}
         />
       )}

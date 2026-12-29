@@ -422,7 +422,7 @@ function recalculateRegister(reg: RegisterResponse): RegisterResponse {
     kpis: {
       ...reg.kpis,
       todayPurchase: purchaseTotal,
-      todayPurchaseCount: reg.rows.length,
+      todayPurchaseCount: reg.rows.filter((r) => r.purchasedQty > 0).length,
       todaySale: totalSale,
       todayProductSale: productSale,
       todayKhataPayments: khataPayments,

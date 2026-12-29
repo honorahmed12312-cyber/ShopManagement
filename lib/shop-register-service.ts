@@ -345,7 +345,7 @@ export async function getShopRegisterData(
     date: targetDateIso,
     kpis: {
       todayPurchase,
-      todayPurchaseCount: rows.length,
+      todayPurchaseCount: rows.filter((r) => r.purchasedQty > 0).length,
       todaySale,
       todayProductSale,
       todayKhataPayments,
