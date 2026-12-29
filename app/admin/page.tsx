@@ -2,7 +2,6 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import {
-  Activity,
   AlertOctagon,
   CheckCircle2,
   Clock3,
@@ -18,25 +17,12 @@ import { prisma } from '@/lib/prisma';
 import { AdminSidebarLayout } from '@/components/admin/AdminSidebarLayout';
 import { AdminPageSkeleton } from '@/components/shop/ShopSkeleton';
 
-function actionBadgeStyle(action: string): string {
-  if (action.includes('REGISTER')) {
-    return 'admin-chip-warning';
-  }
-  if (action.includes('DELETE')) {
-    return 'admin-chip-danger';
-  }
-  if (action.includes('CREATE') || action.includes('LOGIN')) {
-    return 'admin-chip-success';
-  }
-  return 'admin-chip-accent';
-}
-
 async function SuperAdminContent() {
   const session = await getSession();
   if (!session) redirect('/login');
   if (session.role !== 'SUPER_ADMIN') redirect('/shop');
 
-  const [pendingUsers, paymentsAgg, shops, recentLogs] = await Promise.all([
+  const [pendingUsers, paymentsAgg, shops] = await Promise.all([
     prisma.user.count({ where: { isActive: false } }),
     prisma.subscriptionPayment.aggregate({
       where: { status: 'PAID' },
@@ -48,14 +34,6 @@ async function SuperAdminContent() {
         _count: { select: { products: true, sales: true } },
       },
       orderBy: { createdAt: 'desc' },
-    }),
-    prisma.auditLog.findMany({
-      include: {
-        shop: { select: { name: true } },
-        actorUser: { select: { username: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 8,
     }),
   ]);
 
@@ -302,56 +280,6 @@ async function SuperAdminContent() {
                 )}
               </tbody>
             </table>
-          </div>
-        </div>
-
-        {/* Recent Activity Logs Timeline */}
-        <div className="admin-card rounded-3xl overflow-hidden">
-          <div className="px-5 sm:px-6 py-4 border-b admin-border flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl admin-kpi-icon-warning flex items-center justify-center">
-              <Activity className="w-4 h-4" />
-            </div>
-            <h2 className="text-base sm:text-lg font-extrabold admin-text-heading">
-              Recent Activity Logs
-            </h2>
-          </div>
-
-          <div className="admin-divide text-xs sm:text-sm">
-            {recentLogs.map((log) => (
-              <div
-                key={log.id}
-                className="px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 admin-table-row"
-              >
-                <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold tracking-wide shrink-0 ${actionBadgeStyle(log.action)}`}
-                  >
-                    {log.action}
-                  </span>
-                  {log.details && (
-                    <span className="admin-text break-words">{log.details}</span>
-                  )}
-                  {log.shop && (
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md admin-chip-info">
-                      {log.shop.name}
-                    </span>
-                  )}
-                </div>
-                <span
-                  className="text-[11px] admin-text-muted font-mono shrink-0"
-                  suppressHydrationWarning
-                >
-                  {log.createdAt.toLocaleString('en-PK', {
-                    timeZone: 'Asia/Karachi',
-                  })}
-                </span>
-              </div>
-            ))}
-            {recentLogs.length === 0 && (
-              <div className="px-6 py-10 text-center admin-text-muted text-sm">
-                No activity logs recorded yet.
-              </div>
-            )}
           </div>
         </div>
       </div>

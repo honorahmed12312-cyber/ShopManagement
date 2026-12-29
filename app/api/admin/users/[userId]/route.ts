@@ -170,12 +170,26 @@ export async function DELETE(
 
   await prisma.$transaction(async (tx) => {
     await tx.user.delete({ where: { id: userId } });
+
+    let deletedOrphanShop = false;
+    if (existing.shopId) {
+      const remainingUsers = await tx.user.count({
+        where: { shopId: existing.shopId },
+      });
+      if (remainingUsers === 0) {
+        await tx.shop.delete({ where: { id: existing.shopId } });
+        deletedOrphanShop = true;
+      }
+    }
+
     await tx.auditLog.create({
       data: {
         actorUserId: session.userId,
-        shopId: existing.shopId,
+        shopId: deletedOrphanShop ? null : existing.shopId,
         action: 'DELETE_USER',
-        details: `Deleted ${existing.role} user "${existing.username}"`,
+        details: deletedOrphanShop
+          ? `Deleted ${existing.role} user "${existing.username}" and removed its empty shop`
+          : `Deleted ${existing.role} user "${existing.username}"`,
       },
     });
   });
