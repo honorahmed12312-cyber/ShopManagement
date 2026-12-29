@@ -45,7 +45,7 @@ function ModalShell({
   children,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   onClose: () => void;
   maxWidth?: string;
   compact?: boolean;
@@ -57,9 +57,15 @@ function ModalShell({
         className={`w-full ${maxWidth} bg-white/95 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-[0_28px_70px_-15px_rgba(8,37,72,0.45)] border border-white/90 overflow-hidden ${compact ? 'max-h-[96vh]' : 'max-h-[90vh]'} flex flex-col`}
       >
         <div className={`glass-header text-white flex items-center justify-between ${compact ? 'px-4 py-2.5' : 'px-5 py-4'}`}>
-          <div className="flex items-baseline gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <h3 className={`font-bold leading-tight tracking-tight ${compact ? 'text-base' : 'text-base sm:text-lg'}`}>{title}</h3>
-            {subtitle && <p className="text-[11px] sm:text-xs text-sky-100/90">{subtitle}</p>}
+            {subtitle && (
+              typeof subtitle === 'string' ? (
+                <p className="text-[11px] sm:text-xs text-sky-100/90">{subtitle}</p>
+              ) : (
+                subtitle
+              )
+            )}
           </div>
           <button
             type="button"
@@ -94,10 +100,11 @@ export function AddItemModal({
   supportQuery: string;
   lang?: Lang;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (savedDate?: string) => void;
 }) {
   const t = useShopText(lang);
   const preset = getShopCategoryPreset(shopCategory, shopName);
+  const [entryDate, setEntryDate] = useState(date);
   const [nameEn, setNameEn] = useState('');
   const [nameUr, setNameUr] = useState('');
   const [unit, setUnit] = useState(preset.defaultUnit);
@@ -142,7 +149,7 @@ export function AddItemModal({
           soldQty: 0,
           openingStock: 0,
           lowStockAlert: lowStockAlert === '' ? null : Number(lowStockAlert),
-          date,
+          date: entryDate || date,
         }),
       });
       const data = await res.json();
@@ -151,7 +158,7 @@ export function AddItemModal({
         return;
       }
       succeeded = true;
-      onSaved();
+      onSaved(entryDate || date);
       onClose();
     } catch {
       setError('Network error while saving item.');
@@ -177,7 +184,20 @@ export function AddItemModal({
   return (
     <ModalShell
       title={t.addItemTitle}
-      subtitle={`${t.date} ${date}`}
+      subtitle={
+        <label className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-sky-100/95 bg-white/15 hover:bg-white/25 border border-white/25 rounded-lg px-2 py-0.5 transition-colors cursor-pointer">
+          <span className={t.isUr ? 'font-urdu' : ''}>{t.date}</span>
+          <input
+            type="date"
+            value={entryDate}
+            onChange={(e) => {
+              if (e.target.value) setEntryDate(e.target.value);
+            }}
+            aria-label={t.isUr ? 'تاریخ تبدیل کریں' : 'Change item date'}
+            className="bg-transparent text-white font-semibold focus:outline-none cursor-pointer [color-scheme:dark]"
+          />
+        </label>
+      }
       onClose={onClose}
       maxWidth="max-w-2xl"
     >
@@ -412,9 +432,10 @@ export function EditProductModal({
   supportQuery: string;
   lang?: Lang;
   onClose: () => void;
-  onSaved: () => Promise<void> | void;
+  onSaved: (savedDate?: string) => Promise<void> | void;
 }) {
   const t = useShopText(lang);
+  const [entryDate, setEntryDate] = useState(date);
   const [nameEn, setNameEn] = useState(product.nameEn);
   const [nameUr, setNameUr] = useState(product.nameUr || '');
   const [unit, setUnit] = useState(product.unit);
@@ -459,7 +480,8 @@ export function EditProductModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           tenantId: shopId,
-          date,
+          date: entryDate || date,
+          sourceDate: date,
           nameEn,
           nameUr: nameUr || null,
           unit,
@@ -476,7 +498,7 @@ export function EditProductModal({
         setError(data.error || 'Failed to update product');
         return;
       }
-      await onSaved();
+      await onSaved(entryDate || date);
       onClose();
     } catch {
       setError('Network error while updating.');
@@ -488,7 +510,20 @@ export function EditProductModal({
   return (
     <ModalShell
       title={t.editProductTitle}
-      subtitle={`${t.date} ${date}`}
+      subtitle={
+        <label className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-sky-100/95 bg-white/15 hover:bg-white/25 border border-white/25 rounded-lg px-2 py-0.5 transition-colors cursor-pointer">
+          <span className={t.isUr ? 'font-urdu' : ''}>{t.date}</span>
+          <input
+            type="date"
+            value={entryDate}
+            onChange={(e) => {
+              if (e.target.value) setEntryDate(e.target.value);
+            }}
+            aria-label={t.isUr ? 'تاریخ تبدیل کریں' : 'Change product date'}
+            className="bg-transparent text-white font-semibold focus:outline-none cursor-pointer [color-scheme:dark]"
+          />
+        </label>
+      }
       onClose={onClose}
       maxWidth="max-w-2xl"
     >

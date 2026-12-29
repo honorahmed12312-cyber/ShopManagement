@@ -1380,7 +1380,19 @@ export function ShopRegisterClient({
           supportQuery={tenantQuery}
           lang={lang}
           onClose={() => setShowAddItem(false)}
-          onSaved={() => { showNotify('Item saved successfully.'); fetchRegister(selectedDate); }}
+          onSaved={(savedDate) => {
+            const targetDate = savedDate && savedDate !== selectedDate ? savedDate : selectedDate;
+            showNotify(
+              savedDate && savedDate !== selectedDate
+                ? `Item saved for ${savedDate}.`
+                : 'Item saved successfully.'
+            );
+            if (targetDate !== selectedDate) {
+              handleDateChange(targetDate);
+            } else {
+              fetchRegister(selectedDate);
+            }
+          }}
         />
       )}
 
@@ -1393,7 +1405,19 @@ export function ShopRegisterClient({
           supportQuery={tenantQuery}
           lang={lang}
           onClose={() => setEditingProduct(null)}
-          onSaved={() => { showNotify('Product & stock updated.'); fetchRegister(selectedDate); }}
+          onSaved={(savedDate) => {
+            const targetDate = savedDate && savedDate !== selectedDate ? savedDate : selectedDate;
+            showNotify(
+              savedDate && savedDate !== selectedDate
+                ? `Product & stock updated for ${savedDate}.`
+                : 'Product & stock updated.'
+            );
+            if (targetDate !== selectedDate) {
+              handleDateChange(targetDate);
+            } else {
+              fetchRegister(selectedDate);
+            }
+          }}
         />
       )}
 

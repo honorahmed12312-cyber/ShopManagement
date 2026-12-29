@@ -81,7 +81,13 @@ export async function PATCH(
     }
 
     const hasDate = typeof body?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date);
+    const hasSourceDate =
+      typeof body?.sourceDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.sourceDate);
     const entryDate = parseEntryDate(body?.date);
+    const sourceDate = hasSourceDate ? parseEntryDate(body.sourceDate) : null;
+    const dateChanged = Boolean(hasDate && sourceDate && body.sourceDate !== body.date);
+
+    let movedPurchaseCount = 0;
 
     await prisma.$transaction(async (tx) => {
       await tx.product.updateMany({
@@ -97,6 +103,29 @@ export async function PATCH(
         },
       });
 
+      const movedPurchaseIds = new Set<string>();
+
+      // When user changes the date in Edit Product, move that source day's purchase entry(ies)
+      // to the new target date so the old date no longer shows them and the new date shows them.
+      if (dateChanged && sourceDate) {
+        const sourcePurchases = await tx.dailyPurchase.findMany({
+          where: { shopId, productId, entryDate: sourceDate },
+        });
+        for (const p of sourcePurchases) {
+          const qty = Number(p.quantity);
+          await tx.dailyPurchase.update({
+            where: { id: p.id },
+            data: {
+              entryDate,
+              purchaseRate,
+              totalCost: qty * purchaseRate,
+            },
+          });
+          movedPurchaseIds.add(p.id);
+          movedPurchaseCount += 1;
+        }
+      }
+
       // Keep same-date purchase and sale rows synced with edited rates
       if (hasDate) {
         const [dayPurchases, daySales] = await Promise.all([
@@ -105,6 +134,7 @@ export async function PATCH(
         ]);
 
         for (const p of dayPurchases) {
+          if (movedPurchaseIds.has(p.id)) continue;
           const qty = Number(p.quantity);
           await tx.dailyPurchase.update({
             where: { id: p.id },
@@ -132,7 +162,7 @@ export async function PATCH(
         }
       }
 
-      // If additional stock was purchased via Edit (+ Add Stock), record today's purchase
+      // If additional stock was purchased via Edit (+ Add Stock), record purchase on selected date
       if (stockAction === 'add' && stockChangeQty > 0) {
         await tx.dailyPurchase.create({
           data: {
@@ -151,6 +181,7 @@ export async function PATCH(
       ok: true,
       tenantId: shopId,
       currentStock: finalStock,
+      movedPurchaseCount,
     });
   } catch (error) {
     console.error('Update item error:', error);

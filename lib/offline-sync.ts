@@ -741,13 +741,65 @@ async function handleOfflineMutation(
     }
     finalStock = round2(finalStock);
 
+    const sourceDateParam =
+      typeof body?.sourceDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.sourceDate)
+        ? body.sourceDate
+        : '';
+    const dateChanged = Boolean(sourceDateParam && sourceDateParam !== dateParam);
+    let movedPurchasedQty = 0;
+
+    if (dateChanged) {
+      const sourceReg = await getRegisterCache(shopId, sourceDateParam);
+      if (sourceReg) {
+        const nextSource = structuredClone(sourceReg);
+        const srcRow = nextSource.rows.find((r) => r.productId === productId);
+        if (srcRow && srcRow.purchasedQty > 0) {
+          movedPurchasedQty = srcRow.purchasedQty;
+          srcRow.purchasedQty = 0;
+          if (srcRow.soldQty <= 0 && (srcRow.udhaarQty ?? 0) <= 0) {
+            nextSource.rows = nextSource.rows.filter((r) => r.productId !== productId);
+          } else {
+            srcRow.totalCost = round2(srcRow.soldQty * srcRow.purchaseRate);
+          }
+          const updatedSource = recalculateRegister(nextSource);
+          await putRegisterCache(shopId, sourceDateParam, updatedSource);
+          await syncWeeklySummaryPointAcrossDates(shopId, updatedSource);
+        }
+      }
+    }
+
     const nextReg = structuredClone(reg);
     nextReg.allProducts = nextReg.allProducts.map((p) =>
       p.id === productId
         ? { ...p, nameEn, nameUr, unit, purchaseRate: round2(purchaseRate), sellingRate: round2(sellingRate), currentStock: finalStock, lowStockAlert }
         : p
     );
-    const row = nextReg.rows.find((r) => r.productId === productId);
+    let row = nextReg.rows.find((r) => r.productId === productId);
+    const addedQty = (stockAction === 'add' && stockChangeQty > 0 ? stockChangeQty : 0) + movedPurchasedQty;
+    if (!row && addedQty > 0) {
+      row = {
+        shopId,
+        productId,
+        date: dateParam,
+        nameEn,
+        nameUr,
+        unit,
+        purchasedQty: 0,
+        soldQty: 0,
+        purchaseRate: round2(purchaseRate),
+        sellingRate: round2(sellingRate),
+        totalCost: 0,
+        totalSelling: 0,
+        profit: 0,
+        marginPct: purchaseRate > 0 ? round2(((sellingRate - purchaseRate) / purchaseRate) * 100) : 0,
+        currentStock: finalStock,
+        lowStockAlert,
+        udhaarQty: 0,
+        udhaarAmount: 0,
+        hasPastHistory: existing.hasPastHistory,
+      };
+      nextReg.rows.push(row);
+    }
     if (row) {
       row.nameEn = nameEn;
       row.nameUr = nameUr;
@@ -756,8 +808,8 @@ async function handleOfflineMutation(
       row.sellingRate = round2(sellingRate);
       row.currentStock = finalStock;
       row.lowStockAlert = lowStockAlert;
-      if (stockAction === 'add' && stockChangeQty > 0) {
-        row.purchasedQty = round2(row.purchasedQty + stockChangeQty);
+      if (addedQty > 0) {
+        row.purchasedQty = round2(row.purchasedQty + addedQty);
       }
       const cashSoldQty = Math.max(0, round2(row.soldQty - (row.udhaarQty ?? 0)));
       row.totalCost =
@@ -801,6 +853,7 @@ async function handleOfflineMutation(
       retries: 0,
     });
     await refreshOfflineStatus(shopId);
+    if (dateChanged) emitOfflineDataChanged(shopId, sourceDateParam);
     emitOfflineDataChanged(shopId, dateParam);
 
     return jsonResponse({ ok: true, offline: true, tenantId: shopId, currentStock: finalStock });
