@@ -29,6 +29,16 @@ import {
   triggerThermalPrint,
 } from './ThermalReceipt';
 
+interface ReturnLogItem {
+  txnId: string | null;
+  productName: string;
+  qty: number;
+  unit: string;
+  amount: number;
+  isCredit: boolean;
+  mode: 'ITEM' | 'FULL_TXN';
+}
+
 interface DayDetails {
   purchases: Array<{
     nameEn: string;
@@ -54,6 +64,7 @@ interface DayDetails {
     amount: number;
     notes: string | null;
   }>;
+  returns?: ReturnLogItem[];
 }
 
 interface DailyReportRow {
@@ -63,6 +74,7 @@ interface DailyReportRow {
   grossProfit: number;
   expenses: number;
   vendorPaid?: number;
+  returnsTotal?: number;
   netProfit: number;
   details?: DayDetails;
 }
@@ -77,6 +89,7 @@ interface ReportData {
     grossProfit: number;
     expenses: number;
     vendorPaid?: number;
+    returnsTotal?: number;
     netProfit: number;
   };
   dailyRows: DailyReportRow[];
@@ -371,6 +384,11 @@ export function ReportsPageClient({
               <div className="text-lg font-extrabold text-emerald-800 mt-1">
                 {currency} {formatNum(totals?.sale ?? 0)}
               </div>
+              {(totals?.returnsTotal ?? 0) > 0 && (
+                <div className="text-[10.5px] font-bold text-orange-700 mt-0.5">
+                  {isUr ? 'واپسی:' : 'Returned:'} {currency} {formatNum(totals?.returnsTotal ?? 0)}
+                </div>
+              )}
             </div>
 
             <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5">
@@ -443,7 +461,7 @@ export function ReportsPageClient({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-xs sm:text-[13px] min-w-[780px]">
+              <table className="w-full text-xs sm:text-[13px] min-w-[860px]">
                 <thead>
                   <tr className="bg-slate-100 text-slate-700 text-[11px] font-bold uppercase border-b border-slate-200">
                     <th className="px-3 py-3 text-left w-10">{isUr ? 'تفصیل' : ''}</th>
@@ -452,6 +470,7 @@ export function ReportsPageClient({
                     <th className="px-3 py-3 text-right">{isUr ? 'فروخت' : 'Sale'}</th>
                     <th className="px-3 py-3 text-right">{isUr ? 'مجموعی منافع' : 'Gross Profit'}</th>
                     <th className="px-3 py-3 text-right">{isUr ? 'اخراجات' : 'Expenses'}</th>
+                    <th className="px-3 py-3 text-right">{isUr ? 'واپسی' : 'Returned'}</th>
                     <th className="px-3 py-3 text-right">{isUr ? 'وینڈر ادائیگی' : 'Vendor Paid'}</th>
                     <th className="px-3 py-3 text-right">{isUr ? 'خالص منافع' : 'Net Profit'}</th>
                     <th className="px-3 py-3 text-right">{isUr ? 'منافع %' : 'Margin %'}</th>
@@ -460,13 +479,13 @@ export function ReportsPageClient({
                 <tbody className="divide-y divide-slate-200 bg-white">
                   {loading ? (
                     <tr>
-                      <td colSpan={9} className="py-10 text-center text-slate-500">
+                      <td colSpan={10} className="py-10 text-center text-slate-500">
                         {isUr ? 'رپورٹ لوڈ ہو رہی ہے...' : 'Loading report...'}
                       </td>
                     </tr>
                   ) : !report || report.dailyRows.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-10 text-center text-slate-500">
+                      <td colSpan={10} className="py-10 text-center text-slate-500">
                         {isUr
                           ? 'منتخب تاریخوں میں کوئی ریکارڈ موجود نہیں۔'
                           : 'No entries found in this date range.'}
@@ -477,13 +496,15 @@ export function ReportsPageClient({
                       const margin = row.sale > 0 ? (row.netProfit / row.sale) * 100 : 0;
                       const isOpen = Boolean(expandedDates[row.date]);
                       const d = row.details;
+                      const returnCount = d?.returns?.length ?? 0;
                       const hasDetails = Boolean(
                         d &&
                           (d.sales.length > 0 ||
                             d.purchases.length > 0 ||
                             d.expenses.length > 0 ||
                             d.khataPayments.length > 0 ||
-                            d.vendorTxns.length > 0)
+                            d.vendorTxns.length > 0 ||
+                            returnCount > 0)
                       );
                       return (
                         <Fragment key={row.date}>
@@ -514,7 +535,8 @@ export function ReportsPageClient({
                                     (d?.purchases.length ?? 0) +
                                     (d?.expenses.length ?? 0) +
                                     (d?.khataPayments.length ?? 0) +
-                                    (d?.vendorTxns.length ?? 0)}{' '}
+                                    (d?.vendorTxns.length ?? 0) +
+                                    returnCount}{' '}
                                   {isUr ? 'انٹریز' : 'items'}
                                 </span>
                               )}
@@ -530,6 +552,11 @@ export function ReportsPageClient({
                             </td>
                             <td className="px-3 py-2.5 text-right text-rose-600 font-semibold whitespace-nowrap">
                               {currency} {formatNum(row.expenses)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-orange-700 font-semibold whitespace-nowrap">
+                              {(row.returnsTotal ?? 0) > 0
+                                ? `${currency} ${formatNum(row.returnsTotal ?? 0)}`
+                                : '—'}
                             </td>
                             <td className="px-3 py-2.5 text-right text-indigo-700 font-semibold whitespace-nowrap">
                               {(row.vendorPaid ?? 0) > 0
@@ -550,7 +577,7 @@ export function ReportsPageClient({
 
                           {isOpen && (
                             <tr className="bg-slate-50/90">
-                              <td colSpan={9} className="px-4 py-3 border-t border-slate-200/80">
+                              <td colSpan={10} className="px-4 py-3 border-t border-slate-200/80">
                                 {!hasDetails ? (
                                   <div className="text-xs text-slate-500 italic">
                                     {isUr
@@ -709,6 +736,38 @@ export function ReportsPageClient({
                                         </div>
                                       </div>
                                     )}
+                                    {/* Returned Items Breakdown */}
+                                    {d && d.returns && d.returns.length > 0 && (
+                                      <div className="rounded-xl bg-white border border-orange-200 overflow-hidden">
+                                        <div className="bg-orange-50 px-3 py-1.5 font-extrabold text-orange-900 flex items-center justify-between">
+                                          <span>{isUr ? 'واپس شدہ سامان (Returns)' : 'Items Returned'}</span>
+                                          <span>{d.returns.length}</span>
+                                        </div>
+                                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                                          {d.returns.map((rt, idx) => (
+                                            <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
+                                              <div className="min-w-0">
+                                                <div className="font-bold text-slate-800 truncate">
+                                                  {rt.productName}
+                                                  <span className="ml-1.5 px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[9.5px] font-extrabold">
+                                                    {rt.mode === 'FULL_TXN'
+                                                      ? isUr ? 'پورا بل' : 'Full Bill'
+                                                      : `${rt.qty} ${rt.unit}`}
+                                                  </span>
+                                                </div>
+                                                <div className="text-[10.5px] text-slate-500">
+                                                  {rt.txnId ? `${rt.txnId} • ` : ''}
+                                                  {rt.isCredit ? (isUr ? 'کھاتہ' : 'Khata') : (isUr ? 'نقد' : 'Cash')}
+                                                </div>
+                                              </div>
+                                              <span className="font-extrabold text-orange-700 whitespace-nowrap">
+                                                ↩ {currency} {formatNum(rt.amount)}
+                                              </span>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
                                   </div>
                                 )}
                               </td>
@@ -728,6 +787,7 @@ export function ReportsPageClient({
                       <td className="px-3 py-2.5 text-right whitespace-nowrap">{currency} {formatNum(totals.sale)}</td>
                       <td className="px-3 py-2.5 text-right text-emerald-800 whitespace-nowrap">{currency} {formatNum(totals.grossProfit)}</td>
                       <td className="px-3 py-2.5 text-right text-rose-700 whitespace-nowrap">{currency} {formatNum(totals.expenses)}</td>
+                      <td className="px-3 py-2.5 text-right text-orange-700 whitespace-nowrap">{currency} {formatNum(totals.returnsTotal ?? 0)}</td>
                       <td className="px-3 py-2.5 text-right text-indigo-800 whitespace-nowrap">{currency} {formatNum(totals.vendorPaid ?? 0)}</td>
                       <td className="px-3 py-2.5 text-right text-[#0f6b47] whitespace-nowrap">{currency} {formatNum(totals.netProfit)}</td>
                       <td className="px-3 py-2.5 text-right font-mono">

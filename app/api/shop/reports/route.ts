@@ -28,6 +28,7 @@ export async function GET(request: NextRequest) {
     khataPayments,
     expenses,
     vendorTxns,
+    returnLogs,
     products,
     vendors,
     customers,
@@ -55,6 +56,11 @@ export async function GET(request: NextRequest) {
       where: { shopId, entryDate: { gte: fromDate, lte: toDate } },
       include: { vendor: { select: { name: true, companyName: true } } },
       orderBy: { entryDate: 'desc' },
+    }),
+    prisma.auditLog.findMany({
+      where: { shopId, action: 'SALE_RETURN' },
+      orderBy: { createdAt: 'desc' },
+      take: 500,
     }),
     prisma.product.findMany({
       where: { shopId, isActive: true },
@@ -94,6 +100,15 @@ export async function GET(request: NextRequest) {
       amount: number;
       notes: string | null;
     }>;
+    returns: Array<{
+      txnId: string | null;
+      productName: string;
+      qty: number;
+      unit: string;
+      amount: number;
+      isCredit: boolean;
+      mode: 'ITEM' | 'FULL_TXN';
+    }>;
   }
 
   const byDate = new Map<
@@ -105,6 +120,7 @@ export async function GET(request: NextRequest) {
       grossProfit: number;
       expenses: number;
       vendorPaid: number;
+      returnsTotal: number;
       netProfit: number;
       details: DayDetails;
     }
@@ -120,6 +136,7 @@ export async function GET(request: NextRequest) {
         grossProfit: 0,
         expenses: 0,
         vendorPaid: 0,
+        returnsTotal: 0,
         netProfit: 0,
         details: {
           purchases: [],
@@ -127,6 +144,7 @@ export async function GET(request: NextRequest) {
           expenses: [],
           khataPayments: [],
           vendorTxns: [],
+          returns: [],
         },
       };
       byDate.set(iso, day);
@@ -198,6 +216,40 @@ export async function GET(request: NextRequest) {
     });
   }
 
+  const fromIsoStr = formatDateIso(fromDate);
+  const toIsoStr = formatDateIso(toDate);
+  for (const log of returnLogs) {
+    if (!log.details) continue;
+    try {
+      const parsed = JSON.parse(log.details) as {
+        txnId?: string | null;
+        entryDate?: string;
+        productName?: string;
+        qty?: number;
+        unit?: string;
+        amount?: number;
+        isCredit?: boolean;
+        mode?: 'ITEM' | 'FULL_TXN';
+      };
+      const entryIso = parsed.entryDate || formatDateIso(log.createdAt);
+      if (entryIso < fromIsoStr || entryIso > toIsoStr) continue;
+      const amt = round2(Number(parsed.amount ?? 0));
+      const day = ensureDay(entryIso);
+      day.returnsTotal += amt;
+      day.details.returns.push({
+        txnId: parsed.txnId ?? null,
+        productName: parsed.productName || 'Item',
+        qty: round2(Number(parsed.qty ?? 1)),
+        unit: parsed.unit || 'Pcs',
+        amount: amt,
+        isCredit: Boolean(parsed.isCredit),
+        mode: parsed.mode === 'FULL_TXN' ? 'FULL_TXN' : 'ITEM',
+      });
+    } catch {
+      // ignore malformed log entries
+    }
+  }
+
   const dailyRows = Array.from(byDate.values())
     .map((d) => ({
       date: d.date,
@@ -206,6 +258,7 @@ export async function GET(request: NextRequest) {
       grossProfit: round2(d.grossProfit),
       expenses: round2(d.expenses),
       vendorPaid: round2(d.vendorPaid),
+      returnsTotal: round2(d.returnsTotal),
       netProfit: round2(d.grossProfit - d.expenses),
       details: d.details,
     }))
@@ -218,9 +271,18 @@ export async function GET(request: NextRequest) {
       grossProfit: acc.grossProfit + r.grossProfit,
       expenses: acc.expenses + r.expenses,
       vendorPaid: acc.vendorPaid + r.vendorPaid,
+      returnsTotal: acc.returnsTotal + r.returnsTotal,
       netProfit: acc.netProfit + r.netProfit,
     }),
-    { purchase: 0, sale: 0, grossProfit: 0, expenses: 0, vendorPaid: 0, netProfit: 0 }
+    {
+      purchase: 0,
+      sale: 0,
+      grossProfit: 0,
+      expenses: 0,
+      vendorPaid: 0,
+      returnsTotal: 0,
+      netProfit: 0,
+    }
   );
 
   const totals = {
@@ -229,6 +291,7 @@ export async function GET(request: NextRequest) {
     grossProfit: round2(rawTotals.grossProfit),
     expenses: round2(rawTotals.expenses),
     vendorPaid: round2(rawTotals.vendorPaid),
+    returnsTotal: round2(rawTotals.returnsTotal),
     netProfit: round2(rawTotals.netProfit),
   };
 

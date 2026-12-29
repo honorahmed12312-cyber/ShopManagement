@@ -114,8 +114,8 @@ export async function safeSeedRegisterCacheFromSSR(
 }
 
 const warmedShops = new Set<string>();
-const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v12';
-const STATIC_CACHE_NAME = 'hisab-static-v12';
+const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v13';
+const STATIC_CACHE_NAME = 'hisab-static-v13';
 
 async function directCacheShopRoutes(routes: string[]): Promise<void> {
   if (typeof caches === 'undefined') return;
@@ -1715,6 +1715,16 @@ async function handleOfflineMutation(
 
       historyState.summary = recomputeHistorySummary(historyState.entries);
       await putGenericCache('reportsCache', shopId, `history:${shopId}`, historyState);
+      await appendOfflineReturnLog(shopId, {
+        entryDate,
+        txnId: txnId || null,
+        productName: item.name,
+        qty: actualReturnQty,
+        unit: item.unit || 'Pcs',
+        amount: returnAmount,
+        isCredit,
+        mode: 'ITEM',
+      });
 
       await enqueueSyncItem({
         shopId,
@@ -1759,6 +1769,19 @@ async function handleOfflineMutation(
     historyState.entries.splice(entryIdx, 1);
     historyState.summary = recomputeHistorySummary(historyState.entries);
     await putGenericCache('reportsCache', shopId, `history:${shopId}`, historyState);
+    await appendOfflineReturnLog(shopId, {
+      entryDate,
+      txnId: txnId || null,
+      productName:
+        itemsToReverse.length === 1
+          ? itemsToReverse[0].name
+          : `${itemsToReverse[0].name} +${itemsToReverse.length - 1} more`,
+      qty: itemsToReverse.length,
+      unit: itemsToReverse.length === 1 ? entry.items[0]?.unit || 'Pcs' : 'items',
+      amount: returnedAmount,
+      isCredit,
+      mode: 'FULL_TXN',
+    });
 
     await enqueueSyncItem({
       shopId,
@@ -2163,6 +2186,30 @@ async function computeOfflineOverview(
   return { period, points, offline: true };
 }
 
+interface OfflineReturnLog {
+  entryDate: string;
+  txnId: string | null;
+  productName: string;
+  qty: number;
+  unit: string;
+  amount: number;
+  isCredit: boolean;
+  mode: 'ITEM' | 'FULL_TXN';
+}
+
+async function appendOfflineReturnLog(
+  shopId: string,
+  entry: OfflineReturnLog
+): Promise<void> {
+  const cached = await getGenericCache<OfflineReturnLog[]>(
+    'reportsCache',
+    `returns:${shopId}`
+  );
+  const list = Array.isArray(cached) ? [...cached] : [];
+  list.unshift(entry);
+  await putGenericCache('reportsCache', shopId, `returns:${shopId}`, list.slice(0, 500));
+}
+
 interface DayDetails {
   purchases: Array<{
     nameEn: string;
@@ -2188,6 +2235,15 @@ interface DayDetails {
     amount: number;
     notes: string | null;
   }>;
+  returns?: Array<{
+    txnId: string | null;
+    productName: string;
+    qty: number;
+    unit: string;
+    amount: number;
+    isCredit: boolean;
+    mode: 'ITEM' | 'FULL_TXN';
+  }>;
 }
 
 interface ReportDailyRow {
@@ -2197,6 +2253,7 @@ interface ReportDailyRow {
   grossProfit: number;
   expenses: number;
   vendorPaid?: number;
+  returnsTotal?: number;
   netProfit: number;
   details?: DayDetails;
 }
@@ -2225,10 +2282,11 @@ async function computeOfflineReport(
   fromIso: string,
   toIso: string
 ) {
-  const [cached, all, custCache] = await Promise.all([
+  const [cached, all, custCache, returnsCache] = await Promise.all([
     getGenericCache<CachedReportPayload>('reportsCache', `${shopId}:${fromIso}:${toIso}`),
     getAllRegisterCacheForShop(shopId),
     getGenericCache<OfflineCustomersCache>('reportsCache', `customers:${shopId}`),
+    getGenericCache<OfflineReturnLog[]>('reportsCache', `returns:${shopId}`),
   ]);
 
   // Start with cached baseline rows (if any) and ALWAYS overlay live registerCache rows
@@ -2305,6 +2363,26 @@ async function computeOfflineReport(
         }
       }
 
+      const cachedReturnsForDate = prev?.details?.returns ?? [];
+      const offlineReturnsForDate = Array.isArray(returnsCache)
+        ? returnsCache.filter((rt) => rt.entryDate === e.date)
+        : [];
+      const mergedReturns =
+        offlineReturnsForDate.length > 0
+          ? offlineReturnsForDate.map((rt) => ({
+              txnId: rt.txnId,
+              productName: rt.productName,
+              qty: rt.qty,
+              unit: rt.unit,
+              amount: rt.amount,
+              isCredit: rt.isCredit,
+              mode: rt.mode,
+            }))
+          : cachedReturnsForDate;
+      const dayReturnsTotal = round2(
+        mergedReturns.reduce((sum, rt) => sum + rt.amount, 0)
+      );
+
       const liveRow: ReportDailyRow = {
         date: e.date,
         purchase: round2(e.data.kpis.todayPurchase),
@@ -2312,6 +2390,7 @@ async function computeOfflineReport(
         grossProfit: round2(e.data.kpis.todayProfit),
         expenses: round2(e.data.todayDetails.otherExpenses),
         vendorPaid: round2(prev?.vendorPaid ?? 0),
+        returnsTotal: dayReturnsTotal,
         netProfit: round2(e.data.todayDetails.netProfit),
         details: {
           purchases: purchasesDetails,
@@ -2322,6 +2401,7 @@ async function computeOfflineReport(
               ? khataPayDetails
               : prev?.details?.khataPayments ?? [],
           vendorTxns: prev?.details?.vendorTxns ?? [],
+          returns: mergedReturns,
         },
       };
       const hasActivity =
@@ -2330,6 +2410,7 @@ async function computeOfflineReport(
         liveRow.grossProfit !== 0 ||
         liveRow.expenses > 0 ||
         (liveRow.vendorPaid ?? 0) > 0 ||
+        dayReturnsTotal > 0 ||
         liveRow.details!.sales.length > 0 ||
         rowMap.has(e.date);
       if (hasActivity) {
@@ -2349,9 +2430,18 @@ async function computeOfflineReport(
       grossProfit: round2(acc.grossProfit + r.grossProfit),
       expenses: round2(acc.expenses + r.expenses),
       vendorPaid: round2(acc.vendorPaid + (r.vendorPaid ?? 0)),
+      returnsTotal: round2(acc.returnsTotal + (r.returnsTotal ?? 0)),
       netProfit: round2(acc.netProfit + r.netProfit),
     }),
-    { purchase: 0, sale: 0, grossProfit: 0, expenses: 0, vendorPaid: 0, netProfit: 0 }
+    {
+      purchase: 0,
+      sale: 0,
+      grossProfit: 0,
+      expenses: 0,
+      vendorPaid: 0,
+      returnsTotal: 0,
+      netProfit: 0,
+    }
   );
 
   // ALWAYS take live stock snapshot from most recently updated registerCache entry
@@ -2757,13 +2847,32 @@ export async function offlineAwareShopFetch(
           response
             .clone()
             .json()
-            .then(async () => {
+            .then(async (retJson) => {
               const state = await loadOfflineHistory(expectedTenantId);
               if (parsedBody?.mode === 'FULL_TXN') {
                 state.entries = state.entries.filter((e) => e.txnId !== parsedBody?.txnId);
               }
               state.summary = recomputeHistorySummary(state.entries);
               await putGenericCache('reportsCache', expectedTenantId, `history:${expectedTenantId}`, state);
+              if (retJson?.ok) {
+                await appendOfflineReturnLog(expectedTenantId, {
+                  entryDate: String(retJson.entryDate || getTodayPktIso()),
+                  txnId: parsedBody?.txnId ? String(parsedBody.txnId) : null,
+                  productName: String(
+                    retJson.productName ||
+                      (Array.isArray(retJson.items) && retJson.items[0]?.name
+                        ? retJson.items.length === 1
+                          ? retJson.items[0].name
+                          : `${retJson.items[0].name} +${retJson.items.length - 1} more`
+                        : 'Returned Bill')
+                  ),
+                  qty: Number(retJson.returnedQty ?? retJson.returnedItems ?? 1),
+                  unit: String(retJson.returnedUnit || 'items'),
+                  amount: round2(Number(retJson.returnedAmount ?? 0)),
+                  isCredit: Boolean(retJson.isCredit),
+                  mode: retJson.mode === 'ITEM' ? 'ITEM' : 'FULL_TXN',
+                });
+              }
             })
             .catch(() => {});
         }

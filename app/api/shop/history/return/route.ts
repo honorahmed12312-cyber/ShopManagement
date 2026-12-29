@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireShopContext } from '@/lib/shop-context';
+import { formatDateIso, requireShopContext } from '@/lib/shop-context';
 import { round2 } from '@/lib/format';
 import { extractTxnTag } from '@/lib/txn-id';
 
@@ -160,12 +160,40 @@ export async function POST(request: NextRequest) {
             }
           }
 
+          const entryDateIso = formatDateIso(sale.entryDate);
+          await tx.auditLog.create({
+            data: {
+              actorUserId: context.session.userId,
+              shopId,
+              action: 'SALE_RETURN',
+              details: JSON.stringify({
+                mode: 'ITEM',
+                txnId: effectiveTxnId || null,
+                entryDate: entryDateIso,
+                productName: sale.product?.nameEn || 'Item',
+                qty: actualReturnQty,
+                unit: sale.product?.unit || 'Pcs',
+                amount: returnAmount,
+                isCredit: sale.isCredit,
+                items: [
+                  {
+                    name: sale.product?.nameEn || 'Item',
+                    qty: actualReturnQty,
+                    unit: sale.product?.unit || 'Pcs',
+                    amount: returnAmount,
+                  },
+                ],
+              }),
+            },
+          });
+
           return {
             returnedItems: 1,
             returnedQty: actualReturnQty,
             returnedUnit: sale.product?.unit || 'Pcs',
             productName: sale.product?.nameEn || 'Item',
             returnedAmount: returnAmount,
+            entryDate: entryDateIso,
             isCredit: sale.isCredit,
             khataAdjusted,
           };
@@ -191,16 +219,19 @@ export async function POST(request: NextRequest) {
 
     const result = await prisma.$transaction(
       async (tx) => {
-        let salesToReverse =
+        const salesToReverse =
           saleIds.length > 0
             ? await tx.dailySale.findMany({
                 where: { shopId, id: { in: saleIds } },
+                include: { product: { select: { nameEn: true, unit: true } } },
               })
             : [];
         if (salesToReverse.length === 0 && txnId) {
-          salesToReverse = await tx.dailySale.findMany({
+          const byTxn = await tx.dailySale.findMany({
             where: { shopId, notes: { contains: `[${txnId}]` } },
+            include: { product: { select: { nameEn: true, unit: true } } },
           });
+          salesToReverse.push(...byTxn);
         }
 
         if (salesToReverse.length === 0) {
@@ -272,11 +303,42 @@ export async function POST(request: NextRequest) {
           }
         }
 
+        const entryDateIso = formatDateIso(salesToReverse[0].entryDate);
+        const returnItemsPayload = salesToReverse.map((s) => ({
+          name: s.product?.nameEn || 'Item',
+          qty: round2(Number(s.quantity)),
+          unit: s.product?.unit || 'Pcs',
+          amount: round2(Number(s.totalSelling)),
+        }));
+        await tx.auditLog.create({
+          data: {
+            actorUserId: context.session.userId,
+            shopId,
+            action: 'SALE_RETURN',
+            details: JSON.stringify({
+              mode: 'FULL_TXN',
+              txnId: detectedTxnId || null,
+              entryDate: entryDateIso,
+              productName:
+                returnItemsPayload.length === 1
+                  ? returnItemsPayload[0].name
+                  : `${returnItemsPayload[0].name} +${returnItemsPayload.length - 1} more`,
+              qty: returnItemsPayload.length,
+              unit: returnItemsPayload.length === 1 ? returnItemsPayload[0].unit : 'items',
+              amount: totalRefund,
+              isCredit: hasCredit,
+              items: returnItemsPayload,
+            }),
+          },
+        });
+
         return {
           returnedItems: salesToReverse.length,
           returnedAmount: totalRefund,
+          entryDate: entryDateIso,
           isCredit: hasCredit,
           khataAdjusted,
+          items: returnItemsPayload,
         };
       },
       { maxWait: 10000, timeout: 15000 }
