@@ -9,6 +9,10 @@ let announcementCache: {
   expiresAt: number;
 } | null = null;
 
+export function invalidateAnnouncementCache() {
+  announcementCache = null;
+}
+
 async function getCachedAnnouncement(): Promise<RegisterResponse['announcement']> {
   const now = Date.now();
   if (announcementCache && announcementCache.expiresAt > now) {
@@ -46,7 +50,7 @@ export async function getShopRegisterData(
     weeklyKhataPayments,
     dayExpenses,
     activeAnnouncement,
-    pastPurchaseProducts,
+    purchaseDateStats,
     pastSaleProducts,
   ] = await Promise.all([
     prisma.product.findMany({
@@ -80,10 +84,11 @@ export async function getShopRegisterData(
       orderBy: { createdAt: 'asc' },
     }),
     getCachedAnnouncement(),
-    prisma.dailyPurchase.findMany({
-      where: { shopId, entryDate: { not: todayDate } },
-      select: { productId: true },
-      distinct: ['productId'],
+    prisma.dailyPurchase.groupBy({
+      by: ['productId'],
+      where: { shopId },
+      _min: { entryDate: true },
+      _max: { entryDate: true },
     }),
     prisma.dailySale.findMany({
       where: { shopId, entryDate: { not: todayDate } },
@@ -92,10 +97,19 @@ export async function getShopRegisterData(
     }),
   ]);
 
-  const pastProductIds = new Set<string>([
-    ...pastPurchaseProducts.map((p) => p.productId),
-    ...pastSaleProducts.map((s) => s.productId),
-  ]);
+  const todayIso = formatDateIso(todayDate);
+  const lastPurchaseDateByProductId = new Map<string, string>();
+  const pastProductIds = new Set<string>(pastSaleProducts.map((s) => s.productId));
+  for (const stat of purchaseDateStats) {
+    const minIso = stat._min.entryDate ? formatDateIso(stat._min.entryDate) : null;
+    const maxIso = stat._max.entryDate ? formatDateIso(stat._max.entryDate) : null;
+    if (maxIso) {
+      lastPurchaseDateByProductId.set(stat.productId, maxIso);
+    }
+    if ((minIso && minIso !== todayIso) || (maxIso && maxIso !== todayIso)) {
+      pastProductIds.add(stat.productId);
+    }
+  }
 
   const productById = new Map(products.map((p) => [p.id, p]));
   const dayPurchases = weeklyPurchases.filter(
@@ -200,7 +214,8 @@ export async function getShopRegisterData(
       productRowMap.set(p.id, {
         shopId,
         productId: p.id,
-        date: targetDateIso,
+        // Show the product's actual last purchase date instead of blindly copying the navbar date!
+        date: lastPurchaseDateByProductId.get(p.id) || '',
         nameEn: p.nameEn,
         nameUr: p.nameUr,
         unit: p.unit,
@@ -345,6 +360,8 @@ export async function getShopRegisterData(
       bilingualMode: shop.bilingualMode,
       showOtherExpenses: shop.showOtherExpenses,
       printFormat: shop.printFormat,
+      status: shop.status,
+      planExpiresAt: shop.planExpiresAt ? shop.planExpiresAt.toISOString() : null,
     },
     date: targetDateIso,
     kpis: {

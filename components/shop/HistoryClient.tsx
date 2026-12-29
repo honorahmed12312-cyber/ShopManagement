@@ -20,8 +20,10 @@ import {
   AlertTriangle,
   CheckCircle2,
   X,
+  MessageCircle,
 } from 'lucide-react';
 import { shopFetch } from '@/lib/shop-client-fetch';
+import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import {
   OFFLINE_DATA_CHANGED_EVENT,
   emitOfflineDataChanged,
@@ -855,6 +857,36 @@ export function HistoryClient({
                                   </span>
                                 </button>
                               )}
+
+                              <a
+                                href={buildWhatsAppUrl(
+                                  [
+                                    `*${shop.name.toUpperCase()}*`,
+                                    `${entry.txnId} • ${entry.entryDate}`,
+                                    entry.partyLabel ? `Account: ${entry.partyLabel}` : '',
+                                    '----------------',
+                                    ...(entry.items.length > 0
+                                      ? entry.items.map(
+                                          (it) =>
+                                            `• ${it.name} (${it.qtyLabel}) — ${currency} ${formatNum(it.amount)}`
+                                        )
+                                      : [`• ${entry.title} — ${currency} ${formatNum(entry.totalAmount)}`]),
+                                    '----------------',
+                                    `*TOTAL: ${currency} ${formatNum(entry.totalAmount)}*`,
+                                    `Mode: ${entry.paymentMode}`,
+                                    'Thank you! • Powered by onlinekhataapp',
+                                    'Made by 03155063557',
+                                  ]
+                                    .filter(Boolean)
+                                    .join('\n')
+                                )}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="p-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white inline-flex items-center justify-center transition shadow-xs"
+                                title={isUr ? 'واٹس ایپ پر بل بھیجیں (مفت)' : 'Share digital bill on WhatsApp (Free)'}
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
+                              </a>
 
                               <button
                                 type="button"

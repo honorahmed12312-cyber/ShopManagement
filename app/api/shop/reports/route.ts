@@ -22,6 +22,9 @@ export async function GET(request: NextRequest) {
     ? parseEntryDate(request.nextUrl.searchParams.get('from'))
     : defaultFrom;
 
+  const deadCutoffDate = new Date(toDate);
+  deadCutoffDate.setUTCDate(deadCutoffDate.getUTCDate() - 29);
+
   const [
     purchases,
     sales,
@@ -32,6 +35,7 @@ export async function GET(request: NextRequest) {
     products,
     vendors,
     customers,
+    last30SoldProductIds,
   ] = await Promise.all([
     prisma.dailyPurchase.findMany({
       where: { shopId, entryDate: { gte: fromDate, lte: toDate } },
@@ -72,6 +76,11 @@ export async function GET(request: NextRequest) {
     prisma.customer.findMany({
       where: { shopId, isActive: true },
       include: { transactions: { select: { type: true, amount: true } } },
+    }),
+    prisma.dailySale.findMany({
+      where: { shopId, entryDate: { gte: deadCutoffDate, lte: toDate } },
+      select: { productId: true },
+      distinct: ['productId'],
     }),
   ]);
 
@@ -337,12 +346,90 @@ export async function GET(request: NextRequest) {
     }, 0)
   );
 
+  const soldInLast30 = new Set(last30SoldProductIds.map((x) => x.productId));
+
+  // Aggregate per-product sales & profit for the selected date range
+  const productPerfMap = new Map<
+    string,
+    {
+      productId: string;
+      nameEn: string;
+      nameUr: string | null;
+      unit: string;
+      qty: number;
+      revenue: number;
+      profit: number;
+    }
+  >();
+  for (const s of sales) {
+    const qty = Number(s.quantity);
+    const rev = s.isCredit ? Number(s.totalSelling) : Number(s.totalSelling);
+    const prof = s.isCredit ? 0 : Number(s.profit);
+    const existing = productPerfMap.get(s.productId);
+    if (!existing) {
+      productPerfMap.set(s.productId, {
+        productId: s.productId,
+        nameEn: s.product?.nameEn || 'Item',
+        nameUr: s.product?.nameUr ?? null,
+        unit: s.product?.unit || 'Pcs',
+        qty: round2(qty),
+        revenue: round2(rev),
+        profit: round2(prof),
+      });
+    } else {
+      existing.qty = round2(existing.qty + qty);
+      existing.revenue = round2(existing.revenue + rev);
+      existing.profit = round2(existing.profit + prof);
+    }
+  }
+
+  const perfList = Array.from(productPerfMap.values()).map((x) => ({
+    ...x,
+    marginPct: x.revenue > 0 ? round2((x.profit / x.revenue) * 100) : 0,
+  }));
+
+  const topSelling = [...perfList]
+    .sort((a, b) => b.qty - a.qty || b.revenue - a.revenue)
+    .slice(0, 8);
+
+  const topProfit = [...perfList]
+    .filter((x) => x.profit > 0)
+    .sort((a, b) => b.profit - a.profit)
+    .slice(0, 8);
+
+  const deadStockAll = products
+    .filter((p) => Number(p.currentStock) > 0 && !soldInLast30.has(p.id))
+    .map((p) => {
+      const qty = round2(Number(p.currentStock));
+      const costVal = round2(qty * Number(p.purchaseRate));
+      return {
+        productId: p.id,
+        nameEn: p.nameEn,
+        nameUr: p.nameUr,
+        unit: p.unit,
+        currentStock: qty,
+        stockCostValue: costVal,
+      };
+    })
+    .sort((a, b) => b.stockCostValue - a.stockCostValue);
+
+  const deadStockTotalValue = round2(
+    deadStockAll.reduce((sum, x) => sum + x.stockCostValue, 0)
+  );
+
   return NextResponse.json({
     tenantId: shopId,
     from: formatDateIso(fromDate),
     to: formatDateIso(toDate),
     totals,
     dailyRows,
+    insights: {
+      topSelling,
+      topProfit,
+      deadStock: deadStockAll.slice(0, 12),
+      deadStockCount: deadStockAll.length,
+      deadStockTotalValue,
+    },
     snapshot: {
       productCount: products.length,
       stockCostValue,

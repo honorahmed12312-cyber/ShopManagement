@@ -15,8 +15,10 @@ import {
   Handshake,
   BookText,
   Wallet,
+  Download,
 } from 'lucide-react';
 import { shopFetch } from '@/lib/shop-client-fetch';
+import { downloadCsv } from '@/lib/csv-export';
 import { OFFLINE_DATA_CHANGED_EVENT } from '@/lib/offline-sync';
 import { formatNum } from '@/lib/format';
 import type { Lang } from './lang';
@@ -79,6 +81,26 @@ interface DailyReportRow {
   details?: DayDetails;
 }
 
+interface InsightPerfRow {
+  productId: string;
+  nameEn: string;
+  nameUr: string | null;
+  unit: string;
+  qty: number;
+  revenue: number;
+  profit: number;
+  marginPct: number;
+}
+
+interface DeadStockRow {
+  productId: string;
+  nameEn: string;
+  nameUr: string | null;
+  unit: string;
+  currentStock: number;
+  stockCostValue: number;
+}
+
 interface ReportData {
   from: string;
   to: string;
@@ -93,6 +115,13 @@ interface ReportData {
     netProfit: number;
   };
   dailyRows: DailyReportRow[];
+  insights?: {
+    topSelling: InsightPerfRow[];
+    topProfit: InsightPerfRow[];
+    deadStock: DeadStockRow[];
+    deadStockCount: number;
+    deadStockTotalValue: number;
+  };
   snapshot: {
     productCount: number;
     stockCostValue: number;
@@ -248,14 +277,62 @@ export function ReportsPageClient({
           onToggleLang={toggleLang}
           onSynced={() => loadReport(from, to)}
           rightSlot={
-            <button
-              type="button"
-              onClick={() => triggerThermalPrint(shop.printFormat)}
-              className="inline-flex items-center gap-1.5 glass-pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
-            >
-              <Printer className="w-4 h-4" />
-              <span className="hidden sm:inline">{isUr ? 'تھرمل پرنٹ' : 'Thermal Print'}</span>
-            </button>
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={!report || report.dailyRows.length === 0}
+                onClick={() => {
+                  if (!report) return;
+                  downloadCsv(
+                    `profit-report-${from}-to-${to}.csv`,
+                    [
+                      'Date',
+                      'Purchase',
+                      'Sale',
+                      'Gross Profit',
+                      'Expenses',
+                      'Vendor Paid',
+                      'Returns',
+                      'Net Profit',
+                    ],
+                    [
+                      ...report.dailyRows.map((r) => [
+                        r.date,
+                        r.purchase,
+                        r.sale,
+                        r.grossProfit,
+                        r.expenses,
+                        r.vendorPaid ?? 0,
+                        r.returnsTotal ?? 0,
+                        r.netProfit,
+                      ]),
+                      [
+                        'TOTAL',
+                        report.totals.purchase,
+                        report.totals.sale,
+                        report.totals.grossProfit,
+                        report.totals.expenses,
+                        report.totals.vendorPaid ?? 0,
+                        report.totals.returnsTotal ?? 0,
+                        report.totals.netProfit,
+                      ],
+                    ]
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 bg-emerald-500/90 hover:bg-emerald-600 text-white border border-white/25 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                <Download className="w-4 h-4" />
+                <span className="hidden sm:inline">{isUr ? 'ایکسل' : 'Excel / CSV'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerThermalPrint(shop.printFormat)}
+                className="inline-flex items-center gap-1.5 glass-pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                <span className="hidden sm:inline">{isUr ? 'تھرمل پرنٹ' : 'Thermal Print'}</span>
+              </button>
+            </div>
           }
         />
 
@@ -799,6 +876,126 @@ export function ReportsPageClient({
               </table>
             </div>
           </div>
+          {/* Smart Product Insights: Top Selling, Top Profit & Dead Stock (30+ Days) */}
+          {report?.insights && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 no-print">
+              {/* Top Selling */}
+              <div className="glass-card rounded-2xl overflow-hidden flex flex-col">
+                <div className="bg-gradient-to-r from-[#0d4bb5] to-[#1d64dc] text-white px-4 py-2.5 flex items-center justify-between text-xs font-extrabold">
+                  <span className={isUr ? 'font-urdu' : ''}>
+                    {isUr ? 'سب سے زیادہ بکنے والے (Top Selling)' : 'Top Selling Items'}
+                  </span>
+                  <span className="bg-white/20 px-2 py-0.5 rounded-full text-[10px]">
+                    {report.insights.topSelling.length}
+                  </span>
+                </div>
+                <div className="divide-y divide-slate-200/75 text-xs max-h-64 overflow-y-auto flex-1">
+                  {report.insights.topSelling.length === 0 ? (
+                    <div className="px-4 py-8 text-center text-slate-500">
+                      {isUr ? 'اس دوران کوئی فروخت نہیں ہوئی۔' : 'No sales in this date range.'}
+                    </div>
+                  ) : (
+                    report.insights.topSelling.map((item, idx) => (
+                      <div key={item.productId} className="px-4 py-2.5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-5 h-5 rounded-md bg-sky-100 text-[#0d4bb5] font-extrabold text-[10px] flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">
+                              {isUr && item.nameUr ? item.nameUr : item.nameEn}
+                            </div>
+                            <div className="text-[10.5px] text-slate-500">
+                              {currency} {formatNum(item.revenue)} {isUr ? 'سیل' : 'sales'}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="font-extrabold text-[#0d4bb5] bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-lg whitespace-nowrap">
+                          {item.qty} {item.unit}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Top Profit */}
+              <div className="glass-card rounded-2xl overflow-hidden flex flex-col">
+                <div className="bg-gradient-to-r from-[#0f6960] to-[#158478] text-white px-4 py-2.5 flex items-center justify-between text-xs font-extrabold">
+                  <span className={isUr ? 'font-urdu' : ''}>
+                    {isUr ? 'سب سے زیادہ منافع والے (Top Profit)' : 'Top Profit Items'}
+                  </span>
+                  <span className="bg-white/20 px-2 py-0.5 rounded-full text-[10px]">
+                    {report.insights.topProfit.length}
+                  </span>
+                </div>
+                <div className="divide-y divide-slate-200/75 text-xs max-h-64 overflow-y-auto flex-1">
+                  {report.insights.topProfit.length === 0 ? (
+                    <div className="px-4 py-8 text-center text-slate-500">
+                      {isUr ? 'اس دوران کوئی منافع ریکارڈ نہیں ہوا۔' : 'No profit recorded in this range.'}
+                    </div>
+                  ) : (
+                    report.insights.topProfit.map((item, idx) => (
+                      <div key={item.productId} className="px-4 py-2.5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-5 h-5 rounded-md bg-emerald-100 text-emerald-800 font-extrabold text-[10px] flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">
+                              {isUr && item.nameUr ? item.nameUr : item.nameEn}
+                            </div>
+                            <div className="text-[10.5px] text-slate-500">
+                              {item.qty} {item.unit} • {item.marginPct.toFixed(1)}% {isUr ? 'مارجن' : 'margin'}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg whitespace-nowrap">
+                          {currency} {formatNum(item.profit)}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Dead Stock (30+ Days Unsold) */}
+              <div className="glass-card rounded-2xl overflow-hidden flex flex-col">
+                <div className="bg-gradient-to-r from-amber-600 to-orange-600 text-white px-4 py-2.5 flex items-center justify-between text-xs font-extrabold gap-2">
+                  <span className={`truncate ${isUr ? 'font-urdu' : ''}`}>
+                    {isUr ? 'رکا ہوا مال (30+ دن سے نہیں بکا)' : 'Dead Stock (30+ Days Unsold)'}
+                  </span>
+                  <span className="bg-white/20 px-2 py-0.5 rounded-full text-[10px] whitespace-nowrap shrink-0">
+                    {currency} {formatNum(report.insights.deadStockTotalValue)}
+                  </span>
+                </div>
+                <div className="divide-y divide-slate-200/75 text-xs max-h-64 overflow-y-auto flex-1">
+                  {report.insights.deadStock.length === 0 ? (
+                    <div className="px-4 py-8 text-center text-emerald-700 font-bold">
+                      {isUr ? 'شاباش! سب اسٹاک چل رہا ہے۔' : 'Great! No dead stock found.'}
+                    </div>
+                  ) : (
+                    report.insights.deadStock.map((item) => (
+                      <div key={item.productId} className="px-4 py-2.5 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 truncate">
+                            {isUr && item.nameUr ? item.nameUr : item.nameEn}
+                          </div>
+                          <div className="text-[10.5px] text-amber-800 font-semibold">
+                            {item.currentStock} {item.unit} {isUr ? 'پڑا ہوا ہے' : 'sitting unsold'}
+                          </div>
+                        </div>
+                        <span className="font-extrabold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-lg whitespace-nowrap">
+                          {currency} {formatNum(item.stockCostValue)}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
         </div>
 
         <ShopBottomNav active="reports" supportShopId={supportShopId} lang={lang} />

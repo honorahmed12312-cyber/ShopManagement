@@ -22,9 +22,11 @@ import {
   ClipboardList,
   LogOut,
   Globe,
+  MessageCircle,
 } from 'lucide-react';
 import type { ProductItem, RegisterResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
+import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import { formatNum, formatQty, round2 } from '@/lib/format';
 import { pickName, useShopText, type Lang } from './lang';
 import { TableRowsSkeleton } from './ShopSkeleton';
@@ -1429,11 +1431,34 @@ export function ShopRegisterClient({
               {/* Low Stock Alert — only show when there are alerts */}
               {data.lowStockAlerts.length > 0 && (
                 <div className="glass-card rounded-2xl overflow-hidden flex-1">
-                  <div className="glass-panel-head text-white px-4 py-2.5 flex items-center justify-between text-xs font-bold">
-                    <span className={`inline-flex items-center gap-1.5 ${t.isUr ? 'font-urdu' : ''}`}>
-                      <AlertTriangle className="w-4 h-4 text-amber-300" />
-                      <span>{t.lowStockAlert}</span>
+                  <div className="glass-panel-head text-white px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-bold">
+                    <span className={`inline-flex items-center gap-1.5 min-w-0 ${t.isUr ? 'font-urdu' : ''}`}>
+                      <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+                      <span className="truncate">{t.lowStockAlert}</span>
                     </span>
+                    <a
+                      href={buildWhatsAppUrl(
+                        [
+                          `*${data.shop.name} — ${t.isUr ? 'اسٹاک آرڈر لسٹ' : 'Stock Reorder List'}*`,
+                          `Date: ${formatTableDate(selectedDate)}`,
+                          '----------------',
+                          ...data.lowStockAlerts.map(
+                            (it, i) =>
+                              `${i + 1}. ${it.nameEn} (${t.isUr ? 'باقی:' : 'Left:'} ${formatQty(it.currentStock)} ${it.unit})`
+                          ),
+                          '----------------',
+                          t.isUr ? 'براہِ کرم یہ مال بھیج دیں۔ شکریہ!' : 'Please arrange this stock. Thank you!',
+                          'Powered by onlinekhataapp',
+                        ].join('\n')
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white px-2 py-0.5 text-[10px] font-extrabold shrink-0 transition no-print"
+                      title={t.isUr ? 'کم اسٹاک کی لسٹ واٹس ایپ پر وینڈر کو بھیجیں' : 'Send low-stock order list to vendor on WhatsApp (Free)'}
+                    >
+                      <MessageCircle className="w-3 h-3" />
+                      <span>{t.isUr ? 'آرڈر بھیجیں' : 'Order'}</span>
+                    </a>
                   </div>
                   <div className="divide-y divide-slate-200/80 text-xs max-h-32 overflow-y-auto">
                     {data.lowStockAlerts.slice(0, 5).map((item) => (

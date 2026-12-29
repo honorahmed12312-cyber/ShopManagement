@@ -21,6 +21,7 @@ import type { ProductItem, RegisterResponse, ReportResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
 import { formatNum, formatQty, formatSubUnit, round2 } from '@/lib/format';
 import { generateTxnId } from '@/lib/txn-id';
+import { downloadCsv } from '@/lib/csv-export';
 import { useShopText, type Lang } from './lang';
 import {
   DEFAULT_VISIBLE_COLUMNS,
@@ -1533,13 +1534,56 @@ export function ProductsInventoryModal({
             {error}
           </div>
         )}
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search product..."
-          className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search product..."
+            className="flex-1 min-w-[180px] px-3.5 py-2 rounded-lg border border-slate-300 text-sm"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              const today = new Date().toISOString().slice(0, 10);
+              downloadCsv(
+                `products-backup-${today}.csv`,
+                [
+                  'Product Name (EN)',
+                  'Urdu Name',
+                  'Unit',
+                  'Purchase Rate',
+                  'Selling Rate',
+                  'Current Stock',
+                  'Stock Cost Value',
+                  'Stock Sale Value',
+                  'Stock Profit',
+                  'Low Stock Alert',
+                ],
+                products.map((p) => {
+                  const costVal = round2(Math.max(0, p.currentStock) * p.purchaseRate);
+                  const saleVal = round2(Math.max(0, p.currentStock) * p.sellingRate);
+                  return [
+                    p.nameEn,
+                    p.nameUr || '',
+                    p.unit,
+                    p.purchaseRate,
+                    p.sellingRate,
+                    p.currentStock,
+                    costVal,
+                    saleVal,
+                    round2(saleVal - costVal),
+                    p.lowStockAlert ?? '',
+                  ];
+                })
+              );
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer transition shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{t.isUr ? 'ایکسل بیک اپ' : 'Export Excel/CSV'}</span>
+          </button>
+        </div>
 
         <div className="overflow-x-auto border border-slate-200 rounded-xl">
           <table className="w-full text-sm">

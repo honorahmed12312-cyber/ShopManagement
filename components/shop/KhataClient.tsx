@@ -18,8 +18,12 @@ import {
   Printer,
   Users,
   CreditCard,
+  Download,
+  MessageCircle,
 } from 'lucide-react';
 import { shopFetch } from '@/lib/shop-client-fetch';
+import { downloadCsv } from '@/lib/csv-export';
+import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import { OFFLINE_DATA_CHANGED_EVENT } from '@/lib/offline-sync';
 import { formatNum } from '@/lib/format';
 import type { Lang } from './lang';
@@ -253,14 +257,58 @@ export function KhataClient({
           onToggleLang={toggleLang}
           onSynced={loadCustomers}
           rightSlot={
-            <button
-              type="button"
-              onClick={() => triggerThermalPrint(shop.printFormat)}
-              className="inline-flex items-center gap-1.5 glass-pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
-            >
-              <Printer className="w-4 h-4" />
-              <span className="hidden sm:inline">{isUr ? 'تھرمل پرنٹ' : 'Thermal Print'}</span>
-            </button>
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={customers.length === 0}
+                onClick={() => {
+                  const today = new Date().toISOString().slice(0, 10);
+                  downloadCsv(
+                    `khata-customers-${today}.csv`,
+                    [
+                      'Customer Name',
+                      'Phone',
+                      'CNIC',
+                      'City',
+                      'Address',
+                      'Opening Udhaar',
+                      'Total Credit Given',
+                      'Total Recovered',
+                      'Remaining Due',
+                      'Credit Limit',
+                      'Over Limit',
+                      'Notes',
+                    ],
+                    customers.map((c) => [
+                      c.name,
+                      c.phone || '',
+                      c.cnic || '',
+                      c.city || '',
+                      c.address || '',
+                      c.openingBalance,
+                      c.totalCredit,
+                      c.totalPaid,
+                      c.balanceDue,
+                      c.creditLimit ?? '',
+                      c.overLimit ? 'YES' : 'NO',
+                      c.notes || '',
+                    ])
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 bg-emerald-500/90 hover:bg-emerald-600 text-white border border-white/25 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                <Download className="w-4 h-4" />
+                <span className="hidden sm:inline">{isUr ? 'ایکسل' : 'Excel / CSV'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerThermalPrint(shop.printFormat)}
+                className="inline-flex items-center gap-1.5 glass-pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                <span className="hidden sm:inline">{isUr ? 'تھرمل پرنٹ' : 'Thermal Print'}</span>
+              </button>
+            </div>
           }
         />
 
@@ -537,6 +585,23 @@ export function KhataClient({
                     </div>
 
                     <div className="flex items-center gap-1.5 no-print">
+                      {selectedCustomer.balanceDue > 0 && (
+                        <a
+                          href={buildWhatsAppUrl(
+                            isUr
+                              ? `السلام علیکم ${selectedCustomer.name.trim() || 'محترم کسٹمر'}،\n${shop.name} کی طرف سے یاددہانی:\nآپ کے کھاتے میں باقی ادھار رقم: ${currency} ${formatNum(selectedCustomer.balanceDue)}\nبراہِ کرم جلد ادائیگی فرما دیں۔ شکریہ!\n\nPowered by onlinekhataapp`
+                              : `Assalam-o-Alaikum ${selectedCustomer.name.trim() || 'Customer'},\nFriendly reminder from ${shop.name}:\nYour remaining Khata/Udhaar balance is ${currency} ${formatNum(selectedCustomer.balanceDue)}.\nPlease clear it at your earliest convenience. Thank you!\n\nPowered by onlinekhataapp`,
+                            selectedCustomer.phone
+                          )}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold transition"
+                          title={isUr ? 'واٹس ایپ پر ادھار یاددہانی بھیجیں' : 'Send WhatsApp Udhaar reminder'}
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          <span className="hidden sm:inline">{isUr ? 'یاددہانی' : 'Remind'}</span>
+                        </a>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
