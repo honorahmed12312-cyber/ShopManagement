@@ -138,6 +138,7 @@ export function HistoryClient({
     vendorPaidTotal: 0,
   });
   const [isOfflineData, setIsOfflineData] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -278,6 +279,7 @@ export function HistoryClient({
 
   const loadHistory = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const params = new URLSearchParams({ tenantId });
       if (!useAllDates) {
@@ -293,11 +295,20 @@ export function HistoryClient({
         setIsOfflineData(Boolean(json.offline));
         setEntries(Array.isArray(json.entries) ? json.entries : []);
         if (json.summary) setSummary(json.summary);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setLoadError(err.error || `Failed to load bills (${res.status}).`);
       }
+    } catch {
+      setLoadError(
+        isUr
+          ? 'بل لوڈ نہیں ہو سکے۔ براہ کرم انٹرنیٹ چیک کریں۔'
+          : 'Could not load bills. Please check your connection.'
+      );
     } finally {
       setLoading(false);
     }
-  }, [tenantId, from, to, useAllDates]);
+  }, [tenantId, from, to, useAllDates, isUr]);
 
   useEffect(() => {
     loadHistory();
@@ -697,6 +708,18 @@ export function HistoryClient({
               {loading ? (
                 <div className="p-12 text-center text-sm font-semibold text-slate-500">
                   {isUr ? 'لیجر لوڈ ہو رہا ہے...' : 'Loading transaction history...'}
+                </div>
+              ) : loadError ? (
+                <div className="p-10 text-center space-y-2 text-rose-600">
+                  <AlertTriangle className="w-9 h-9 mx-auto text-rose-400" />
+                  <p className="text-sm font-bold">{loadError}</p>
+                  <button
+                    type="button"
+                    onClick={loadHistory}
+                    className="px-4 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer"
+                  >
+                    {isUr ? 'دوبارہ کوشش کریں' : 'Retry'}
+                  </button>
                 </div>
               ) : filteredEntries.length === 0 ? (
                 <div className="p-12 text-center space-y-2 text-slate-500">

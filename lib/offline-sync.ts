@@ -114,8 +114,8 @@ export async function safeSeedRegisterCacheFromSSR(
 }
 
 const warmedShops = new Set<string>();
-const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v10';
-const STATIC_CACHE_NAME = 'hisab-static-v10';
+const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v11';
+const STATIC_CACHE_NAME = 'hisab-static-v11';
 
 async function directCacheShopRoutes(routes: string[]): Promise<void> {
   if (typeof caches === 'undefined') return;
@@ -2452,6 +2452,52 @@ export async function offlineAwareShopFetch(
         }
       }
 
+      // Mirror successful online sales/returns straight into history cache
+      if (response.ok && method === 'POST') {
+        if (pathname === '/api/shop/sales' && parsedBody?.productId) {
+          response
+            .clone()
+            .json()
+            .then(async (json) => {
+              const all = await getAllRegisterCacheForShop(expectedTenantId);
+              const latest = [...all].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.data;
+              const prod = latest?.allProducts.find((p) => p.id === parsedBody?.productId);
+              if (!prod || !json?.sale) return;
+              const qty = round2(Number(json.sale.quantity ?? parsedBody?.quantity ?? 0));
+              const rate = round2(Number(json.sale.sellingRate ?? prod.sellingRate));
+              const amt = round2(Number(json.sale.totalSelling ?? qty * rate));
+              const txnId = String(json.transactionId || parsedBody?.transactionId || generateTxnId(String(parsedBody?.date || getTodayPktIso())));
+              await appendOfflineHistorySale(expectedTenantId, {
+                txnId,
+                isCredit: Boolean(json.isCredit ?? parsedBody?.isCredit),
+                entryDate: String(parsedBody?.date || getTodayPktIso()),
+                note: parsedBody?.notes ? String(parsedBody.notes).trim() : null,
+                item: {
+                  name: prod.nameEn,
+                  nameUr: prod.nameUr ?? null,
+                  qtyLabel: `${formatQty(qty)} ${prod.unit}`,
+                  rateLabel: `@ ${formatNum(rate)}`,
+                  amount: amt,
+                },
+              });
+            })
+            .catch(() => {});
+        } else if (pathname === '/api/shop/history/return' && parsedBody?.txnId) {
+          response
+            .clone()
+            .json()
+            .then(async () => {
+              const state = await loadOfflineHistory(expectedTenantId);
+              if (parsedBody?.mode === 'FULL_TXN') {
+                state.entries = state.entries.filter((e) => e.txnId !== parsedBody?.txnId);
+              }
+              state.summary = recomputeHistorySummary(state.entries);
+              await putGenericCache('reportsCache', expectedTenantId, `history:${expectedTenantId}`, state);
+            })
+            .catch(() => {});
+        }
+      }
+
       return response;
     } catch (err) {
       // CRITICAL: If an online WRITE (POST/PATCH/DELETE) timed out or aborted while internet is ON,
@@ -2544,14 +2590,152 @@ export async function offlineAwareShopFetch(
   }
 
   if (method === 'GET' && pathname === '/api/shop/history') {
-    const state = await loadOfflineHistory(expectedTenantId);
+    const [state, allReg] = await Promise.all([
+      loadOfflineHistory(expectedTenantId),
+      getAllRegisterCacheForShop(expectedTenantId),
+    ]);
     const fromParam = url.searchParams.get('from');
     const toParam = url.searchParams.get('to');
-    const filtered = state.entries.filter((e) => {
-      if (fromParam && e.entryDate < fromParam) return false;
-      if (toParam && e.entryDate > toParam) return false;
-      return true;
-    });
+    const mergedEntries: OfflineHistoryEntry[] = [...state.entries];
+
+    // Overlay any live registerCache activity for dates that don't have history entries yet
+    // (guarantees Bills & Returns NEVER looks empty offline when Profit & Reports has data!)
+    for (const regEntry of allReg) {
+      const d = regEntry.date;
+      if (fromParam && d < fromParam) continue;
+      if (toParam && d > toParam) continue;
+
+      const hasSalesForDate = mergedEntries.some((e) => e.entryDate === d && e.category === 'SALE');
+      const hasPurchForDate = mergedEntries.some((e) => e.entryDate === d && e.category === 'PURCHASE');
+      const hasExpForDate = mergedEntries.some((e) => e.entryDate === d && e.category === 'EXPENSE');
+
+      if (!hasSalesForDate) {
+        for (const r of regEntry.data.rows) {
+          if (r.soldQty <= 0) continue;
+          const creditQty = r.udhaarQty ?? 0;
+          const cashQty = round2(Math.max(0, r.soldQty - creditQty));
+          if (cashQty > 0 || r.totalSelling > 0) {
+            mergedEntries.push({
+              id: `cache-sale-${d}-${r.productId}`,
+              txnId: `SL-${d.replace(/[^0-9]/g, '')}-${r.productId.slice(-4).toUpperCase()}`,
+              category: 'SALE',
+              subType: 'CASH_SALE',
+              direction: 'IN',
+              title: r.nameEn,
+              subtitle: '1 item',
+              partyLabel: 'Walk-in Customer',
+              referenceNo: null,
+              paymentMode: 'CASH PAID',
+              entryDate: d,
+              timestamp: new Date(`${d}T12:00:00Z`).toISOString(),
+              totalAmount: round2(r.totalSelling),
+              note: null,
+              items: [
+                {
+                  name: r.nameEn,
+                  nameUr: r.nameUr ?? null,
+                  qtyLabel: `${formatQty(cashQty > 0 ? cashQty : r.soldQty)} ${r.unit}`,
+                  rateLabel: `@ ${formatNum(r.sellingRate)}`,
+                  amount: round2(r.totalSelling),
+                },
+              ],
+            });
+          }
+          if (creditQty > 0 || (r.udhaarAmount ?? 0) > 0) {
+            mergedEntries.push({
+              id: `cache-usale-${d}-${r.productId}`,
+              txnId: `SL-${d.replace(/[^0-9]/g, '')}-${r.productId.slice(-4).toUpperCase()}`,
+              category: 'SALE',
+              subType: 'KHATA_SALE',
+              direction: 'CREDIT',
+              title: r.nameEn,
+              subtitle: '1 item',
+              partyLabel: 'Customer Khata (Udhaar)',
+              referenceNo: null,
+              paymentMode: 'KHATA / UDHAAR',
+              entryDate: d,
+              timestamp: new Date(`${d}T12:00:00Z`).toISOString(),
+              totalAmount: round2(r.udhaarAmount ?? 0),
+              note: null,
+              items: [
+                {
+                  name: r.nameEn,
+                  nameUr: r.nameUr ?? null,
+                  qtyLabel: `${formatQty(creditQty)} ${r.unit}`,
+                  rateLabel: `@ ${formatNum(r.sellingRate)}`,
+                  amount: round2(r.udhaarAmount ?? 0),
+                },
+              ],
+            });
+          }
+        }
+      }
+
+      if (!hasPurchForDate) {
+        for (const r of regEntry.data.rows) {
+          if (r.purchasedQty <= 0) continue;
+          mergedEntries.push({
+            id: `cache-purch-${d}-${r.productId}`,
+            txnId: `PR-${d.replace(/[^0-9]/g, '')}-${r.productId.slice(-4).toUpperCase()}`,
+            category: 'PURCHASE',
+            subType: 'STOCK_PURCHASE',
+            direction: 'OUT',
+            title: r.nameEn,
+            subtitle: `${formatQty(r.purchasedQty)} ${r.unit} purchased`,
+            partyLabel: 'Stock Purchase',
+            referenceNo: null,
+            paymentMode: 'STOCK IN',
+            entryDate: d,
+            timestamp: new Date(`${d}T10:00:00Z`).toISOString(),
+            totalAmount: round2(r.totalCost),
+            note: null,
+            items: [
+              {
+                name: r.nameEn,
+                nameUr: r.nameUr ?? null,
+                qtyLabel: `${formatQty(r.purchasedQty)} ${r.unit}`,
+                rateLabel: `@ ${formatNum(r.purchaseRate)}`,
+                amount: round2(r.totalCost),
+              },
+            ],
+          });
+        }
+      }
+
+      if (!hasExpForDate) {
+        for (const ex of regEntry.data.todayDetails.expenses) {
+          mergedEntries.push({
+            id: `cache-exp-${ex.id}`,
+            txnId: `EX-${d.replace(/[^0-9]/g, '')}-${ex.id.slice(-4).toUpperCase()}`,
+            category: 'EXPENSE',
+            subType: 'EXPENSE',
+            direction: 'OUT',
+            title: ex.title,
+            subtitle: 'Shop Expense',
+            partyLabel: 'Daily Expense',
+            referenceNo: null,
+            paymentMode: 'CASH EXPENSE',
+            entryDate: d,
+            timestamp: new Date(`${d}T11:00:00Z`).toISOString(),
+            totalAmount: round2(ex.amount),
+            note: null,
+            items: [{ name: ex.title, qtyLabel: '1', rateLabel: 'Expense', amount: round2(ex.amount) }],
+          });
+        }
+      }
+    }
+
+    const filtered = mergedEntries
+      .filter((e) => {
+        if (fromParam && e.entryDate < fromParam) return false;
+        if (toParam && e.entryDate > toParam) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.entryDate !== b.entryDate) return b.entryDate.localeCompare(a.entryDate);
+        return b.timestamp.localeCompare(a.timestamp);
+      });
+
     return jsonResponse({
       tenantId: expectedTenantId,
       from: fromParam,

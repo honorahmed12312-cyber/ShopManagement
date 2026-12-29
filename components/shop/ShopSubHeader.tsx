@@ -59,6 +59,12 @@ export function ShopSubHeader({
         <div className="flex items-center gap-3 min-w-0">
           <Link
             href={backHref}
+            onClick={(e) => {
+              if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                e.preventDefault();
+                window.location.assign(backHref);
+              }
+            }}
             title={isUr ? 'رجسٹر پر واپس' : 'Back to Register'}
             className="w-10 h-10 rounded-xl glass-pill-btn flex items-center justify-center shrink-0 hover:-translate-x-0.5 transition"
           >
@@ -116,6 +122,12 @@ export function ShopSubHeader({
           </div>
           <Link
             href={backHref}
+            onClick={(e) => {
+              if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                e.preventDefault();
+                window.location.assign(backHref);
+              }
+            }}
             className={`inline-flex items-center gap-1.5 glass-pill-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ${
               isUr ? 'font-urdu' : ''
             }`}

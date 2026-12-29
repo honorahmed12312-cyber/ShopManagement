@@ -116,21 +116,21 @@ export function ShopBottomNav({
             >
               <Link
                 href={item.href}
-                onClick={
-                  item.key === 'reports' && onReportsOfflineFallback
-                    ? async (e) => {
-                        if (typeof navigator !== 'undefined' && !navigator.onLine) {
-                          e.preventDefault();
-                          const cached = await isShopRouteCachedOffline('/shop/reports');
-                          if (cached) {
-                            window.location.assign(item.href);
-                          } else {
-                            onReportsOfflineFallback();
-                          }
-                        }
-                      }
-                    : undefined
-                }
+                onClick={async (e) => {
+                  if (typeof navigator === 'undefined' || navigator.onLine) return;
+                  if (item.key === 'reports' || item.key === 'history' || item.key === 'khata') {
+                    e.preventDefault();
+                    const pathOnly = item.href.split('?')[0];
+                    const cached = await isShopRouteCachedOffline(pathOnly);
+                    if (cached) {
+                      window.location.assign(item.href);
+                    } else if (item.key === 'reports' && onReportsOfflineFallback) {
+                      onReportsOfflineFallback();
+                    } else {
+                      window.location.assign(item.href);
+                    }
+                  }
+                }}
                 className={`flex items-center gap-2.5 w-full px-2.5 py-2 rounded-xl border transition-all group ${
                   isActive
                     ? item.activeRing
