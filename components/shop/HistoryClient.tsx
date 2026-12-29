@@ -186,6 +186,7 @@ export function HistoryClient({
               mode: 'ITEM',
               txnId: entry.txnId,
               saleId: returnTarget.item.saleId,
+              productId: returnTarget.item.productId,
               returnQty: Number(returnQtyInput),
             }
           : {
@@ -916,7 +917,7 @@ export function HistoryClient({
                                       </td>
                                       {entry.category === 'SALE' && (
                                         <td className="px-3 py-1.5 text-center no-print">
-                                          {it.saleId ? (
+                                          {it.saleId || it.productId ? (
                                             <button
                                               type="button"
                                               onClick={() => openItemReturnModal(entry, it)}

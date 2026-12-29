@@ -28,6 +28,7 @@ export async function POST(request: NextRequest) {
   const mode = body?.mode === 'ITEM' ? 'ITEM' : 'FULL_TXN';
   const txnId = String(body?.txnId ?? '').trim();
   const saleId = body?.saleId ? String(body.saleId).trim() : '';
+  const productIdParam = body?.productId ? String(body.productId).trim() : '';
   const saleIds: string[] = Array.isArray(body?.saleIds)
     ? body.saleIds.map((id: unknown) => String(id).trim()).filter(Boolean)
     : [];
@@ -38,19 +39,32 @@ export async function POST(request: NextRequest) {
 
   try {
     if (mode === 'ITEM') {
-      if (!saleId) {
+      if (!saleId && !(txnId && productIdParam)) {
         return NextResponse.json(
-          { error: 'saleId is required for item return.' },
+          { error: 'saleId (or txnId + productId) is required for item return.' },
           { status: 400 }
         );
       }
 
       const result = await prisma.$transaction(
         async (tx) => {
-          const sale = await tx.dailySale.findFirst({
-            where: { id: saleId, shopId },
-            include: { product: { select: { nameEn: true, unit: true } } },
-          });
+          let sale = saleId
+            ? await tx.dailySale.findFirst({
+                where: { id: saleId, shopId },
+                include: { product: { select: { nameEn: true, unit: true } } },
+              })
+            : null;
+          // Fallback for offline-sold items whose DB saleId was assigned during queue flush
+          if (!sale && txnId && productIdParam) {
+            sale = await tx.dailySale.findFirst({
+              where: {
+                shopId,
+                productId: productIdParam,
+                notes: { contains: `[${txnId}]` },
+              },
+              include: { product: { select: { nameEn: true, unit: true } } },
+            });
+          }
           if (!sale) {
             throw new Error('SALE_NOT_FOUND');
           }
@@ -177,14 +191,17 @@ export async function POST(request: NextRequest) {
 
     const result = await prisma.$transaction(
       async (tx) => {
-        const salesToReverse =
+        let salesToReverse =
           saleIds.length > 0
             ? await tx.dailySale.findMany({
                 where: { shopId, id: { in: saleIds } },
               })
-            : await tx.dailySale.findMany({
-                where: { shopId, notes: { contains: `[${txnId}]` } },
-              });
+            : [];
+        if (salesToReverse.length === 0 && txnId) {
+          salesToReverse = await tx.dailySale.findMany({
+            where: { shopId, notes: { contains: `[${txnId}]` } },
+          });
+        }
 
         if (salesToReverse.length === 0) {
           throw new Error('SALE_NOT_FOUND');

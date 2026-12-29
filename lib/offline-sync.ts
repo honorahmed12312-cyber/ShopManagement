@@ -114,8 +114,8 @@ export async function safeSeedRegisterCacheFromSSR(
 }
 
 const warmedShops = new Set<string>();
-const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v11';
-const STATIC_CACHE_NAME = 'hisab-static-v11';
+const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v12';
+const STATIC_CACHE_NAME = 'hisab-static-v12';
 
 async function directCacheShopRoutes(routes: string[]): Promise<void> {
   if (typeof caches === 'undefined') return;
@@ -1034,6 +1034,10 @@ async function handleOfflineMutation(
       entryDate: dateParam,
       note: saleNoteRaw,
       item: {
+        productId: product.id,
+        rawQty: quantity,
+        unit: product.unit,
+        sellingRate: round2(sellingRate),
         name: product.nameEn,
         nameUr: product.nameUr ?? null,
         qtyLabel: `${formatQty(quantity)} ${product.unit}`,
@@ -1521,6 +1525,263 @@ async function handleOfflineMutation(
     return jsonResponse({ ok: true, offline: true });
   }
 
+  // 13. OFFLINE SALE RETURN: POST /api/shop/history/return (FULL_TXN or single ITEM partial/full)
+  if (method === 'POST' && pathname === '/api/shop/history/return') {
+    const mode = body?.mode === 'ITEM' ? 'ITEM' : 'FULL_TXN';
+    const txnId = String(body?.txnId ?? '').trim();
+    const saleIdParam = body?.saleId ? String(body.saleId).trim() : '';
+    const productIdParam = body?.productId ? String(body.productId).trim() : '';
+    const requestedQty =
+      body?.returnQty !== undefined && body?.returnQty !== null && body?.returnQty !== ''
+        ? Number(body.returnQty)
+        : null;
+
+    const historyState = await loadOfflineHistory(shopId);
+    const entryIdx = historyState.entries.findIndex(
+      (e) => e.category === 'SALE' && e.txnId === txnId
+    );
+    const entry = entryIdx >= 0 ? historyState.entries[entryIdx] : null;
+    if (!entry) {
+      return jsonResponse(
+        { error: 'Transaction not found in offline cache (maybe already returned).' },
+        404
+      );
+    }
+
+    const isCredit = entry.subType === 'KHATA_SALE';
+    const entryDate = entry.entryDate || dateParam;
+
+    // Helper: restore stock & reduce sold metrics in registerCache + sync across cached dates
+    const applyRegisterReturn = async (
+      itemsToReverse: Array<{
+        productId?: string;
+        name: string;
+        qty: number;
+        amount: number;
+      }>
+    ) => {
+      const reg = await getRegisterCache(shopId, entryDate);
+      if (!reg) return;
+      const nextReg = structuredClone(reg);
+      const stockUpdates = new Map<string, number>();
+
+      for (const rev of itemsToReverse) {
+        const prod = nextReg.allProducts.find(
+          (p) =>
+            (rev.productId && p.id === rev.productId) ||
+            p.nameEn.toLowerCase() === rev.name.toLowerCase()
+        );
+        if (!prod) continue;
+        const nextStock = round2(prod.currentStock + rev.qty);
+        prod.currentStock = nextStock;
+        stockUpdates.set(prod.id, nextStock);
+
+        const row = nextReg.rows.find((r) => r.productId === prod.id);
+        if (row) {
+          row.soldQty = round2(Math.max(0, row.soldQty - rev.qty));
+          row.currentStock = nextStock;
+          const returnCost = round2(rev.qty * prod.purchaseRate);
+          if (row.purchasedQty === 0) {
+            row.totalCost = round2(Math.max(0, row.totalCost - returnCost));
+          }
+          if (isCredit) {
+            row.udhaarQty = round2(Math.max(0, (row.udhaarQty ?? 0) - rev.qty));
+            row.udhaarAmount = round2(Math.max(0, (row.udhaarAmount ?? 0) - rev.amount));
+          } else {
+            row.totalSelling = round2(Math.max(0, row.totalSelling - rev.amount));
+            const returnProfit = round2(rev.amount - returnCost);
+            row.profit = round2(Math.max(0, row.profit - returnProfit));
+          }
+        }
+      }
+
+      const updatedReg = recalculateRegister(nextReg);
+      await putRegisterCache(shopId, entryDate, updatedReg);
+      if (stockUpdates.size > 0) {
+        await syncProductAcrossCachedDates(shopId, entryDate, (r) => {
+          r.allProducts = r.allProducts.map((p) =>
+            stockUpdates.has(p.id) ? { ...p, currentStock: stockUpdates.get(p.id)! } : p
+          );
+          for (const row of r.rows) {
+            if (stockUpdates.has(row.productId)) {
+              row.currentStock = stockUpdates.get(row.productId)!;
+            }
+          }
+          return recalculateRegister(r);
+        });
+      }
+      await syncWeeklySummaryPointAcrossDates(shopId, updatedReg);
+    };
+
+    // Helper: adjust/remove linked Khata customer credit entry offline
+    const applyKhataReturn = async (refundAmt: number) => {
+      if (!isCredit) return;
+      const custState = await loadOfflineCustomers(shopId);
+      let changed = false;
+      for (let i = custState.customers.length - 1; i >= 0; i--) {
+        const cust = custState.customers[i];
+        const txIdx = cust.transactions.findIndex(
+          (t) =>
+            t.type === 'CREDIT' &&
+            ((t.notes || '').includes(txnId) ||
+              (t.entryDate === entryDate && Math.abs(t.amount - refundAmt) < 0.01))
+        );
+        if (txIdx < 0) continue;
+        const tx = cust.transactions[txIdx];
+        const nextAmt = round2(tx.amount - refundAmt);
+        if (nextAmt <= 0.01) {
+          cust.transactions.splice(txIdx, 1);
+        } else {
+          tx.amount = nextAmt;
+        }
+        cust.txCount = cust.transactions.length;
+        cust.totalCredit = round2(
+          cust.transactions.filter((t) => t.type === 'CREDIT').reduce((s, t) => s + t.amount, 0)
+        );
+        cust.totalPaid = round2(
+          cust.transactions.filter((t) => t.type === 'PAYMENT').reduce((s, t) => s + t.amount, 0)
+        );
+        cust.balanceDue = round2(cust.openingBalance + cust.totalCredit - cust.totalPaid);
+        custState.summary.totalCreditGiven = round2(
+          Math.max(0, custState.summary.totalCreditGiven - refundAmt)
+        );
+        if (!cust.name.trim() && cust.openingBalance === 0 && cust.transactions.length === 0) {
+          custState.customers.splice(i, 1);
+        }
+        changed = true;
+        break;
+      }
+      if (changed) {
+        await saveOfflineCustomers(shopId, recalculateCustomerSummary(custState));
+      }
+    };
+
+    if (mode === 'ITEM') {
+      const itemIdx = entry.items.findIndex(
+        (it) =>
+          (saleIdParam && it.saleId === saleIdParam) ||
+          (productIdParam && it.productId === productIdParam)
+      );
+      if (itemIdx < 0) {
+        return jsonResponse({ error: 'Item not found in this offline bill.' }, 404);
+      }
+      const item = entry.items[itemIdx];
+      const origQty = item.rawQty ?? 1;
+      const sellingRate = item.sellingRate ?? (origQty > 0 ? item.amount / origQty : 0);
+      const qtyToReturn =
+        requestedQty !== null && Number.isFinite(requestedQty)
+          ? Math.round((requestedQty + Number.EPSILON) * 1000) / 1000
+          : origQty;
+      if (!Number.isFinite(qtyToReturn) || qtyToReturn <= 0 || qtyToReturn > origQty + 0.0001) {
+        return jsonResponse({ error: 'Invalid return quantity.' }, 400);
+      }
+      const isFullLine = qtyToReturn >= origQty - 0.0001;
+      const actualReturnQty = isFullLine ? origQty : qtyToReturn;
+      const returnAmount = isFullLine
+        ? round2(item.amount)
+        : round2(actualReturnQty * sellingRate);
+
+      await applyRegisterReturn([
+        {
+          productId: item.productId,
+          name: item.name,
+          qty: actualReturnQty,
+          amount: returnAmount,
+        },
+      ]);
+      await applyKhataReturn(returnAmount);
+
+      if (isFullLine) {
+        entry.items.splice(itemIdx, 1);
+      } else {
+        const nextQty = round2(origQty - actualReturnQty);
+        item.rawQty = nextQty;
+        item.qtyLabel = `${formatQty(nextQty)} ${item.unit || 'Pcs'}`;
+        item.amount = round2(Math.max(0, item.amount - returnAmount));
+      }
+
+      if (entry.items.length === 0) {
+        historyState.entries.splice(entryIdx, 1);
+      } else {
+        entry.totalAmount = round2(entry.items.reduce((s, it) => s + it.amount, 0));
+        entry.subtitle = `${entry.items.length} ${entry.items.length === 1 ? 'item' : 'items'}`;
+        entry.title =
+          entry.items.length === 1
+            ? entry.items[0].name
+            : entry.items.length === 2
+            ? `${entry.items[0].name} + ${entry.items[1].name}`
+            : `${entry.items[0].name}, ${entry.items[1].name} +${entry.items.length - 2} more`;
+      }
+
+      historyState.summary = recomputeHistorySummary(historyState.entries);
+      await putGenericCache('reportsCache', shopId, `history:${shopId}`, historyState);
+
+      await enqueueSyncItem({
+        shopId,
+        method: 'POST',
+        path: rawPathWithQuery,
+        body: {
+          ...(body || {}),
+          txnId,
+          productId: item.productId || productIdParam || undefined,
+          returnQty: actualReturnQty,
+        },
+        label: `Return Item: ${item.name}`,
+        createdAt: Date.now(),
+        retries: 0,
+      });
+      await refreshOfflineStatus(shopId);
+      emitOfflineDataChanged(shopId, entryDate);
+
+      return jsonResponse({
+        ok: true,
+        offline: true,
+        mode: 'ITEM',
+        tenantId: shopId,
+        returnedQty: actualReturnQty,
+        returnedUnit: item.unit || 'Pcs',
+        productName: item.name,
+        returnedAmount: returnAmount,
+      });
+    }
+
+    // FULL_TXN offline return
+    const itemsToReverse = entry.items.map((it) => ({
+      productId: it.productId,
+      name: it.name,
+      qty: it.rawQty ?? 1,
+      amount: it.amount,
+    }));
+    const returnedAmount = round2(entry.totalAmount);
+    await applyRegisterReturn(itemsToReverse);
+    await applyKhataReturn(returnedAmount);
+
+    historyState.entries.splice(entryIdx, 1);
+    historyState.summary = recomputeHistorySummary(historyState.entries);
+    await putGenericCache('reportsCache', shopId, `history:${shopId}`, historyState);
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'POST',
+      path: rawPathWithQuery,
+      body: { ...(body || {}), txnId },
+      label: `Return Bill: ${txnId}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, entryDate);
+
+    return jsonResponse({
+      ok: true,
+      offline: true,
+      mode: 'FULL_TXN',
+      tenantId: shopId,
+      returnedItems: itemsToReverse.length,
+      returnedAmount,
+    });
+  }
+
   return null;
 }
 
@@ -1634,6 +1895,11 @@ interface OfflineHistoryEntry {
   totalAmount: number;
   note: string | null;
   items: Array<{
+    saleId?: string;
+    productId?: string;
+    rawQty?: number;
+    unit?: string;
+    sellingRate?: number;
     name: string;
     nameUr?: string | null;
     qtyLabel: string;
@@ -2473,6 +2739,11 @@ export async function offlineAwareShopFetch(
                 entryDate: String(parsedBody?.date || getTodayPktIso()),
                 note: parsedBody?.notes ? String(parsedBody.notes).trim() : null,
                 item: {
+                  saleId: json.sale.id ? String(json.sale.id) : undefined,
+                  productId: prod.id,
+                  rawQty: qty,
+                  unit: prod.unit,
+                  sellingRate: rate,
                   name: prod.nameEn,
                   nameUr: prod.nameUr ?? null,
                   qtyLabel: `${formatQty(qty)} ${prod.unit}`,
@@ -2632,6 +2903,10 @@ export async function offlineAwareShopFetch(
               note: null,
               items: [
                 {
+                  productId: r.productId,
+                  rawQty: cashQty > 0 ? cashQty : r.soldQty,
+                  unit: r.unit,
+                  sellingRate: r.sellingRate,
                   name: r.nameEn,
                   nameUr: r.nameUr ?? null,
                   qtyLabel: `${formatQty(cashQty > 0 ? cashQty : r.soldQty)} ${r.unit}`,
@@ -2659,6 +2934,10 @@ export async function offlineAwareShopFetch(
               note: null,
               items: [
                 {
+                  productId: r.productId,
+                  rawQty: creditQty,
+                  unit: r.unit,
+                  sellingRate: r.sellingRate,
                   name: r.nameEn,
                   nameUr: r.nameUr ?? null,
                   qtyLabel: `${formatQty(creditQty)} ${r.unit}`,
