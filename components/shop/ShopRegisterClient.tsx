@@ -638,8 +638,11 @@ export function ShopRegisterClient({
                         ? `خریداری (${formatTableDate(selectedDate)})`
                         : `Purchase (${formatTableDate(selectedDate)})`}
                   </span>
-                  <span className="text-[9px] font-bold text-[#1d4ed8] bg-[#1d4ed8]/10 rounded px-1 shrink-0">
-                    {data.kpis.todayPurchaseCount}
+                  <span
+                    className="text-[9px] font-bold text-[#1d4ed8] bg-[#1d4ed8]/10 rounded px-1 shrink-0"
+                    title={t.isUr ? 'کل پروڈکٹس' : 'Total Products'}
+                  >
+                    {data.allProducts.length}
                   </span>
                 </div>
                 <div className="text-sm sm:text-[15px] xl:text-base font-extrabold text-slate-900 leading-tight mt-0.5 truncate">
