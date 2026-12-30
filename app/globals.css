@@ -1271,12 +1271,11 @@ html {
 }
 
 .landing-reveal {
-  opacity: 0;
-  transform: translate3d(0, 26px, 0) scale(0.985);
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
   transition:
-    opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .landing-reveal.is-visible {
@@ -1374,6 +1373,104 @@ html {
   animation: landingSpinSlow 24s linear infinite;
 }
 
+/* ============================================================
+   AWWWARDS MOTION SUITE — Reflective Metallic Shimmer, Silk Tilt & Glass Glare
+   (GPU-accelerated, 60fps, zero heavy JS libraries)
+   ============================================================ */
+.landing-sunset-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 4px;
+  z-index: 60;
+  pointer-events: none;
+  background: linear-gradient(90deg, #ffce44 0%, #ff7b54 35%, #2dd4bf 70%, #0f6960 100%);
+  box-shadow: 0 0 18px rgba(255, 206, 68, 0.8), 0 0 8px rgba(45, 212, 191, 0.7);
+  transition: width 70ms linear;
+}
+
+.landing-silk-stage {
+  --mx: 50%;
+  --my: 40%;
+  --rx: 0deg;
+  --ry: 0deg;
+}
+
+.landing-cloth-card {
+  transform: perspective(1200px) rotateX(var(--rx)) rotateY(var(--ry));
+  transform-style: preserve-3d;
+  transition: transform 0.14s ease-out;
+  will-change: transform;
+}
+
+.landing-glare-sheen {
+  background: radial-gradient(
+    360px circle at var(--mx) var(--my),
+    rgba(255, 255, 255, 0.28),
+    rgba(255, 206, 68, 0.12) 32%,
+    transparent 65%
+  );
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+@keyframes gradientShimmerText {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.landing-shimmer-text {
+  background: linear-gradient(120deg, #ffce44 0%, #fff4cc 28%, #2dd4bf 58%, #ffce44 100%);
+  background-size: 260% 260%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradientShimmerText 5.5s ease-in-out infinite;
+}
+
+.landing-reflective-card {
+  --cx: 50%;
+  --cy: 50%;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.landing-reflective-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(
+    280px circle at var(--cx) var(--cy),
+    rgba(255, 206, 68, 0.22),
+    rgba(45, 212, 191, 0.12) 40%,
+    transparent 70%
+  );
+}
+
+.landing-reflective-card:hover::before {
+  opacity: 1;
+}
+
+.landing-reflective-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(15, 105, 96, 0.65);
+  box-shadow: 0 24px 50px -20px rgba(15, 105, 96, 0.38);
+}
+
+@keyframes landingAuroraDrift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(38px, -26px, 0) scale(1.12); }
+}
+
+.landing-aurora-drift {
+  animation: landingAuroraDrift 9.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .landing-reveal,
   .hero-enter {
@@ -1386,8 +1483,14 @@ html {
   .landing-float-b,
   .landing-marquee-track,
   .landing-pop,
-  .landing-spin-slow {
+  .landing-spin-slow,
+  .landing-aurora-drift,
+  .landing-shimmer-text {
     animation: none;
+  }
+  .landing-cloth-card,
+  .landing-reflective-card:hover {
+    transform: none;
   }
 }
 

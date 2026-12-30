@@ -65,6 +65,8 @@ interface ShopPreset {
   labelEn: string;
   labelUr: string;
   categoryValue: string;
+  imageUrl: string;
+  imageAlt: string;
   shopNameEn: string;
   shopNameUr: string;
   heroToastEn: string;
@@ -91,6 +93,8 @@ const SHOP_PRESETS: Record<ShopPresetKey, ShopPreset> = {
     labelEn: 'Mobile Shop',
     labelUr: 'موبائل شاپ',
     categoryValue: 'Mobile Shop',
+    imageUrl: '/shops/mobile.jpg',
+    imageAlt: 'Real mobile phones, chargers and accessories retail shop display in Pakistan',
     shopNameEn: 'Star Mobile Zone — Live Register',
     shopNameUr: 'اسٹار موبائل زون — لائیو رجسٹر',
     heroToastEn: 'Sold: 25W Fast Charger',
@@ -121,6 +125,8 @@ const SHOP_PRESETS: Record<ShopPresetKey, ShopPreset> = {
     labelEn: 'Kiryana Store',
     labelUr: 'کریانہ اسٹور',
     categoryValue: 'Kiryana Store',
+    imageUrl: '/shops/kiryana.jpg',
+    imageAlt: 'Real kiryana and grocery store fresh shelves stocked for daily retail sales',
     shopNameEn: 'Al-Madina Kiryana — Live Register',
     shopNameUr: 'المدینہ کریانہ اسٹور — لائیو رجسٹر',
     heroToastEn: 'Sold: 2 kg Sugar',
@@ -151,6 +157,8 @@ const SHOP_PRESETS: Record<ShopPresetKey, ShopPreset> = {
     labelEn: 'Medical Store',
     labelUr: 'میڈیکل اسٹور',
     categoryValue: 'Medical Store',
+    imageUrl: '/shops/medical.jpg',
+    imageAlt: 'Real medical store and pharmacy shelves organized with medicines',
     shopNameEn: 'City Pharmacy — Live Register',
     shopNameUr: 'سٹی میڈیکل اسٹور — لائیو رجسٹر',
     heroToastEn: 'Sold: Panadol Extra Box',
@@ -181,6 +189,8 @@ const SHOP_PRESETS: Record<ShopPresetKey, ShopPreset> = {
     labelEn: 'Garments & Shoes',
     labelUr: 'گارمنٹس اور جوتے',
     categoryValue: 'Garments & Shoes',
+    imageUrl: '/shops/garments.jpg',
+    imageAlt: 'Real garments and clothing store interior racks with shirts and apparel',
     shopNameEn: 'Royal Garments — Live Register',
     shopNameUr: 'رائل گارمنٹس — لائیو رجسٹر',
     heroToastEn: 'Sold: Cotton Suit (L)',
@@ -211,6 +221,8 @@ const SHOP_PRESETS: Record<ShopPresetKey, ShopPreset> = {
     labelEn: 'Hardware & Paint',
     labelUr: 'ہارڈویئر اور پینٹ',
     categoryValue: 'Hardware & Paint',
+    imageUrl: '/shops/autoparts.jpg',
+    imageAlt: 'Real auto parts workshop and hardware garage with tires and tools',
     shopNameEn: 'Al-Rehman Hardware — Live Register',
     shopNameUr: 'الرحمٰن ہارڈویئر — لائیو رجسٹر',
     heroToastEn: 'Sold: 12W LED Bulb × 4',
@@ -241,6 +253,8 @@ const SHOP_PRESETS: Record<ShopPresetKey, ShopPreset> = {
     labelEn: 'Tuck Shop & Bakery',
     labelUr: 'ٹک شاپ اور بیکری',
     categoryValue: 'Tuck Shop',
+    imageUrl: '/shops/tuckshop.jpg',
+    imageAlt: 'Real tuck shop and general store aisle stocked with snacks, tea and drinks',
     shopNameEn: 'Abbasi Tuck Shop — Live Register',
     shopNameUr: 'عباسی ٹک شاپ — لائیو رجسٹر',
     heroToastEn: 'Sold: Cold Drink 1.5L',
@@ -957,8 +971,19 @@ export function LandingClient() {
   const [entryMode, setEntryMode] = useState<'qty' | 'amt' | 'khata'>('qty');
   const [currentYear, setCurrentYear] = useState<number>(2026);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const heroSectionRef = useRef<HTMLElement | null>(null);
 
   const activePreset = SHOP_PRESETS[activePresetKey];
+
+  function handleCardReflect(e: React.PointerEvent<HTMLElement>) {
+    if (e.pointerType === 'touch') return;
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    el.style.setProperty('--cx', `${x.toFixed(1)}%`);
+    el.style.setProperty('--cy', `${y.toFixed(1)}%`);
+  }
 
   useEffect(() => {
     const saved = window.localStorage.getItem('shop_lang');
@@ -1012,6 +1037,26 @@ export function LandingClient() {
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, [lang]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setActivePresetKey((prev) => {
+        const idx = PRESET_ORDER.indexOf(prev);
+        const nextKey = PRESET_ORDER[(idx + 1) % PRESET_ORDER.length];
+        const nextPreset = SHOP_PRESETS[nextKey];
+        setDemoItems(nextPreset.items.map((item) => ({ ...item })));
+        setDemoExpenses(nextPreset.defaultExpense);
+        return nextKey;
+      });
+    }, 3800);
+    return () => window.clearInterval(id);
+  }, [activePresetKey]);
+
+  function stepSlide(dir: 1 | -1) {
+    const idx = PRESET_ORDER.indexOf(activePresetKey);
+    const nextIdx = (idx + dir + PRESET_ORDER.length) % PRESET_ORDER.length;
+    selectShopPreset(PRESET_ORDER[nextIdx]);
+  }
 
   function switchLang(next: Lang) {
     setLang(next);
@@ -1075,8 +1120,15 @@ export function LandingClient() {
       className="min-h-[100dvh] w-full overflow-x-clip bg-[#f5f5ee] text-[#10201d]"
       dir={isUr ? 'rtl' : 'ltr'}
     >
-      {/* SOLID RESPONSIVE NAVBAR */}
-      <header className="sticky top-0 z-50 bg-white border-b border-[#e4e6dc] shadow-[0_4px_20px_-14px_rgba(16,42,38,0.2)]">
+      {/* SUNSET SCROLL-PROGRESS RIBBON */}
+      <div
+        aria-hidden="true"
+        className="landing-sunset-bar"
+        style={{ width: `${scrollProgress}%` }}
+      />
+
+      {/* CRISP LIGHT STICKY NAVBAR (Fast, Clean & SEO-Friendly) */}
+      <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#e2e5da] shadow-[0_4px_20px_-14px_rgba(16,42,38,0.18)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
           <Link
             href="/"
@@ -1141,7 +1193,7 @@ export function LandingClient() {
 
             <Link
               href={registerHref}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#ffce44] hover:bg-[#f4be26] text-[#142220] text-xs font-extrabold shadow-[0_8px_18px_-8px_rgba(230,165,12,0.8)] transition ${
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#ffce44] hover:bg-[#f4be26] text-[#142220] text-xs font-extrabold shadow-[0_6px_16px_-8px_rgba(230,165,12,0.75)] transition ${
                 isUr ? 'font-urdu text-[13px]' : ''
               }`}
             >
@@ -1182,13 +1234,6 @@ export function LandingClient() {
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
-        </div>
-
-        <div className="h-[2px] w-full bg-transparent">
-          <div
-            className="h-full bg-gradient-to-r from-[#0f6960] via-[#159386] to-[#ffce44] transition-[width] duration-75"
-            style={{ width: `${scrollProgress}%` }}
-          />
         </div>
 
         {mobileMenuOpen && (
@@ -1235,97 +1280,104 @@ export function LandingClient() {
       </header>
 
       <main>
-        {/* HERO — MULTI-BUSINESS RETAIL COMMAND STAGE */}
-        <section className="relative bg-[#fbfbf7] landing-grid-bg border-b border-[#e4e6dc] overflow-hidden">
+        {/* HERO — FULL-SCREEN REAL-SHOP AUTO-SLIDER (Image Fills Screen, Text Changes With Every Slide) */}
+        <section
+          ref={heroSectionRef}
+          className="relative w-full min-h-[580px] sm:min-h-[640px] lg:min-h-[calc(100dvh-64px)] flex flex-col justify-between bg-[#051412] text-white overflow-hidden"
+        >
+          {/* Full-Bleed Crossfading Real Shop Photos */}
+          {PRESET_ORDER.map((key) => {
+            const preset = SHOP_PRESETS[key];
+            const isActive = key === activePresetKey;
+            return (
+              <img
+                key={key}
+                src={preset.imageUrl}
+                alt={preset.imageAlt}
+                loading={key === 'mobile' ? 'eager' : 'lazy'}
+                decoding="async"
+                className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-1000 ease-out ${
+                  isActive ? 'opacity-100 scale-100' : 'opacity-0 scale-105 pointer-events-none'
+                }`}
+              />
+            );
+          })}
+
+          {/* Clean Readability Scrim — dark on text side, bright & clear photo on right */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-24 left-1/4 w-[520px] h-[360px] rounded-full bg-[#ffce44]/14 blur-[90px]"
+            className={`pointer-events-none absolute inset-0 ${
+              isUr
+                ? 'bg-gradient-to-l from-[#041210]/90 via-[#041210]/68 to-[#041210]/25'
+                : 'bg-gradient-to-r from-[#041210]/90 via-[#041210]/68 to-[#041210]/25'
+            }`}
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 right-0 w-[440px] h-[340px] rounded-full bg-[#0f6960]/10 blur-[100px]"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#041210]/85 via-[#041210]/35 to-transparent"
           />
 
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-10 sm:pt-12 sm:pb-14 lg:pt-11 lg:pb-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            {/* LEFT: UNIVERSAL SHOP COPY + LIVE BUSINESS SWITCHER */}
-            <div className="lg:col-span-6 space-y-5 text-center lg:text-start">
-              <div className="hero-enter inline-flex items-center gap-2 rounded-full bg-white border border-[#d6e4e0] px-3.5 py-1.5 shadow-[0_6px_20px_-12px_rgba(15,105,96,0.3)]">
-                <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#0f6960] text-[#ffce44]">
-                  <BadgeCheck className="w-3.5 h-3.5" />
-                </span>
-                <span className={`text-[11.5px] sm:text-xs font-extrabold text-[#0f2420] ${isUr ? 'font-urdu text-[13px]' : ''}`}>
-                  {t.hero.badge}
-                </span>
-              </div>
-
-              <h1
-                className={`hero-enter hero-enter-1 font-extrabold text-[#0d1f1c] ${
-                  isUr
-                    ? 'font-urdu text-3xl sm:text-[2.65rem] lg:text-[3rem] leading-[1.45]'
-                    : 'text-[2.2rem] sm:text-[3.1rem] lg:text-[3.45rem] xl:text-[3.7rem] leading-[1.04] tracking-[-0.04em]'
-                }`}
-              >
-                {t.hero.titleStart}{' '}
-                <span className="relative inline-block text-[#0f6960]">
-                  <span className="relative z-10">{t.hero.titleAccent}</span>
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 right-0 bottom-0.5 sm:bottom-1 h-2.5 sm:h-3 bg-[#ffce44]/85 -z-0 rounded-sm"
-                  />
-                </span>{' '}
-                {t.hero.titleEnd}
-              </h1>
-
-              <p
-                className={`hero-enter hero-enter-2 text-[#465955] max-w-xl mx-auto lg:mx-0 leading-relaxed ${
-                  isUr ? 'font-urdu text-sm sm:text-[17px]' : 'text-sm sm:text-[16px]'
-                }`}
-              >
-                {t.hero.sub}
-              </p>
-
-              {/* INTERACTIVE SHOP-TYPE PILLS */}
-              <div className="hero-enter hero-enter-2 space-y-2">
-                <div className={`text-[11px] font-bold uppercase tracking-wider text-[#556965] ${isUr ? 'font-urdu normal-case tracking-normal text-xs' : ''}`}>
-                  {t.hero.switcherLabel}
+          {/* Main Content Overlayed Directly On Full-Screen Photo */}
+          <div className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-6 sm:pt-14 sm:pb-8 flex items-center">
+            <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+              {/* LEFT: Dynamic Text That Changes With Every Slide */}
+              <div className="lg:col-span-7 space-y-5 text-center lg:text-start">
+                <div
+                  key={`badge-${activePresetKey}`}
+                  className="hero-enter inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-md border border-[#ffce44]/50 px-3.5 py-1.5"
+                >
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                  </span>
+                  <span className={`text-xs font-extrabold text-[#ffce44] ${isUr ? 'font-urdu text-[13px]' : ''}`}>
+                    {isUr ? activePreset.labelUr : activePreset.labelEn}
+                  </span>
+                  <span className="text-white/40">•</span>
+                  <span className={`text-[11.5px] font-bold text-white/95 ${isUr ? 'font-urdu text-xs' : ''}`}>
+                    {isUr ? activePreset.shopNameUr : activePreset.shopNameEn}
+                  </span>
                 </div>
-                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
-                  {PRESET_ORDER.map((key) => {
-                    const preset = SHOP_PRESETS[key];
-                    const active = key === activePresetKey;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => selectShopPreset(key)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-extrabold cursor-pointer transition border ${
-                          active
-                            ? 'bg-[#0f6960] text-white border-[#0f6960] shadow-[0_8px_18px_-10px_rgba(15,105,96,0.75)]'
-                            : 'bg-white text-[#2f423f] border-[#dfe2d5] hover:border-[#0f6960] hover:text-[#0f6960]'
-                        } ${isUr ? 'font-urdu text-[13px]' : ''}`}
-                      >
-                        {isUr ? preset.labelUr : preset.labelEn}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
 
-              {/* DUAL CTAs */}
-              <div className="hero-enter hero-enter-3 space-y-3 pt-1">
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3">
+                <h1
+                  className={`hero-enter hero-enter-1 font-black text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.45)] ${
+                    isUr
+                      ? 'font-urdu text-3xl sm:text-[2.75rem] lg:text-[3.2rem] leading-[1.42]'
+                      : 'text-[2.25rem] sm:text-[3.25rem] lg:text-[3.85rem] leading-[1.03] tracking-[-0.04em]'
+                  }`}
+                >
+                  {t.hero.titleStart}{' '}
+                  <span className="text-[#ffce44]">{t.hero.titleAccent}</span>{' '}
+                  {t.hero.titleEnd}
+                </h1>
+
+                <p
+                  key={`sub-${activePresetKey}`}
+                  className={`hero-enter hero-enter-2 text-white/90 max-w-2xl mx-auto lg:mx-0 leading-relaxed drop-shadow ${
+                    isUr ? 'font-urdu text-sm sm:text-[17px]' : 'text-sm sm:text-[16.5px]'
+                  }`}
+                >
+                  <strong className="text-[#ffce44]">
+                    {isUr ? activePreset.heroToastUr : activePreset.heroToastEn}
+                  </strong>{' '}
+                  <span className="text-white/85">
+                    ({isUr ? activePreset.heroToastProfitUr : activePreset.heroToastProfitEn})
+                  </span>{' '}
+                  — {t.hero.sub}
+                </p>
+
+                {/* Dual CTAs */}
+                <div className="hero-enter hero-enter-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 pt-1">
                   <Link
                     href={registerHref}
-                    className={`group px-7 py-4 rounded-2xl bg-[#0f6960] hover:bg-[#0b524b] active:scale-[0.985] text-white text-sm sm:text-[15px] font-extrabold shadow-[0_18px_36px_-14px_rgba(15,105,96,0.62)] transition inline-flex items-center justify-center gap-2.5 ${
+                    className={`group px-7 py-4 rounded-2xl bg-[#ffce44] hover:bg-[#f4be26] active:scale-[0.985] text-[#071513] text-sm sm:text-[15px] font-black shadow-[0_14px_34px_-10px_rgba(255,206,68,0.75)] transition inline-flex items-center justify-center gap-2.5 ${
                       isUr ? 'font-urdu text-base' : ''
                     }`}
                   >
-                    <span className="w-6 h-6 rounded-lg bg-[#ffce44] text-[#0f201d] flex items-center justify-center shrink-0">
-                      <Gift className="w-3.5 h-3.5" />
-                    </span>
+                    <Gift className="w-4 h-4 shrink-0 text-[#0f6960]" />
                     <span>{t.hero.ctaPrimary}</span>
                     <ArrowRight
-                      className={`w-4 h-4 text-[#ffce44] transition-transform group-hover:translate-x-0.5 ${
+                      className={`w-4 h-4 transition-transform group-hover:translate-x-0.5 ${
                         isUr ? 'rotate-180 group-hover:-translate-x-0.5' : ''
                       }`}
                     />
@@ -1333,180 +1385,135 @@ export function LandingClient() {
 
                   <a
                     href="#demo"
-                    className={`group px-6 py-4 rounded-2xl bg-white hover:bg-[#f2f4eb] border-2 border-[#dfe3d6] text-[#10201d] text-sm sm:text-[15px] font-extrabold shadow-xs transition inline-flex items-center justify-center gap-2 ${
+                    className={`px-6 py-4 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/35 text-white text-sm sm:text-[15px] font-extrabold transition inline-flex items-center justify-center gap-2 ${
                       isUr ? 'font-urdu text-base' : ''
                     }`}
                   >
-                    <span className="w-6 h-6 rounded-full bg-[#ffce44]/25 text-[#0f6960] flex items-center justify-center shrink-0">
-                      <Play className="w-3 h-3 fill-current" />
-                    </span>
+                    <Play className="w-3.5 h-3.5 fill-current text-[#ffce44]" />
                     <span>{t.hero.ctaSecondary}</span>
                   </a>
                 </div>
 
-                <div className={`flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1.5 text-[11.5px] font-bold text-[#4d615d] ${isUr ? 'font-urdu text-xs' : ''}`}>
+                <div className={`flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1 text-[11.5px] font-bold text-white/85 ${isUr ? 'font-urdu text-xs' : ''}`}>
                   <span className="inline-flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0f6960]" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#ffce44]" />
                     <span>{isUr ? 'آج Rs. 0' : 'Rs. 0 today'}</span>
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0f6960]" />
-                    <span>{isUr ? '2 منٹ میں سیٹ اپ' : '2-min setup'}</span>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#ffce44]" />
+                    <span>{isUr ? 'آن لائن + آف لائن' : 'Online + Offline'}</span>
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0f6960]" />
-                    <span>{isUr ? 'آن لائن + آف لائن' : 'Online + Offline Ready'}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0f6960]" />
-                    <span>{isUr ? 'بعد میں صرف Rs. 1,500/ماہ' : 'Rs. 1,500/mo after'}</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* RIGHT: LIVE PREVIEW STAGE THAT ADAPTS TO SELECTED SHOP TYPE */}
-            <div className="hero-enter hero-enter-2 lg:col-span-6 relative pb-10 sm:pb-8 lg:pl-4">
-              <div
-                aria-hidden="true"
-                className="hidden sm:block absolute -inset-2.5 lg:left-2 lg:right-2 lg:-top-2 lg:bottom-4 rounded-[36px] bg-gradient-to-br from-[#e7efe9] via-[#f2f1e4] to-[#e2ebe7] border border-[#dce4de]"
-              />
-
-              <div className="relative rounded-[28px] overflow-hidden border-2 border-white shadow-[0_32px_70px_-28px_rgba(15,45,40,0.36)] bg-[#eef0e6]">
-                <img
-                  src="/landing-shop-bg.jpg"
-                  alt="Modern retail shop counter powered by onlinekhataapp for mobile, kiryana, medical, garments and general stores"
-                  className="w-full h-[270px] sm:h-[360px] lg:h-[420px] object-cover object-center"
-                />
-                <div className="absolute top-3.5 left-3.5 bg-white border border-[#e3e5da] rounded-full px-3 py-1.5 shadow-md flex items-center gap-2">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600" />
-                  </span>
-                  <span className={`text-[11px] font-extrabold text-[#10201d] ${isUr ? 'font-urdu text-xs' : ''}`}>
-                    {isUr ? activePreset.labelUr : activePreset.labelEn} · {isUr ? 'لائیو' : 'Live'}
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#ffce44]" />
+                    <span>{isUr ? 'بعد میں Rs. 1,500/ماہ' : 'Rs. 1,500/mo after'}</span>
                   </span>
                 </div>
               </div>
 
-              {/* Dynamic Floating Sale Toast */}
-              <div
-                key={`toast-${activePresetKey}`}
-                className="landing-float-b hidden sm:flex absolute -top-4 right-2 lg:-right-2 z-20 bg-white border border-[#dfe4d9] rounded-2xl px-3.5 py-2.5 shadow-[0_18px_40px_-14px_rgba(15,45,40,0.28)] items-center gap-2.5"
-              >
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                  <CheckCircle2 className="w-5 h-5" />
-                </div>
-                <div className="leading-tight">
-                  <div className={`text-xs font-extrabold text-[#10201d] ${isUr ? 'font-urdu' : ''}`}>
-                    {isUr ? activePreset.heroToastUr : activePreset.heroToastEn}
+              {/* RIGHT: Clean Live Profit Card Changing With Current Slide */}
+              <div className="lg:col-span-5 flex justify-center lg:justify-end">
+                <div
+                  key={`profit-${activePresetKey}`}
+                  className="hero-enter w-full max-w-[330px] rounded-3xl bg-[#071e1a]/82 backdrop-blur-xl border border-white/25 p-5 shadow-[0_24px_60px_-14px_rgba(0,0,0,0.65)] space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-[11px] font-bold uppercase tracking-wider text-[#ffce44] ${isUr ? 'font-urdu normal-case text-xs' : ''}`}>
+                      {t.hero.floatProfitLabel}
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-[10.5px] font-extrabold text-emerald-200" dir="ltr">
+                      <TrendingUp className="w-3 h-3" />
+                      {activePreset.heroGrowth}
+                    </span>
                   </div>
-                  <div className={`text-[11px] font-bold text-emerald-700 mt-0.5 ${isUr ? 'font-urdu' : ''}`}>
-                    {isUr ? activePreset.heroToastProfitUr : activePreset.heroToastProfitEn}
+                  <div className="text-3xl font-black text-white tracking-tight" dir="ltr">
+                    {activePreset.heroProfit}
                   </div>
-                </div>
-              </div>
-
-              {/* Dynamic Bottom-Left Closing Profit Card */}
-              <div
-                key={`card-${activePresetKey}`}
-                className="landing-float-a absolute -bottom-1 left-2 sm:-left-3 lg:-left-1 z-20 bg-[#0f6960] text-white border border-[#ffce44]/65 rounded-2xl p-4 shadow-[0_26px_54px_-16px_rgba(12,68,62,0.58)] w-[250px] sm:w-[292px]"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`text-[10.5px] font-bold uppercase tracking-wider text-[#ffce44] ${isUr ? 'font-urdu normal-case tracking-normal text-xs' : ''}`}>
-                    {t.hero.floatProfitLabel}
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-extrabold text-white" dir="ltr">
-                    <TrendingUp className="w-3 h-3 text-[#ffce44]" />
-                    {activePreset.heroGrowth}
-                  </span>
-                </div>
-                <div className="text-2xl sm:text-[1.7rem] font-extrabold tracking-tight mt-1" dir="ltr">
-                  {activePreset.heroProfit}
-                </div>
-
-                <svg viewBox="0 0 240 36" className="w-full h-8 mt-1.5" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="heroCurveFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#ffce44" stopOpacity="0.32" />
-                      <stop offset="100%" stopColor="#ffce44" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    d="M2 30 L40 24 L82 26 L122 16 L160 19 L198 9 L236 4 L236 36 L2 36 Z"
-                    fill="url(#heroCurveFill)"
-                  />
-                  <path
-                    d="M2 30 L40 24 L82 26 L122 16 L160 19 L198 9 L236 4"
-                    fill="none"
-                    stroke="#ffce44"
-                    strokeWidth="2.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <circle cx="236" cy="4" r="4" fill="#ffffff" stroke="#ffce44" strokeWidth="2.2" />
-                </svg>
-
-                <div className="grid grid-cols-3 gap-1.5 pt-2.5 mt-1 border-t border-white/15 text-center" dir="ltr">
-                  <div>
-                    <div className="text-[9.5px] text-white/70 font-semibold">Sales</div>
-                    <div className="text-[11px] font-extrabold text-white font-mono">{activePreset.heroSales}</div>
-                  </div>
-                  <div className="border-x border-white/15">
-                    <div className="text-[9.5px] text-white/70 font-semibold">Cost</div>
-                    <div className="text-[11px] font-extrabold text-white font-mono">{activePreset.heroCost}</div>
-                  </div>
-                  <div>
-                    <div className="text-[9.5px] text-white/70 font-semibold">Exp</div>
-                    <div className="text-[11px] font-extrabold text-[#ffce44] font-mono">{activePreset.heroExp}</div>
+                  <div className="grid grid-cols-3 gap-2 pt-3 border-t border-white/15 text-center" dir="ltr">
+                    <div>
+                      <div className="text-[10px] text-white/65 font-semibold">Sales</div>
+                      <div className="text-xs font-extrabold text-white font-mono">{activePreset.heroSales}</div>
+                    </div>
+                    <div className="border-x border-white/15">
+                      <div className="text-[10px] text-white/65 font-semibold">Cost</div>
+                      <div className="text-xs font-extrabold text-white font-mono">{activePreset.heroCost}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-white/65 font-semibold">Exp</div>
+                      <div className="text-xs font-extrabold text-[#ffce44] font-mono">{activePreset.heroExp}</div>
+                    </div>
                   </div>
                 </div>
-              </div>
-
-              {/* Rotating Trust Seal */}
-              <div
-                aria-hidden="true"
-                className="hidden sm:flex absolute -bottom-3 right-3 lg:right-4 z-20 w-24 h-24 rounded-full bg-[#ffce44] border-[3px] border-white shadow-[0_14px_30px_-10px_rgba(20,34,32,0.35)] items-center justify-center"
-              >
-                <svg viewBox="0 0 100 100" className="w-20 h-20 landing-spin-slow">
-                  <defs>
-                    <path
-                      id="sealCircle"
-                      d="M 50,50 m -36,0 a 36,36 0 1,1 72,0 a 36,36 0 1,1 -72,0"
-                    />
-                  </defs>
-                  <text fill="#10201d" fontSize="10.2" fontWeight="800" letterSpacing="2.2">
-                    <textPath href="#sealCircle">
-                      30 DAYS FREE • ALL SHOPS •
-                    </textPath>
-                  </text>
-                </svg>
-                <span className="absolute inset-0 flex flex-col items-center justify-center text-[#10201d] leading-none">
-                  <span className="text-sm font-extrabold">Rs.0</span>
-                  <span className="text-[8.5px] font-extrabold uppercase tracking-wider mt-0.5">
-                    1st Mo
-                  </span>
-                </span>
               </div>
             </div>
           </div>
 
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              {t.hero.metrics.map((m, i) => (
-                <div
-                  key={m.label}
-                  className={`landing-reveal landing-delay-${i} rounded-2xl bg-white border border-[#e3e5da] px-4 py-4 sm:px-5 shadow-[0_8px_22px_-16px_rgba(15,45,40,0.18)] text-center sm:text-start`}
-                >
-                  <div className={`text-2xl sm:text-[1.85rem] font-extrabold text-[#0f6960] tracking-tight ${isUr ? 'font-urdu' : ''}`}>
-                    {m.value}
-                  </div>
-                  <div className={`text-xs sm:text-[12.5px] font-semibold text-[#4e615d] mt-0.5 ${isUr ? 'font-urdu' : ''}`}>
-                    {m.label}
-                  </div>
-                </div>
-              ))}
+          {/* Bottom Full-Width Slider Controls Bar (Auto-slide Tabs + Prev/Next) */}
+          <div className="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-5 pt-2 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              {PRESET_ORDER.map((key) => {
+                const preset = SHOP_PRESETS[key];
+                const active = key === activePresetKey;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => selectShopPreset(key)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-extrabold cursor-pointer transition border backdrop-blur-md ${
+                      active
+                        ? 'bg-[#ffce44] text-[#071513] border-[#ffce44] shadow-md'
+                        : 'bg-black/40 text-white/85 border-white/25 hover:bg-black/65'
+                    } ${isUr ? 'font-urdu text-xs' : ''}`}
+                  >
+                    <img
+                      src={preset.imageUrl}
+                      alt=""
+                      width={20}
+                      height={20}
+                      className="w-4 h-4 rounded-full object-cover shrink-0 border border-white/50"
+                    />
+                    <span>{isUr ? preset.labelUr : preset.labelEn}</span>
+                  </button>
+                );
+              })}
             </div>
+
+            <div className="flex items-center gap-2 shrink-0" dir="ltr">
+              <button
+                type="button"
+                onClick={() => stepSlide(-1)}
+                aria-label="Previous shop slide"
+                className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white flex items-center justify-center font-black cursor-pointer transition"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={() => stepSlide(1)}
+                aria-label="Next shop slide"
+                className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white flex items-center justify-center font-black cursor-pointer transition"
+              >
+                ›
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* CLEAN TRUST METRICS BAR */}
+        <section className="bg-white border-b border-[#e4e6dc]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-2 lg:grid-cols-4 gap-4 divide-y sm:divide-y-0 lg:divide-x divide-[#e8eae0]">
+            {t.hero.metrics.map((m, i) => (
+              <div
+                key={m.label}
+                className={`landing-reveal landing-delay-${i} pt-3 sm:pt-0 lg:px-5 first:pt-0 text-center`}
+              >
+                <div className={`text-2xl sm:text-3xl font-black text-[#0f6960] tracking-tight ${isUr ? 'font-urdu' : ''}`}>
+                  {m.value}
+                </div>
+                <div className={`text-xs sm:text-[13px] font-semibold text-[#4e615d] mt-0.5 ${isUr ? 'font-urdu' : ''}`}>
+                  {m.label}
+                </div>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -1552,49 +1559,71 @@ export function LandingClient() {
             {BUSINESS_CARDS.map((card, i) => {
               const Icon = card.icon;
               const isSelected = card.presetKey === activePresetKey;
+              const cardImg = card.presetKey ? SHOP_PRESETS[card.presetKey].imageUrl : null;
               return (
                 <article
                   key={card.key}
-                  className={`landing-reveal landing-delay-${i % 4} rounded-[26px] p-5 sm:p-6 flex flex-col justify-between gap-4 border transition hover:-translate-y-0.5 ${
+                  onPointerMove={handleCardReflect}
+                  className={`group landing-reveal landing-reflective-card landing-delay-${i % 4} rounded-[24px] overflow-hidden flex flex-col justify-between border ${
                     isSelected
-                      ? 'bg-white border-2 border-[#0f6960] shadow-[0_20px_44px_-22px_rgba(15,105,96,0.45)]'
-                      : 'bg-white border-[#e2e4d8] shadow-xs hover:border-[#0f6960]/45'
+                      ? 'bg-white border-2 border-[#0f6960] shadow-[0_20px_44px_-20px_rgba(15,105,96,0.42)]'
+                      : 'bg-white border-[#e2e4d8] shadow-xs'
                   }`}
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className={`w-11 h-11 rounded-2xl flex items-center justify-center ${card.accent}`}>
-                        <Icon className="w-5 h-5" />
+                  <div>
+                    {cardImg ? (
+                      <div className="relative h-32 w-full overflow-hidden bg-[#e8ece7]">
+                        <img
+                          src={cardImg}
+                          alt={card.titleEn}
+                          width={480}
+                          height={280}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+                        <div className={`absolute top-2.5 left-2.5 w-8 h-8 rounded-xl flex items-center justify-center shadow-sm ${card.accent}`}>
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        {isSelected && (
+                          <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-[#0f6960] text-[#ffce44] text-[10px] font-extrabold uppercase tracking-wider shadow">
+                            Active
+                          </span>
+                        )}
                       </div>
-                      {isSelected && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#0f6960] text-[#ffce44] text-[10px] font-extrabold uppercase tracking-wider">
-                          Active
-                        </span>
-                      )}
-                    </div>
+                    ) : (
+                      <div className="px-5 pt-5 flex items-center justify-between gap-2">
+                        <div className={`w-11 h-11 rounded-2xl flex items-center justify-center ${card.accent}`}>
+                          <Icon className="w-5 h-5" />
+                        </div>
+                      </div>
+                    )}
 
-                    <div className="space-y-1.5">
+                    <div className="p-5 pb-3 space-y-2.5">
                       <h3 className={`text-base font-extrabold text-[#10201d] ${isUr ? 'font-urdu text-lg leading-[1.35]' : ''}`}>
                         {isUr ? card.titleUr : card.titleEn}
                       </h3>
                       <p className={`text-xs sm:text-[13px] text-[#526561] leading-relaxed ${isUr ? 'font-urdu' : ''}`}>
                         {isUr ? card.descUr : card.descEn}
                       </p>
-                    </div>
 
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {(isUr ? card.tagsUr : card.tagsEn).map((tag) => (
-                        <span
-                          key={tag}
-                          className={`px-2 py-0.5 rounded-md bg-[#f4f5ee] border border-[#e3e5da] text-[10.5px] font-bold text-[#3f534f] ${
-                            isUr ? 'font-urdu' : ''
-                          }`}
-                        >
-                          {tag}
-                        </span>
-                      ))}
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(isUr ? card.tagsUr : card.tagsEn).map((tag) => (
+                          <span
+                            key={tag}
+                            className={`px-2 py-0.5 rounded-md bg-[#f4f5ee] border border-[#e3e5da] text-[10.5px] font-bold text-[#3f534f] ${
+                              isUr ? 'font-urdu' : ''
+                            }`}
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   </div>
+
+                  <div className="px-5 pb-5">
 
                   {card.presetKey ? (
                     <button
@@ -1620,6 +1649,7 @@ export function LandingClient() {
                       <ArrowRight className={`w-3.5 h-3.5 ${isUr ? 'rotate-180' : ''}`} />
                     </Link>
                   )}
+                  </div>
                 </article>
               );
             })}
@@ -2258,17 +2288,30 @@ export function LandingClient() {
                     </ul>
                   </div>
 
-                  <Link
-                    href={registerHref}
-                    className={`w-full py-3.5 px-4 rounded-2xl text-sm font-extrabold flex items-center justify-center gap-2 transition ${
-                      plan.highlighted
-                        ? 'bg-[#ffce44] hover:bg-[#f4be26] text-[#142220] shadow-md'
-                        : 'bg-[#10201d] hover:bg-[#1d3530] text-white'
-                    } ${isUr ? 'font-urdu text-base' : ''}`}
-                  >
-                    <span>{plan.cta}</span>
-                    <ArrowRight className={`w-4 h-4 ${isUr ? 'rotate-180' : ''}`} />
-                  </Link>
+                  {plan.highlighted ? (
+                    <a
+                      href={CONTACT_WHATSAPP_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`w-full py-3.5 px-4 rounded-2xl text-sm font-extrabold flex items-center justify-center gap-2 transition bg-[#ffce44] hover:bg-[#f4be26] text-[#142220] shadow-md ${
+                        isUr ? 'font-urdu text-base' : ''
+                      }`}
+                    >
+                      <MessageCircle className="w-4 h-4 shrink-0 text-[#0f6960]" />
+                      <span>{isUr ? 'واٹس ایپ پر 1 ماہ فری حاصل کریں' : plan.cta}</span>
+                      <ArrowRight className={`w-4 h-4 ${isUr ? 'rotate-180' : ''}`} />
+                    </a>
+                  ) : (
+                    <Link
+                      href={registerHref}
+                      className={`w-full py-3.5 px-4 rounded-2xl text-sm font-extrabold flex items-center justify-center gap-2 transition bg-[#10201d] hover:bg-[#1d3530] text-white ${
+                        isUr ? 'font-urdu text-base' : ''
+                      }`}
+                    >
+                      <span>{plan.cta}</span>
+                      <ArrowRight className={`w-4 h-4 ${isUr ? 'rotate-180' : ''}`} />
+                    </Link>
+                  )}
                 </div>
               ))}
             </div>
@@ -2417,44 +2460,86 @@ export function LandingClient() {
         </section>
       </main>
 
-      {/* FOOTER */}
-      <footer className="bg-white border-t border-[#e4e6dc]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8">
-          <div className="space-y-3 sm:col-span-2 lg:col-span-1">
-            <HisabLogo size="md" tone="dark" />
-            <p className={`text-xs sm:text-[13px] text-[#536764] leading-relaxed max-w-xs ${isUr ? 'font-urdu' : ''}`}>
+      {/* LUXURY EDITORIAL DARK FOOTER (Redesigned) */}
+      <footer className="relative bg-[#071815] text-white overflow-hidden border-t border-white/10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-28 left-1/4 w-[520px] h-[340px] rounded-full bg-[#0f6960]/35 blur-[110px]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 right-1/4 w-[420px] h-[260px] rounded-full bg-[#ffce44]/12 blur-[100px]"
+        />
+
+        {/* Top Footer Action Strip */}
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-10 border-b border-white/10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-lg">
+            <HisabLogo size="lg" tone="light" />
+            <p className={`text-xs sm:text-sm text-white/75 leading-relaxed ${isUr ? 'font-urdu text-sm' : ''}`}>
               {t.footer.tagline}
             </p>
           </div>
 
-          <div className="space-y-2.5 text-sm">
-            <div className={`font-extrabold text-[#10201d] ${isUr ? 'font-urdu' : ''}`}>{t.footer.colProduct}</div>
-            <ul className={`space-y-2 text-[#4d605c] font-medium ${isUr ? 'font-urdu' : ''}`}>
-              <li><a href="#businesses" className="hover:text-[#0f6960]">{t.nav.shops}</a></li>
-              <li><a href="#demo" className="hover:text-[#0f6960]">{t.nav.demo}</a></li>
-              <li><a href="#features" className="hover:text-[#0f6960]">{t.nav.features}</a></li>
-              <li><a href="#pricing" className="hover:text-[#0f6960]">{t.nav.pricing}</a></li>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/register"
+              className={`inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#ffce44] hover:bg-[#f4be26] text-[#10201d] text-xs sm:text-sm font-extrabold shadow-lg transition ${
+                isUr ? 'font-urdu' : ''
+              }`}
+            >
+              <Gift className="w-4 h-4 shrink-0" />
+              <span>{t.nav.startFree}</span>
+              <ArrowRight className={`w-4 h-4 ${isUr ? 'rotate-180' : ''}`} />
+            </Link>
+            <a
+              href={CONTACT_WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              dir="ltr"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#25D366] hover:bg-[#1ebe5a] text-white text-xs sm:text-sm font-extrabold shadow-lg transition"
+            >
+              <MessageCircle className="w-4 h-4 shrink-0" />
+              <span>{CONTACT_PHONE_DISPLAY}</span>
+            </a>
+          </div>
+        </div>
+
+        {/* Structured Links Grid */}
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-2 sm:grid-cols-4 gap-8">
+          <div className="space-y-3 text-sm">
+            <div className={`text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#ffce44] ${isUr ? 'font-urdu tracking-normal normal-case text-xs' : ''}`}>
+              {t.footer.colProduct}
+            </div>
+            <ul className={`space-y-2.5 text-white/75 font-medium ${isUr ? 'font-urdu' : ''}`}>
+              <li><a href="#businesses" className="hover:text-white transition">{t.nav.shops}</a></li>
+              <li><a href="#demo" className="hover:text-white transition">{t.nav.demo}</a></li>
+              <li><a href="#features" className="hover:text-white transition">{t.nav.features}</a></li>
+              <li><a href="#pricing" className="hover:text-white transition">{t.nav.pricing}</a></li>
             </ul>
           </div>
 
-          <div className="space-y-2.5 text-sm">
-            <div className={`font-extrabold text-[#10201d] ${isUr ? 'font-urdu' : ''}`}>{t.footer.colAccount}</div>
-            <ul className={`space-y-2 text-[#4d605c] font-medium ${isUr ? 'font-urdu' : ''}`}>
-              <li><Link href="/register" className="hover:text-[#0f6960]">{t.nav.startFree}</Link></li>
-              <li><Link href="/login" className="hover:text-[#0f6960]">{t.nav.signIn}</Link></li>
-              <li><a href="#faq" className="hover:text-[#0f6960]">{t.nav.faq}</a></li>
+          <div className="space-y-3 text-sm">
+            <div className={`text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#ffce44] ${isUr ? 'font-urdu tracking-normal normal-case text-xs' : ''}`}>
+              {t.footer.colAccount}
+            </div>
+            <ul className={`space-y-2.5 text-white/75 font-medium ${isUr ? 'font-urdu' : ''}`}>
+              <li><Link href="/register" className="hover:text-white transition">{t.nav.startFree}</Link></li>
+              <li><Link href="/login" className="hover:text-white transition">{t.nav.signIn}</Link></li>
+              <li><a href="#faq" className="hover:text-white transition">{t.nav.faq}</a></li>
             </ul>
           </div>
 
-          <div className="space-y-2.5 text-sm">
-            <div className={`font-extrabold text-[#10201d] ${isUr ? 'font-urdu' : ''}`}>{isUr ? 'رابطہ کریں' : 'Contact & Help'}</div>
-            <ul className="space-y-2.5 text-[#4d605c] font-medium" dir="ltr">
+          <div className="space-y-3 text-sm">
+            <div className={`text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#ffce44] ${isUr ? 'font-urdu tracking-normal normal-case text-xs' : ''}`}>
+              {isUr ? 'رابطہ کریں' : 'Direct Support'}
+            </div>
+            <ul className="space-y-2.5 text-white/80 font-medium" dir="ltr">
               <li>
                 <a
                   href={CONTACT_WHATSAPP_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-[#0f6960] hover:text-[#1ebe5a] font-bold transition"
+                  className="inline-flex items-center gap-2 hover:text-[#25D366] font-bold transition"
                 >
                   <MessageCircle className="w-4 h-4 shrink-0 text-[#25D366]" />
                   <span>{CONTACT_PHONE_DISPLAY}</span>
@@ -2463,33 +2548,52 @@ export function LandingClient() {
               <li>
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
-                  className="inline-flex items-center gap-2 hover:text-[#0f6960] break-all transition"
+                  className="inline-flex items-center gap-2 hover:text-[#ffce44] break-all transition"
                 >
-                  <Mail className="w-4 h-4 shrink-0 text-[#0f6960]" />
-                  <span>{CONTACT_EMAIL}</span>
+                  <Mail className="w-4 h-4 shrink-0 text-[#ffce44]" />
+                  <span className="text-xs sm:text-[13px]">{CONTACT_EMAIL}</span>
                 </a>
               </li>
             </ul>
           </div>
 
-          <div className="space-y-2.5 text-sm">
-            <div className={`font-extrabold text-[#10201d] ${isUr ? 'font-urdu' : ''}`}>{t.footer.colResources}</div>
-            <ul className="space-y-2 text-[#4d605c] font-medium">
-              <li><a href="/sitemap.xml" className="hover:text-[#0f6960]">Sitemap (XML)</a></li>
-              <li><a href="/robots.txt" className="hover:text-[#0f6960]">Robots.txt</a></li>
-              <li><a href="/llms.txt" className="hover:text-[#0f6960]">LLMs Guide</a></li>
-              <li><a href="/manifest.webmanifest" className="hover:text-[#0f6960]">Web Manifest</a></li>
+          <div className="space-y-3 text-sm">
+            <div className={`text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#ffce44] ${isUr ? 'font-urdu tracking-normal normal-case text-xs' : ''}`}>
+              {t.footer.colResources}
+            </div>
+            <ul className="space-y-2.5 text-white/75 font-medium">
+              <li><a href="/sitemap.xml" className="hover:text-white transition">Sitemap (XML)</a></li>
+              <li><a href="/robots.txt" className="hover:text-white transition">Robots.txt</a></li>
+              <li><a href="/llms.txt" className="hover:text-white transition">LLMs Guide</a></li>
+              <li><a href="/manifest.webmanifest" className="hover:text-white transition">Web Manifest</a></li>
             </ul>
           </div>
         </div>
 
-        <div className="border-t border-[#eceee6]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#5b6f6b]">
+        {/* Monumental Wordmark Watermark */}
+        <div
+          aria-hidden="true"
+          className="relative z-0 select-none overflow-hidden text-center leading-none -mt-3 -mb-4 sm:-mb-7 pointer-events-none"
+        >
+          <span className="font-black uppercase tracking-[-0.06em] text-[13vw] sm:text-[11vw] lg:text-[9.5rem] text-white/[0.045]">
+            onlinekhataapp
+          </span>
+        </div>
+
+        {/* Bottom Copyright Bar */}
+        <div className="relative z-10 border-t border-white/10 bg-black/25">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-white/65">
             <span>© {currentYear} onlinekhataapp. {t.footer.rights}</span>
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0f6960]">
-              <Smartphone className="w-3.5 h-3.5" />
-              <span>Mobile, Tablet &amp; Desktop Ready</span>
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 text-emerald-300 font-semibold">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Online + Offline Ready</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-white/80 font-semibold">
+                <Smartphone className="w-3.5 h-3.5 text-[#ffce44]" />
+                <span>Made in Pakistan</span>
+              </span>
+            </div>
           </div>
         </div>
       </footer>

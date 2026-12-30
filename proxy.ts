@@ -58,11 +58,11 @@ export async function proxy(request: NextRequest) {
     return withNoStore(NextResponse.redirect(new URL('/login', request.url)));
   }
 
-  if (pathname === '/') {
+  if (pathname === '/' || pathname.startsWith('/register')) {
     return withSecurityHeaders(NextResponse.next());
   }
 
-  if (isPublicPath) {
+  if (pathname.startsWith('/login')) {
     const dest = session.role === 'SUPER_ADMIN' ? '/admin' : '/shop';
     return withNoStore(NextResponse.redirect(new URL(dest, request.url)));
   }

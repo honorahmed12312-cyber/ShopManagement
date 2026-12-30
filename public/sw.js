@@ -1,6 +1,6 @@
 /* onlinekhataapp — Offline-First Service Worker (Shop Panel ONLY) */
-const STATIC_CACHE = 'hisab-static-v26';
-const SHOP_SHELL_CACHE = 'hisab-shop-shell-v26';
+const STATIC_CACHE = 'hisab-static-v29';
+const SHOP_SHELL_CACHE = 'hisab-shop-shell-v29';
 
 async function cacheStaticAssetsFromHtml(html) {
   if (!html) return;

@@ -37,6 +37,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/shops/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+      {
         source: "/(llms|llms-full).txt",
         headers: [
           {
