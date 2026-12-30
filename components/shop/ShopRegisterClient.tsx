@@ -11,8 +11,6 @@ import {
   BarChart2,
   Coins,
   Package,
-  Tag,
-  BarChart3,
   Plus,
   Pencil,
   Trash2,
@@ -23,6 +21,8 @@ import {
   LogOut,
   Globe,
   MessageCircle,
+  Wallet,
+  Receipt,
 } from 'lucide-react';
 import type { ProductItem, RegisterResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
@@ -64,11 +64,9 @@ import {
   ConfirmDeleteModal,
   EditProductModal,
   ExpensesModal,
-  ProductsInventoryModal,
-  QuickSaleModal,
-  ReportsModal,
   ShopSettingsModal,
 } from './ShopModals';
+import { GalaModal } from './GalaModal';
 
 function formatCompactK(val: number): string {
   if (Math.abs(val) >= 1000) {
@@ -135,10 +133,7 @@ export function ShopRegisterClient({
 
   // Modals
   const [showAddItem, setShowAddItem] = useState(false);
-  const [showSaleModal, setShowSaleModal] = useState(false);
-  const [salePreSelectedId, setSalePreSelectedId] = useState<string | null>(null);
-  const [showProductsModal, setShowProductsModal] = useState(false);
-  const [showReportsModal, setShowReportsModal] = useState(false);
+  const [showGalaModal, setShowGalaModal] = useState(false);
   const [showExpensesModal, setShowExpensesModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
@@ -165,9 +160,7 @@ export function ShopRegisterClient({
       if (e.key !== 'Escape') return;
       const anyModalOpen =
         showAddItem ||
-        showSaleModal ||
-        showProductsModal ||
-        showReportsModal ||
+        showGalaModal ||
         showExpensesModal ||
         showSettingsModal ||
         Boolean(editingProduct) ||
@@ -187,9 +180,7 @@ export function ShopRegisterClient({
     search,
     cartItems.length,
     showAddItem,
-    showSaleModal,
-    showProductsModal,
-    showReportsModal,
+    showGalaModal,
     showExpensesModal,
     showSettingsModal,
     editingProduct,
@@ -876,40 +867,38 @@ export function ShopRegisterClient({
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
-                onClick={() => setShowProductsModal(true)}
-                className={`shop-btn-tool inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+                onClick={() => setShowExpensesModal(true)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+                title={t.isUr ? 'آج کے دیگر اخراجات شامل کریں' : 'Add / Edit Other Expenses'}
               >
-                <Package className="w-3.5 h-3.5 text-white/85" />
-                <span>{t.productsBtn}</span>
+                <Receipt className="w-3.5 h-3.5 text-rose-100" />
+                <span>{t.isUr ? 'دیگر اخراجات' : 'Other Expense'}</span>
+                {data.todayDetails.otherExpenses > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-md bg-white/20 text-[10px] font-black">
+                    {formatNum(data.todayDetails.otherExpenses)}
+                  </span>
+                )}
               </button>
 
               <button
                 type="button"
-                onClick={() => setShowSaleModal(true)}
-                className={`shop-btn-tool inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+                onClick={() => setShowGalaModal(true)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+                title={t.isUr ? 'گلہ / کیش حساب چیک کریں' : 'Check daily Cash / Gala drawer'}
               >
-                <Tag className="w-3.5 h-3.5 text-emerald-300" />
-                <span>{t.salesBtn}</span>
+                <Wallet className="w-3.5 h-3.5 text-amber-200" />
+                <span>{t.isUr ? 'گلہ حساب' : 'Cash / Gala'}</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setShowReportsModal(true)}
-                className={`shop-btn-tool inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+                onClick={() => setShowAddItem(true)}
+                className={`shop-btn-add inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
               >
-                <BarChart3 className="w-3.5 h-3.5 text-amber-300" />
-                <span>{t.reportsBtn}</span>
+                <Plus className="w-4 h-4" />
+                <span>{t.addItemBtn}</span>
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setShowAddItem(true)}
-              className={`shop-btn-add inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
-            >
-              <Plus className="w-4 h-4" />
-              <span>{t.addItemBtn}</span>
-            </button>
           </div>
 
           {/* 4. CUSTOMER CART (when items selected) OR MAIN REGISTER TABLE */}
@@ -1000,8 +989,7 @@ export function ShopRegisterClient({
                   <tr>
                     <td colSpan={visibleColCount} className="py-8 text-center text-slate-500">
                       No entries on {formatTableDate(selectedDate)}. Click{' '}
-                      <span className="font-bold text-[#0F4C81]">&ldquo;+ Add Item&rdquo;</span> or{' '}
-                      <span className="font-bold text-[#0F4C81]">&ldquo;Sales&rdquo;</span> to add entries.
+                      <span className="font-bold text-[#0F4C81]">&ldquo;+ Add Item&rdquo;</span> or search a product above to sell.
                     </td>
                   </tr>
                 ) : (
@@ -1018,7 +1006,17 @@ export function ShopRegisterClient({
                     return (
                       <tr
                         key={row.productId}
-                        onClick={() => { setSalePreSelectedId(row.productId); setShowSaleModal(true); }}
+                        onClick={() =>
+                          handleSelectSearchProduct({
+                            id: row.productId,
+                            nameEn: row.nameEn,
+                            nameUr: row.nameUr,
+                            unit: row.unit,
+                            sellingRate: row.sellingRate,
+                            currentStock: row.currentStock,
+                          })
+                        }
+                        title={t.isUr ? 'فروخت کے لیے کارٹ میں شامل کریں' : 'Click to add to Customer Cart'}
                         className={`cursor-pointer ${idx % 2 === 0 ? 'bg-white hover:bg-sky-50/60' : 'bg-[#F7FAFE] hover:bg-sky-50/60'}`}
                       >
                         <td className="py-1.5 px-2.5 text-center font-semibold text-slate-600 border-r border-slate-200">
@@ -1377,17 +1375,8 @@ export function ShopRegisterClient({
                   <div className={`font-bold text-slate-800 ${t.isUr ? 'font-urdu' : ''}`}>
                     {t.otherExpenses}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-sm text-slate-900">
-                      {currency} {formatNum(data.todayDetails.otherExpenses)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowExpensesModal(true)}
-                      className={`px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-[#0F4C81] cursor-pointer no-print ${t.isUr ? 'font-urdu' : ''}`}
-                    >
-                      {t.editBtn}
-                    </button>
+                  <div className="font-extrabold text-sm text-slate-900">
+                    {currency} {formatNum(data.todayDetails.otherExpenses)}
                   </div>
                 </div>
               </div>
@@ -1497,12 +1486,11 @@ export function ShopRegisterClient({
           </div>
         </div>
 
-        {/* 6. BOTTOM MODULE NAVBAR (Vendor, Khata, Daily Reports, Safe & Secure, Status) */}
+        {/* 6. BOTTOM MODULE NAVBAR (Vendor, Khata, Profit & Reports, Bills & Returns, Safe & Secure) */}
         <ShopBottomNav
           active="register"
           supportShopId={supportShopId}
           lang={lang}
-          onReportsOfflineFallback={() => setShowReportsModal(true)}
         />
       </div>
 
@@ -1556,62 +1544,6 @@ export function ShopRegisterClient({
         />
       )}
 
-      {showSaleModal && (
-        <QuickSaleModal
-          shopId={tenantId}
-          shopName={data.shop.name}
-          shopSubtitle={data.shop.subtitle}
-          products={data.allProducts}
-          todayProductIds={data.rows.map((r) => r.productId)}
-          date={selectedDate}
-          currency={currency}
-          supportQuery={tenantQuery}
-          preSelectedId={salePreSelectedId}
-          lang={lang}
-          showKhataTab={showKhataTab}
-          onClose={() => { setShowSaleModal(false); setSalePreSelectedId(null); }}
-          onSaved={(meta) => {
-            setSalePreSelectedId(null);
-            if (meta?.receipt) {
-              setCustomerReceipt(meta.receipt);
-            }
-            if (meta?.isCredit) {
-              showNotify(
-                lang === 'ur'
-                  ? 'ادھار فروخت کھاتے (Customers Directory) میں محفوظ اور تھرمل سلپ پرنٹ تیار!'
-                  : 'Udhaar sale saved to Khata — printing thermal slip!'
-              );
-            } else {
-              showNotify(
-                lang === 'ur'
-                  ? 'فروخت محفوظ ہو گئی — تھرمل رسید پرنٹ ہو رہی ہے!'
-                  : 'Sale recorded — printing thermal receipt!'
-              );
-            }
-            fetchRegister(selectedDate);
-            if (meta?.receipt) {
-              setTimeout(() => {
-                triggerThermalPrint(data.shop.printFormat);
-              }, 120);
-            }
-          }}
-        />
-      )}
-
-      {showProductsModal && (
-        <ProductsInventoryModal
-          shopId={tenantId}
-          products={data.allProducts}
-          date={selectedDate}
-          currency={currency}
-          supportQuery={tenantQuery}
-          lang={lang}
-          onClose={() => setShowProductsModal(false)}
-          onRefresh={() => fetchRegister(selectedDate)}
-          onEditProduct={(p) => setEditingProduct(p)}
-        />
-      )}
-
       {showExpensesModal && (
         <ExpensesModal
           shopId={tenantId}
@@ -1627,14 +1559,21 @@ export function ShopRegisterClient({
         />
       )}
 
-      {showReportsModal && (
-        <ReportsModal
+      {showGalaModal && (
+        <GalaModal
           shopId={tenantId}
-          defaultDate={selectedDate}
+          shopName={data.shop.name}
+          date={selectedDate}
+          dateLabel={formatTableDate(selectedDate)}
           currency={currency}
-          supportQuery={tenantQuery}
+          productSale={data.todayDetails.productSalesAmount}
+          khataPayments={data.todayDetails.khataPaymentsToday}
+          totalPayment={data.todayDetails.totalSalesAmount}
+          expenses={data.todayDetails.otherExpenses}
+          vendorPaid={data.todayDetails.vendorPaidToday ?? 0}
+          udhaarSales={data.todayDetails.udhaarSalesToday}
           lang={lang}
-          onClose={() => setShowReportsModal(false)}
+          onClose={() => setShowGalaModal(false)}
         />
       )}
 

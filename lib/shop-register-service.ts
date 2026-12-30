@@ -52,6 +52,7 @@ export async function getShopRegisterData(
     activeAnnouncement,
     purchaseDateStats,
     pastSaleProducts,
+    dayVendorPayments,
   ] = await Promise.all([
     prisma.product.findMany({
       where: { shopId, isActive: true },
@@ -94,6 +95,10 @@ export async function getShopRegisterData(
       where: { shopId, entryDate: { not: todayDate } },
       select: { productId: true },
       distinct: ['productId'],
+    }),
+    prisma.vendorTransaction.aggregate({
+      where: { shopId, type: 'PAYMENT', entryDate: targetDate },
+      _sum: { amount: true },
     }),
   ]);
 
@@ -289,6 +294,7 @@ export async function getShopRegisterData(
   const otherExpenses = round2(
     dayExpenses.reduce((sum, e) => sum + Number(e.amount), 0)
   );
+  const vendorPaidToday = round2(Number(dayVendorPayments._sum.amount ?? 0));
   const netProfit = round2(todayProfit - otherExpenses);
 
   const lowStockAlerts = products
@@ -389,6 +395,7 @@ export async function getShopRegisterData(
       udhaarSalesToday: todayUdhaarSales,
       grossProfit: todayProfit,
       otherExpenses,
+      vendorPaidToday,
       netProfit,
       expenses: dayExpenses.map((e) => ({
         id: e.id,

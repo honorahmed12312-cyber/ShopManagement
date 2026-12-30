@@ -83,6 +83,7 @@ export interface RegisterResponse {
     udhaarSalesToday: number;
     grossProfit: number;
     otherExpenses: number;
+    vendorPaidToday?: number;
     netProfit: number;
     expenses: Array<{
       id: string;

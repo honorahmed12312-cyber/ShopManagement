@@ -114,8 +114,8 @@ export async function safeSeedRegisterCacheFromSSR(
 }
 
 const warmedShops = new Set<string>();
-const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v24';
-const STATIC_CACHE_NAME = 'hisab-static-v24';
+const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v26';
+const STATIC_CACHE_NAME = 'hisab-static-v26';
 
 async function directCacheShopRoutes(routes: string[]): Promise<void> {
   if (typeof caches === 'undefined') return;
