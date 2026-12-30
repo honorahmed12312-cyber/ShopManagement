@@ -92,9 +92,27 @@ export function ShopPwaControls({
 
     // Register Service Worker scoped ONLY to cache /shop offline shell & static assets
     if ('serviceWorker' in navigator) {
+      const isLocal =
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1';
       navigator.serviceWorker
-        .register('/sw.js', { scope: '/' })
+        .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+        .then((reg) => {
+          reg.update().catch(() => {});
+        })
         .catch(() => {});
+      if (isLocal && typeof caches !== 'undefined') {
+        caches
+          .keys()
+          .then((keys) =>
+            Promise.all(
+              keys
+                .filter((k) => k.startsWith('hisab-static-'))
+                .map((k) => caches.delete(k))
+            )
+          )
+          .catch(() => {});
+      }
     }
 
     // Detect standalone installed mode

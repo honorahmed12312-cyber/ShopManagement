@@ -1,6 +1,6 @@
 /* onlinekhataapp — Offline-First Service Worker (Shop Panel ONLY) */
-const STATIC_CACHE = 'hisab-static-v23';
-const SHOP_SHELL_CACHE = 'hisab-shop-shell-v23';
+const STATIC_CACHE = 'hisab-static-v24';
+const SHOP_SHELL_CACHE = 'hisab-shop-shell-v24';
 
 async function cacheStaticAssetsFromHtml(html) {
   if (!html) return;
@@ -140,13 +140,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 1. Static assets: Cache-First for immutable hashed /_next/static/ & icons (0ms instant load!)
-  // HTML stays Network-First below, so new deploys always fetch fresh JS/CSS hashes automatically.
+  // 1. Static assets: Cache-First in production for immutable hashed /_next/static/ & icons (0ms instant load!)
+  // On localhost/dev, Turbopack reuses chunk URLs across edits, so use Network-First to avoid stale JS hydration mismatch.
   if (isStaticAsset(pathname)) {
+    const isLocalDev =
+      url.hostname === 'localhost' ||
+      url.hostname === '127.0.0.1' ||
+      url.hostname.endsWith('.local');
     const isImmutableHashed =
-      pathname.startsWith('/_next/static/') ||
-      pathname.startsWith('/icons/') ||
-      /\.(?:woff2?|ttf|png|jpg|jpeg|webp|avif|svg|ico)$/i.test(pathname);
+      !isLocalDev &&
+      (pathname.startsWith('/_next/static/') ||
+        pathname.startsWith('/icons/') ||
+        /\.(?:woff2?|ttf|png|jpg|jpeg|webp|avif|svg|ico)$/i.test(pathname));
 
     if (isImmutableHashed) {
       event.respondWith(
