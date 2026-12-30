@@ -132,8 +132,6 @@ export function ShopRegisterClient({
   }, [initialData, todayIso]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
-  const [regPage, setRegPage] = useState(1);
-  const REG_PAGE_SIZE = 7;
 
   // Modals
   const [showAddItem, setShowAddItem] = useState(false);
@@ -375,29 +373,54 @@ export function ShopRegisterClient({
     return true;
   });
 
-  const regTotalPages = Math.max(1, Math.ceil(filteredRows.length / REG_PAGE_SIZE));
-  const regSafePage = Math.min(regPage, regTotalPages);
-  const regStartIdx = (regSafePage - 1) * REG_PAGE_SIZE;
-  const pagedRows = filteredRows.slice(regStartIdx, regStartIdx + REG_PAGE_SIZE);
-
-  useEffect(() => {
-    setRegPage(1);
-  }, [search, selectedDate]);
-
   const tableTotals = filteredRows.reduce(
-    (acc, r) => ({
-      totalCost: acc.totalCost + r.totalCost,
-      totalSelling: acc.totalSelling + r.totalSelling,
-      profit: acc.profit + r.profit,
-      stockProfit:
-        acc.stockProfit + Math.max(0, r.currentStock) * (r.sellingRate - r.purchaseRate),
-    }),
-    { totalCost: 0, totalSelling: 0, profit: 0, stockProfit: 0 }
+    (acc, r) => {
+      const stockCost = Math.max(0, r.currentStock) * r.purchaseRate;
+      const stockProf = Math.max(0, r.currentStock) * (r.sellingRate - r.purchaseRate);
+      const purchCost = Math.max(0, r.purchasedQty) * r.purchaseRate;
+      const purchProf = Math.max(0, r.purchasedQty) * (r.sellingRate - r.purchaseRate);
+      return {
+        totalCost: acc.totalCost + r.totalCost,
+        totalSelling: acc.totalSelling + r.totalSelling,
+        profit: acc.profit + r.profit,
+        stockProfit: acc.stockProfit + stockProf,
+        stockCost: acc.stockCost + stockCost,
+        purchaseCost: acc.purchaseCost + purchCost,
+        purchaseProfit: acc.purchaseProfit + purchProf,
+      };
+    },
+    {
+      totalCost: 0,
+      totalSelling: 0,
+      profit: 0,
+      stockProfit: 0,
+      stockCost: 0,
+      purchaseCost: 0,
+      purchaseProfit: 0,
+    }
   );
   const tableTotalMargin =
     tableTotals.totalSelling > 0
       ? (tableTotals.profit / tableTotals.totalSelling) * 100
-      : 0;
+      : tableTotals.purchaseCost > 0
+        ? (tableTotals.purchaseProfit / tableTotals.purchaseCost) * 100
+        : tableTotals.stockCost > 0
+          ? (tableTotals.stockProfit / tableTotals.stockCost) * 100
+          : 0;
+  const tableMarginSource =
+    tableTotals.totalSelling > 0
+      ? t.isUr
+        ? 'سیل مارجن'
+        : 'Sales margin'
+      : tableTotals.purchaseCost > 0
+        ? t.isUr
+          ? 'خریداری مارجن'
+          : 'Purchase margin'
+        : tableTotals.stockCost > 0
+          ? t.isUr
+            ? 'اسٹاک مارجن'
+            : 'Stock margin'
+          : '';
 
   // Donut Chart Calculations (no fake static ratio when stock is 0)
   const purchaseVal = Math.max(0, data.kpis.totalStockPurchaseValue);
@@ -716,14 +739,14 @@ export function ShopRegisterClient({
                     title={
                       isViewingToday
                         ? t.isUr
-                          ? 'آج خریدے گئے پروڈکٹس'
-                          : 'Products purchased today'
+                          ? 'کل پروڈکٹس'
+                          : 'Total Products'
                         : t.isUr
                           ? `${formatTableDate(selectedDate)} کو خریدے گئے پروڈکٹس`
                           : `Products purchased on ${formatTableDate(selectedDate)}`
                     }
                   >
-                    {purchasedCountForDate}
+                    {isViewingToday ? data.allProducts.length : purchasedCountForDate}
                   </span>
                 </div>
                 <div className="text-sm sm:text-[15px] xl:text-base font-extrabold text-slate-900 leading-tight mt-0.5 truncate">
@@ -916,7 +939,7 @@ export function ShopRegisterClient({
             />
           ) : (
           <div className="glass-card rounded-2xl overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="overflow-auto max-h-[420px]">
             <table dir={t.dir} className="w-full text-xs sm:text-[13px] border-collapse min-w-[680px]">
               <thead>
                 <tr className={`glass-panel-head text-white sticky top-0 z-10 ${t.isUr ? 'font-urdu' : ''}`}>
@@ -970,7 +993,7 @@ export function ShopRegisterClient({
                     </td>
                   </tr>
                 ) : (
-                  pagedRows.map((row, idx) => {
+                  filteredRows.map((row, idx) => {
                     const matchedProduct = data.allProducts.find(
                       (p) => p.id === row.productId
                     );
@@ -987,7 +1010,7 @@ export function ShopRegisterClient({
                         className={`cursor-pointer ${idx % 2 === 0 ? 'bg-white hover:bg-sky-50/60' : 'bg-[#F7FAFE] hover:bg-sky-50/60'}`}
                       >
                         <td className="py-1.5 px-2.5 text-center font-semibold text-slate-600 border-r border-slate-200">
-                          {regStartIdx + idx + 1}
+                          {idx + 1}
                         </td>
                         <td
                           className={`py-1.5 px-2.5 text-center border-r border-slate-200 whitespace-nowrap ${
@@ -1126,8 +1149,8 @@ export function ShopRegisterClient({
                 )}
               </tbody>
 
-              <tfoot>
-                <tr className="bg-[#E6EEF8]/85 border-t-2 border-[#0F4C81] font-bold text-slate-900">
+              <tfoot className="sticky bottom-0 z-10">
+                <tr className="bg-[#E6EEF8] border-t-2 border-[#0F4C81] font-bold text-slate-900">
                   <td colSpan={footerLeadingColSpan} className={`py-2 px-4 text-center text-sm ${t.isUr ? 'font-urdu' : ''}`}>
                     {t.totalRow}
                   </td>
@@ -1147,7 +1170,10 @@ export function ShopRegisterClient({
                     </td>
                   )}
                   {visibleCols.marginPct && (
-                    <td className="py-2 px-2.5 text-center bg-[#CEEFDB] text-[#0E6A34]">
+                    <td
+                      className="py-2 px-2.5 text-center bg-[#CEEFDB] text-[#0E6A34]"
+                      title={tableMarginSource || undefined}
+                    >
                       {tableTotalMargin.toFixed(2)}%
                     </td>
                   )}
@@ -1162,67 +1188,6 @@ export function ShopRegisterClient({
               </tfoot>
             </table>
             </div>
-
-            {/* Pagination Bar (7 products per page) */}
-            {!loading && filteredRows.length > REG_PAGE_SIZE && (
-              <div className="border-t border-slate-200 bg-slate-50/90 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 no-print">
-                <div className="text-[11.5px] font-bold text-slate-600">
-                  {t.isUr
-                    ? `${regStartIdx + 1}–${Math.min(regStartIdx + REG_PAGE_SIZE, filteredRows.length)} از ${filteredRows.length} پروڈکٹس (صفحہ ${regSafePage} / ${regTotalPages})`
-                    : `Showing ${regStartIdx + 1}–${Math.min(regStartIdx + REG_PAGE_SIZE, filteredRows.length)} of ${filteredRows.length} products • Page ${regSafePage} of ${regTotalPages}`}
-                </div>
-                <div className="inline-flex items-center gap-1" dir="ltr">
-                  <button
-                    type="button"
-                    disabled={regSafePage <= 1}
-                    onClick={() => setRegPage((p) => Math.max(1, p - 1))}
-                    className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition"
-                  >
-                    {t.isUr ? 'پچھلا' : 'Prev'}
-                  </button>
-                  {Array.from({ length: regTotalPages }, (_, i) => i + 1)
-                    .filter(
-                      (num) =>
-                        num === 1 ||
-                        num === regTotalPages ||
-                        Math.abs(num - regSafePage) <= 1
-                    )
-                    .reduce<Array<number | 'ellipsis'>>((acc, num, idx, arr) => {
-                      if (idx > 0 && num - arr[idx - 1] > 1) acc.push('ellipsis');
-                      acc.push(num);
-                      return acc;
-                    }, [])
-                    .map((item, idx) =>
-                      item === 'ellipsis' ? (
-                        <span key={`rel-${idx}`} className="px-1 text-xs font-bold text-slate-400">
-                          …
-                        </span>
-                      ) : (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => setRegPage(item)}
-                          className={`w-7 h-7 rounded-lg text-[11px] font-extrabold cursor-pointer transition border ${
-                            item === regSafePage
-                              ? 'bg-[#0F4C81] text-white border-[#0F4C81] shadow-xs'
-                              : 'bg-white text-slate-700 border-slate-300 hover:bg-sky-50'
-                          }`}
-                        >
-                          {item}
-                        </button>
-                      )
-                    )}
-                  <button
-                    type="button"
-                    disabled={regSafePage >= regTotalPages}
-                    onClick={() => setRegPage((p) => Math.min(regTotalPages, p + 1))}
-                    className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition"
-                  >
-                    {t.isUr ? 'اگلا' : 'Next'}
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
           )}
 
