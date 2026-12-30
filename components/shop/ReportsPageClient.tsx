@@ -553,7 +553,7 @@ export function ReportsPageClient({
                     <th className="px-3 py-3 text-right">{isUr ? 'منافع %' : 'Margin %'}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 bg-white">
+                <tbody className="bg-white">
                   {loading ? (
                     <tr>
                       <td colSpan={10} className="py-10 text-center text-slate-500">
@@ -569,7 +569,7 @@ export function ReportsPageClient({
                       </td>
                     </tr>
                   ) : (
-                    report.dailyRows.map((row) => {
+                    report.dailyRows.map((row, rowIdx) => {
                       const margin = row.sale > 0 ? (row.netProfit / row.sale) * 100 : 0;
                       const isOpen = Boolean(expandedDates[row.date]);
                       const d = row.details;
@@ -587,8 +587,12 @@ export function ReportsPageClient({
                         <Fragment key={row.date}>
                           <tr
                             onClick={() => toggleDateRow(row.date)}
-                            className={`cursor-pointer transition ${
-                              isOpen ? 'bg-sky-50/80' : 'hover:bg-sky-50/50'
+                            className={`cursor-pointer transition border-t-2 border-slate-400 ${
+                              isOpen
+                                ? 'bg-sky-100/95'
+                                : rowIdx % 2 === 0
+                                  ? 'bg-white hover:bg-sky-50'
+                                  : 'bg-slate-100/90 hover:bg-sky-50'
                             }`}
                           >
                             <td className="px-3 py-2.5 text-center">
@@ -653,10 +657,10 @@ export function ReportsPageClient({
                           </tr>
 
                           {isOpen && (
-                            <tr className="bg-slate-50/90">
-                              <td colSpan={10} className="px-4 py-3 border-t border-slate-200/80">
+                            <tr className="bg-slate-200/80">
+                              <td colSpan={10} className="px-4 py-3.5 border-t border-slate-400 border-b-2 border-b-slate-500">
                                 {!hasDetails ? (
-                                  <div className="text-xs text-slate-500 italic">
+                                  <div className="text-xs text-slate-600 font-medium italic">
                                     {isUr
                                       ? 'اس دن کی آئٹم تفصیل دستیاب نہیں (ایک دفعہ آن لائن کھول کر تازہ کریں)۔'
                                       : 'No itemized details cached for this date.'}
@@ -665,12 +669,12 @@ export function ReportsPageClient({
                                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-xs">
                                     {/* Sales Breakdown */}
                                     {d && d.sales.length > 0 && (
-                                      <div className="rounded-xl bg-white border border-emerald-200 overflow-hidden">
-                                        <div className="bg-emerald-50 px-3 py-1.5 font-extrabold text-emerald-900 flex items-center justify-between">
+                                      <div className="rounded-xl bg-white border-2 border-emerald-600 shadow-xs overflow-hidden">
+                                        <div className="bg-emerald-700 text-white px-3 py-1.5 font-extrabold flex items-center justify-between">
                                           <span>{isUr ? 'کیا فروخت ہوا (Sales)' : 'Items Sold'}</span>
-                                          <span>{d.sales.length}</span>
+                                          <span className="bg-white/20 px-1.5 py-0.5 rounded text-[10px]">{d.sales.length}</span>
                                         </div>
-                                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                                        <div className="divide-y divide-slate-300 max-h-48 overflow-y-auto">
                                           {d.sales.map((s, idx) => (
                                             <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
                                               <div className="min-w-0">
@@ -702,12 +706,12 @@ export function ReportsPageClient({
 
                                     {/* Purchases Breakdown */}
                                     {d && d.purchases.length > 0 && (
-                                      <div className="rounded-xl bg-white border border-sky-200 overflow-hidden">
-                                        <div className="bg-sky-50 px-3 py-1.5 font-extrabold text-sky-900 flex items-center justify-between">
+                                      <div className="rounded-xl bg-white border-2 border-sky-600 shadow-xs overflow-hidden">
+                                        <div className="bg-sky-700 text-white px-3 py-1.5 font-extrabold flex items-center justify-between">
                                           <span>{isUr ? 'کیا مال خریدا (Purchases)' : 'Stock Purchased'}</span>
-                                          <span>{d.purchases.length}</span>
+                                          <span className="bg-white/20 px-1.5 py-0.5 rounded text-[10px]">{d.purchases.length}</span>
                                         </div>
-                                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                                        <div className="divide-y divide-slate-300 max-h-48 overflow-y-auto">
                                           {d.purchases.map((p, idx) => (
                                             <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
                                               <div className="min-w-0">
@@ -729,12 +733,12 @@ export function ReportsPageClient({
 
                                     {/* Expenses Breakdown */}
                                     {d && d.expenses.length > 0 && (
-                                      <div className="rounded-xl bg-white border border-rose-200 overflow-hidden">
-                                        <div className="bg-rose-50 px-3 py-1.5 font-extrabold text-rose-900 flex items-center justify-between">
+                                      <div className="rounded-xl bg-white border-2 border-rose-600 shadow-xs overflow-hidden">
+                                        <div className="bg-rose-700 text-white px-3 py-1.5 font-extrabold flex items-center justify-between">
                                           <span>{isUr ? 'اخراجات کہاں ہوئے' : 'Expenses (Where Money Went)'}</span>
-                                          <span>{d.expenses.length}</span>
+                                          <span className="bg-white/20 px-1.5 py-0.5 rounded text-[10px]">{d.expenses.length}</span>
                                         </div>
-                                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                                        <div className="divide-y divide-slate-300 max-h-48 overflow-y-auto">
                                           {d.expenses.map((ex, idx) => (
                                             <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
                                               <span className="font-bold text-slate-800 truncate">{ex.title}</span>
@@ -749,12 +753,12 @@ export function ReportsPageClient({
 
                                     {/* Khata Payments Received */}
                                     {d && d.khataPayments.length > 0 && (
-                                      <div className="rounded-xl bg-white border border-blue-200 overflow-hidden">
-                                        <div className="bg-blue-50 px-3 py-1.5 font-extrabold text-blue-900 flex items-center justify-between">
+                                      <div className="rounded-xl bg-white border-2 border-blue-600 shadow-xs overflow-hidden">
+                                        <div className="bg-blue-700 text-white px-3 py-1.5 font-extrabold flex items-center justify-between">
                                           <span>{isUr ? 'کسٹمر کھاتہ وصولی' : 'Khata Payments Received'}</span>
-                                          <span>{d.khataPayments.length}</span>
+                                          <span className="bg-white/20 px-1.5 py-0.5 rounded text-[10px]">{d.khataPayments.length}</span>
                                         </div>
-                                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                                        <div className="divide-y divide-slate-300 max-h-48 overflow-y-auto">
                                           {d.khataPayments.map((kp, idx) => (
                                             <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
                                               <div className="min-w-0">
@@ -774,12 +778,12 @@ export function ReportsPageClient({
 
                                     {/* Vendor Payments & Purchases */}
                                     {d && d.vendorTxns.length > 0 && (
-                                      <div className="rounded-xl bg-white border border-indigo-200 overflow-hidden">
-                                        <div className="bg-indigo-50 px-3 py-1.5 font-extrabold text-indigo-900 flex items-center justify-between">
+                                      <div className="rounded-xl bg-white border-2 border-indigo-600 shadow-xs overflow-hidden">
+                                        <div className="bg-indigo-700 text-white px-3 py-1.5 font-extrabold flex items-center justify-between">
                                           <span>{isUr ? 'وینڈر / سپلائر حساب' : 'Vendor Payments & Credit'}</span>
-                                          <span>{d.vendorTxns.length}</span>
+                                          <span className="bg-white/20 px-1.5 py-0.5 rounded text-[10px]">{d.vendorTxns.length}</span>
                                         </div>
-                                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                                        <div className="divide-y divide-slate-300 max-h-48 overflow-y-auto">
                                           {d.vendorTxns.map((vt, idx) => (
                                             <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
                                               <div className="min-w-0">
@@ -815,12 +819,12 @@ export function ReportsPageClient({
                                     )}
                                     {/* Returned Items Breakdown */}
                                     {d && d.returns && d.returns.length > 0 && (
-                                      <div className="rounded-xl bg-white border border-orange-200 overflow-hidden">
-                                        <div className="bg-orange-50 px-3 py-1.5 font-extrabold text-orange-900 flex items-center justify-between">
+                                      <div className="rounded-xl bg-white border-2 border-orange-600 shadow-xs overflow-hidden">
+                                        <div className="bg-orange-600 text-white px-3 py-1.5 font-extrabold flex items-center justify-between">
                                           <span>{isUr ? 'واپس شدہ سامان (Returns)' : 'Items Returned'}</span>
-                                          <span>{d.returns.length}</span>
+                                          <span className="bg-white/20 px-1.5 py-0.5 rounded text-[10px]">{d.returns.length}</span>
                                         </div>
-                                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                                        <div className="divide-y divide-slate-300 max-h-48 overflow-y-auto">
                                           {d.returns.map((rt, idx) => (
                                             <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
                                               <div className="min-w-0">

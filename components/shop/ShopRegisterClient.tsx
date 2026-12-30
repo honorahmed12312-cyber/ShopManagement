@@ -739,14 +739,14 @@ export function ShopRegisterClient({
                     title={
                       isViewingToday
                         ? t.isUr
-                          ? 'کل پروڈکٹس'
-                          : 'Total Products'
+                          ? 'آج خریدے گئے پروڈکٹس'
+                          : 'Products purchased today'
                         : t.isUr
                           ? `${formatTableDate(selectedDate)} کو خریدے گئے پروڈکٹس`
                           : `Products purchased on ${formatTableDate(selectedDate)}`
                     }
                   >
-                    {isViewingToday ? data.allProducts.length : purchasedCountForDate}
+                    {purchasedCountForDate}
                   </span>
                 </div>
                 <div className="text-sm sm:text-[15px] xl:text-base font-extrabold text-slate-900 leading-tight mt-0.5 truncate">
@@ -846,20 +846,32 @@ export function ShopRegisterClient({
 
           {/* 3. SEARCH (SELECT DROPDOWN) & ACTION TOOLBAR */}
           <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-            <ProductSearchSelect
-              shopId={tenantId}
-              currency={currency}
-              lang={lang}
-              value={search}
-              localProducts={data.allProducts}
-              inputRef={searchInputRef}
-              onChange={setSearch}
-              onSelectProduct={handleSelectSearchProduct}
-              onEscapeClear={() => {
-                setSearch('');
-                setCartItems([]);
-              }}
-            />
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+              <ProductSearchSelect
+                shopId={tenantId}
+                currency={currency}
+                lang={lang}
+                value={search}
+                localProducts={data.allProducts}
+                inputRef={searchInputRef}
+                onChange={setSearch}
+                onSelectProduct={handleSelectSearchProduct}
+                onEscapeClear={() => {
+                  setSearch('');
+                  setCartItems([]);
+                }}
+              />
+              <div
+                className={`inline-flex items-center gap-1.5 rounded-xl bg-white/95 border border-slate-300/90 px-3 py-2 text-xs font-bold text-slate-700 shadow-xs shrink-0 whitespace-nowrap ${t.isUr ? 'font-urdu' : ''}`}
+                title={t.isUr ? 'کل پروڈکٹس' : 'Total Products'}
+              >
+                <Package className="w-3.5 h-3.5 text-[#0F4C81] shrink-0" />
+                <span>{t.isUr ? 'کل پروڈکٹس:' : 'Total Products:'}</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-[#0F4C81]/10 text-[#0F4C81] font-extrabold">
+                  {data.allProducts.length}
+                </span>
+              </div>
+            </div>
 
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button

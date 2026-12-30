@@ -597,8 +597,8 @@ export function HistoryClient({
                     onChange={(e) => setSearchQ(e.target.value)}
                     placeholder={
                       isUr
-                        ? 'ٹرانزیکشن ID (TXN-...)، پروڈکٹ، کسٹمر یا نوٹ تلاش کریں...'
-                        : 'Search by Transaction ID (TXN-...), item, customer, vendor or note...'
+                        ? 'بل نمبر (BILL-4821)، پروڈکٹ، کسٹمر یا نوٹ تلاش کریں...'
+                        : 'Search by Bill ID (BILL-4821), item, customer, vendor or note...'
                     }
                     className={`w-full pl-9 pr-9 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#0f62fe]/30 ${
                       isUr ? 'font-urdu' : ''

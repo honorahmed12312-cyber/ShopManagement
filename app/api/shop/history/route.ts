@@ -138,9 +138,10 @@ export async function GET(request: NextRequest) {
       amount: amt,
     };
 
-    const existing = groupedSales.get(txnId);
+    const groupKey = `${dateIso}:${txnId}`;
+    const existing = groupedSales.get(groupKey);
     if (!existing) {
-      groupedSales.set(txnId, {
+      groupedSales.set(groupKey, {
         txnId,
         isCredit: s.isCredit,
         entryDate: dateIso,

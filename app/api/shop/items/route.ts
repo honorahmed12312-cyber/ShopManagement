@@ -32,17 +32,31 @@ export async function POST(request: NextRequest) {
     const purchaseQty = Number(body?.purchaseQty ?? 0);
     const soldQty = Number(body?.soldQty ?? 0);
     const openingStock = Number(body?.openingStock ?? 0);
+    const lowStockAlertRaw = body?.lowStockAlert;
     const lowStockAlert =
-      body?.lowStockAlert !== undefined && body?.lowStockAlert !== '' && body?.lowStockAlert !== null
-        ? Number(body.lowStockAlert)
+      lowStockAlertRaw !== undefined && lowStockAlertRaw !== '' && lowStockAlertRaw !== null
+        ? Number(lowStockAlertRaw)
         : null;
     const entryDate = parseEntryDate(body?.date);
     const reqId = sanitizeReqId(body?.clientRequestId);
     const reqTag = reqId ? `[${reqId}]` : null;
 
-    if (!nameEn || purchaseRate < 0 || sellingRate < 0 || purchaseQty < 0 || soldQty < 0) {
+    if (
+      !nameEn ||
+      !Number.isFinite(purchaseRate) ||
+      purchaseRate <= 0 ||
+      !Number.isFinite(sellingRate) ||
+      sellingRate <= 0 ||
+      !Number.isFinite(purchaseQty) ||
+      purchaseQty <= 0 ||
+      !Number.isFinite(soldQty) ||
+      soldQty < 0 ||
+      lowStockAlert === null ||
+      !Number.isFinite(lowStockAlert) ||
+      lowStockAlert < 0
+    ) {
       return NextResponse.json(
-        { error: 'Please provide valid product name, rates, and quantities.' },
+        { error: 'Please provide valid product name, rates, quantities, and low stock alert limit.' },
         { status: 400 }
       );
     }

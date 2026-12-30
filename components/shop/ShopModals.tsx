@@ -125,6 +125,33 @@ export function AddItemModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (submittingRef.current || locked) return;
+
+    const normalizedName = nameEn.trim();
+    const pRateNum = Number(purchaseRate);
+    const sRateNum = Number(sellingRate);
+    const qtyNum = Number(purchaseQty);
+    const lowStockAlertNum = Number(lowStockAlert);
+
+    if (
+      !normalizedName ||
+      !Number.isFinite(pRateNum) ||
+      pRateNum <= 0 ||
+      !Number.isFinite(sRateNum) ||
+      sRateNum <= 0 ||
+      !Number.isFinite(qtyNum) ||
+      qtyNum <= 0 ||
+      lowStockAlert === '' ||
+      !Number.isFinite(lowStockAlertNum) ||
+      lowStockAlertNum < 0
+    ) {
+      setError(
+        lang === 'ur'
+          ? 'تمام لازمی معلومات درج کریں: نام، خریداری ریٹ، فروخت ریٹ، خریدی گئی مقدار اور کم اسٹاک الرٹ کی حد۔'
+          : 'Please complete all required fields: product name, purchase rate, selling rate, purchased quantity, and low stock alert limit.'
+      );
+      return;
+    }
+
     submittingRef.current = true;
     // Immediately disable native DOM button before React even finishes re-rendering
     if (submitBtnRef.current) {
@@ -141,7 +168,7 @@ export function AddItemModal({
         body: JSON.stringify({
           tenantId: shopId,
           clientRequestId: clientRequestIdRef.current,
-          nameEn,
+          nameEn: normalizedName,
           nameUr: nameUr || null,
           unit,
           purchaseRate: Number(purchaseRate || 0),
@@ -149,7 +176,7 @@ export function AddItemModal({
           purchaseQty: Number(purchaseQty || 0),
           soldQty: 0,
           openingStock: 0,
-          lowStockAlert: lowStockAlert === '' ? null : Number(lowStockAlert),
+          lowStockAlert: Number(lowStockAlert),
           date: entryDate || date,
         }),
       });
@@ -250,6 +277,7 @@ export function AddItemModal({
               <input
                 type="text"
                 required
+                aria-required="true"
                 value={nameEn}
                 onChange={(e) => setNameEn(e.target.value)}
                 placeholder={preset.productEnPlaceholder}
@@ -323,9 +351,10 @@ export function AddItemModal({
               </label>
               <input
                 type="number"
-                min="0"
+                min="0.01"
                 step="any"
                 required
+                aria-required="true"
                 value={purchaseRate}
                 onChange={(e) => setPurchaseRate(e.target.value)}
                 placeholder={preset.purchaseRatePlaceholder}
@@ -338,9 +367,10 @@ export function AddItemModal({
               </label>
               <input
                 type="number"
-                min="0"
+                min="0.01"
                 step="any"
                 required
+                aria-required="true"
                 value={sellingRate}
                 onChange={(e) => setSellingRate(e.target.value)}
                 placeholder={preset.sellingRatePlaceholder}
@@ -353,9 +383,10 @@ export function AddItemModal({
               </label>
               <input
                 type="number"
-                min="0"
+                min="0.01"
                 step="any"
                 required
+                aria-required="true"
                 value={purchaseQty}
                 onChange={(e) => setPurchaseQty(e.target.value)}
                 placeholder={preset.qtyPlaceholder}
@@ -366,18 +397,20 @@ export function AddItemModal({
 
           <div className="pt-1">
             <label className={`block text-xs font-semibold text-slate-500 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
-              {t.isUr ? 'کم اسٹاک الرٹ کی حد (اختیاری)' : 'Low Stock Alert Limit (Optional)'}
+              {t.isUr ? 'کم اسٹاک الرٹ کی حد *' : 'Low Stock Alert Limit *'}
             </label>
             <input
               type="number"
               min="0"
               step="any"
+              required
+              aria-required="true"
               value={lowStockAlert}
               onChange={(e) => setLowStockAlert(e.target.value)}
               placeholder={
                 t.isUr
                   ? `مثال: ${preset.lowStockPlaceholder}`
-                  : `e.g. ${preset.lowStockPlaceholder} (Default)`
+                  : `e.g. ${preset.lowStockPlaceholder}`
               }
               className="w-full sm:w-56 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm"
             />
