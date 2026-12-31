@@ -112,6 +112,43 @@ function formatDateTime(iso: string): string {
   }
 }
 
+/**
+ * Formats the accounting date (`entryDate`, e.g. 2026-12-02) so backdated
+ * sales/expenses ALWAYS show their real date on both the list and printed receipt!
+ * Only appends time when `timestamp` falls on the same PKT calendar day.
+ */
+function formatEntryDateTime(entryDate: string, timestamp: string): string {
+  if (!entryDate || !/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) {
+    return formatDateTime(timestamp);
+  }
+  try {
+    const dt = new Date(`${entryDate}T00:00:00Z`);
+    const dateLabel = dt.toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).replace(/ /g, '-');
+
+    const ts = new Date(timestamp);
+    if (!Number.isNaN(ts.getTime())) {
+      const pkt = new Date(ts.getTime() + 5 * 60 * 60 * 1000);
+      const tsIso = `${pkt.getUTCFullYear()}-${String(pkt.getUTCMonth() + 1).padStart(2, '0')}-${String(pkt.getUTCDate()).padStart(2, '0')}`;
+      if (tsIso === entryDate) {
+        const timeLabel = ts.toLocaleTimeString('en-PK', {
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: 'Asia/Karachi',
+        });
+        return `${dateLabel}, ${timeLabel}`;
+      }
+    }
+    return dateLabel;
+  } catch {
+    return entryDate;
+  }
+}
+
 export function HistoryClient({
   shop,
   todayIso,
@@ -427,7 +464,7 @@ export function HistoryClient({
       shopSubtitle: shop.subtitle,
       currency,
       typeLabel: meta.label,
-      dateTimeLabel: formatDateTime(entry.timestamp),
+      dateTimeLabel: formatEntryDateTime(entry.entryDate, entry.timestamp),
       partyLabel: entry.partyLabel,
       referenceNo: entry.referenceNo,
       note: entry.note,
@@ -773,7 +810,7 @@ export function HistoryClient({
                                   )}
                                 </button>
                                 <span className="text-[11px] text-slate-500 font-medium">
-                                  {formatDateTime(entry.timestamp)}
+                                  {formatEntryDateTime(entry.entryDate, entry.timestamp)}
                                 </span>
                               </div>
 
