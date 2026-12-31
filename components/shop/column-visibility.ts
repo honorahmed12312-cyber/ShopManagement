@@ -92,3 +92,43 @@ export function saveShowKhataTab(shopId: string, show: boolean): void {
     // ignore quota errors
   }
 }
+
+export function loadShowProfits(shopId: string): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const raw = window.localStorage.getItem(`shop_show_profits_${shopId}`);
+    if (raw === null) return true;
+    return raw !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function saveShowProfits(shopId: string, show: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(`shop_show_profits_${shopId}`, String(show));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export function loadShowTodayProfit(shopId: string): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const raw = window.localStorage.getItem(`shop_show_today_profit_${shopId}`);
+    if (raw === null) return true;
+    return raw !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function saveShowTodayProfit(shopId: string, show: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(`shop_show_today_profit_${shopId}`, String(show));
+  } catch {
+    // ignore quota errors
+  }
+}

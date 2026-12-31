@@ -16,6 +16,7 @@ import {
   Package,
   Banknote,
   BookText,
+  Lock,
 } from 'lucide-react';
 import type { ProductItem, RegisterResponse, ReportResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
@@ -27,15 +28,13 @@ import {
   DEFAULT_VISIBLE_COLUMNS,
   TABLE_COLUMN_DEFINITIONS,
   saveShowKhataTab,
+  saveShowProfits,
+  saveShowTodayProfit,
   saveVisibleColumns,
   type VisibleColumns,
 } from './column-visibility';
 import type { CustomerReceiptData } from './ThermalReceipt';
-import {
-  SHOP_CATEGORY_PRESETS,
-  getShopCategoryPreset,
-  isPresetCategory,
-} from '@/lib/shop-category-presets';
+import { getShopCategoryPreset } from '@/lib/shop-category-presets';
 
 function ModalShell({
   title,
@@ -2447,6 +2446,106 @@ export function ConfirmDeleteModal({
   );
 }
 
+export function SettingsPinModal({
+  lang = 'en',
+  onUnlock,
+  onClose,
+}: {
+  lang?: Lang;
+  onUnlock: () => void;
+  onClose: () => void;
+}) {
+  const isUr = lang === 'ur';
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState('');
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => inputRef.current?.focus(), 40);
+    return () => clearTimeout(timer);
+  }, []);
+
+  function verify(value: string) {
+    if (value === '0000') {
+      setError('');
+      onUnlock();
+      return;
+    }
+    setError(
+      isUr ? 'غلط پن کوڈ! دوبارہ کوشش کریں۔' : 'Wrong PIN! Please try again.'
+    );
+    setPin('');
+    setTimeout(() => inputRef.current?.focus(), 0);
+  }
+
+  return (
+    <ModalShell
+      title={isUr ? 'سیٹنگز لاک' : 'Settings Locked'}
+      subtitle={
+        isUr ? 'سیٹنگز کھولنے کے لیے 4 ہندسوں کا پن درج کریں' : 'Enter 4-digit PIN to open Settings'
+      }
+      onClose={onClose}
+      maxWidth="max-w-xs"
+      compact
+    >
+      <form
+        dir={isUr ? 'rtl' : 'ltr'}
+        onSubmit={(e) => {
+          e.preventDefault();
+          verify(pin);
+        }}
+        className="space-y-4 text-center"
+      >
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-[#0F4C81]/10 text-[#0F4C81] border border-[#0F4C81]/20 flex items-center justify-center">
+          <Lock className="w-6 h-6" />
+        </div>
+
+        <div className="space-y-1.5">
+          <input
+            ref={inputRef}
+            type="password"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={4}
+            autoComplete="off"
+            value={pin}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+              setPin(digits);
+              if (error) setError('');
+              if (digits.length === 4) {
+                verify(digits);
+              }
+            }}
+            placeholder="••••"
+            className="w-40 mx-auto block px-4 py-2.5 rounded-xl border-2 border-slate-300 bg-white text-center text-2xl font-black tracking-[0.55em] text-[#0b233a] focus:outline-none focus:border-[#0F4C81]"
+          />
+          {error && (
+            <p className="text-xs font-bold text-rose-600">{error}</p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className={`py-2 px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 cursor-pointer transition ${isUr ? 'font-urdu' : ''}`}
+          >
+            {isUr ? 'منسوخ' : 'Cancel'}
+          </button>
+          <button
+            type="submit"
+            disabled={pin.length < 4}
+            className={`py-2 px-3 rounded-xl bg-[#0F4C81] hover:bg-[#0B3A63] text-white text-sm font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition ${isUr ? 'font-urdu' : ''}`}
+          >
+            {isUr ? 'کھولیں' : 'Unlock'}
+          </button>
+        </div>
+      </form>
+    </ModalShell>
+  );
+}
+
 export function ShopSettingsModal({
   shop,
   supportQuery,
@@ -2455,6 +2554,10 @@ export function ShopSettingsModal({
   onColumnsChange,
   showKhataTab = true,
   onShowKhataTabChange,
+  showProfits = true,
+  onShowProfitsChange,
+  showTodayProfit = true,
+  onShowTodayProfitChange,
   onClose,
   onSaved,
 }: {
@@ -2465,36 +2568,44 @@ export function ShopSettingsModal({
   onColumnsChange?: (next: VisibleColumns) => void;
   showKhataTab?: boolean;
   onShowKhataTabChange?: (next: boolean) => void;
+  showProfits?: boolean;
+  onShowProfitsChange?: (next: boolean) => void;
+  showTodayProfit?: boolean;
+  onShowTodayProfitChange?: (next: boolean) => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const t = useShopText(lang);
-  const [subtitle, setSubtitle] = useState(shop.subtitle);
-  const initialCat = shop.category || 'General Store';
-  const [category, setCategory] = useState(
-    isPresetCategory(initialCat) ? initialCat : 'Other'
-  );
-  const [customCategory, setCustomCategory] = useState(
-    isPresetCategory(initialCat) ? '' : initialCat
-  );
-  const [lowStockThreshold, setLowStockThreshold] = useState(String(shop.lowStockThreshold));
-  const [printFormat, setPrintFormat] = useState<'THERMAL_80' | 'THERMAL_58'>(
-    shop.printFormat === 'THERMAL_58' ? 'THERMAL_58' : 'THERMAL_80'
-  );
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  async function handleSave(e: React.FormEvent) {
+  async function handleSavePassword(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     setMsg('');
+
+    if (!currentPassword || !newPassword) {
+      setError(
+        t.isUr
+          ? 'براہ کرم موجودہ اور نیا دونوں پاس ورڈ درج کریں۔'
+          : 'Please enter both current password and new password.'
+      );
+      return;
+    }
+    if (newPassword.length < 6) {
+      setError(
+        t.isUr
+          ? 'نیا پاس ورڈ کم از کم 6 حروف کا ہونا چاہیے۔'
+          : 'New password must be at least 6 characters.'
+      );
+      return;
+    }
+
     setSaving(true);
     try {
-      const resolvedCategory =
-        category === 'Other' ? customCategory.trim() || 'Other' : category;
       const res = await shopFetch(
         shop.id,
         `/api/shop/settings${supportQuery}`,
@@ -2503,20 +2614,17 @@ export function ShopSettingsModal({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             tenantId: shop.id,
-            subtitle,
-            category: resolvedCategory,
-            printFormat,
-            lowStockThreshold: Number(lowStockThreshold),
-            ...(currentPassword && newPassword ? { currentPassword, newPassword } : {}),
+            currentPassword,
+            newPassword,
           }),
         }
       );
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Failed to save settings');
+        setError(data.error || 'Failed to update password.');
         return;
       }
-      setMsg('Settings updated!');
+      setMsg(t.isUr ? 'پاس ورڈ کامیابی سے تبدیل ہو گیا!' : 'Password updated successfully!');
       setCurrentPassword('');
       setNewPassword('');
       onSaved();
@@ -2526,95 +2634,31 @@ export function ShopSettingsModal({
   }
 
   return (
-    <ModalShell title={t.settingsTitle} onClose={onClose}>
-      <form onSubmit={handleSave} className="space-y-4">
-        {error && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-3 py-2 rounded-lg">
-            {error}
-          </div>
-        )}
-        {msg && (
-          <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm px-3 py-2 rounded-lg">
-            {msg}
-          </div>
-        )}
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
-            {t.isUr ? 'دکان کی قسم (پلیس ہولڈر اس کے مطابق بدلیں گے)' : 'Shop Type (Adapts all form examples)'}
-          </label>
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-          >
-            {SHOP_CATEGORY_PRESETS.map((p) => (
-              <option key={p.value} value={p.value}>
-                {t.isUr ? p.labelUr : p.labelEn}
-              </option>
-            ))}
-          </select>
-        </div>
-        {category === 'Other' && (
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              {t.isUr ? 'کسٹم کاروبار کی قسم' : 'Custom Shop Type'}
-            </label>
-            <input
-              type="text"
-              value={customCategory}
-              onChange={(e) => setCustomCategory(e.target.value)}
-              placeholder="e.g. Furniture / Optical / Salon"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
-          </div>
-        )}
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
-            Register Subtitle
-          </label>
-          <input
-            type="text"
-            value={subtitle}
-            onChange={(e) => setSubtitle(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
-            Default Low Stock Alert Threshold
-          </label>
-          <input
-            type="number"
-            min="0"
-            value={lowStockThreshold}
-            onChange={(e) => setLowStockThreshold(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
-            {t.isUr ? 'تھرمل پرنٹر پیپر سائز' : 'Thermal Printer Paper Width'}
-          </label>
-          <select
-            value={printFormat}
-            onChange={(e) =>
-              setPrintFormat(e.target.value === 'THERMAL_58' ? 'THERMAL_58' : 'THERMAL_80')
-            }
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white font-semibold"
-          >
-            <option value="THERMAL_80">80mm Thermal Receipt (Standard)</option>
-            <option value="THERMAL_58">58mm Thermal Receipt (Mini)</option>
-          </select>
-        </div>
-
-        {/* Table Column Visibility Radio Controls */}
+    <ModalShell
+      title={t.settingsTitle}
+      subtitle={
+        t.isUr
+          ? `${shop.name} • تمام ڈسپلے سیٹنگز فوری محفوظ ہو جاتی ہیں`
+          : `${shop.name} • Display toggles save automatically`
+      }
+      onClose={onClose}
+      maxWidth="max-w-2xl"
+    >
+      <div dir={t.dir} className="space-y-4">
+        {/* SECTION 1: Table Columns (Show / Hide) */}
         {visibleCols && onColumnsChange && (
-          <div className="border-t border-slate-200 pt-3 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className={`text-xs font-bold uppercase text-slate-600 ${t.isUr ? 'font-urdu normal-case' : ''}`}>
-                {t.isUr ? 'ٹیبل کالمز (دکھائیں / چھپائیں)' : 'Table Columns (Show / Hide)'}
-              </span>
+          <section className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <div>
+                <h3 className={`text-sm font-extrabold text-[#0b233a] ${t.isUr ? 'font-urdu text-base' : ''}`}>
+                  {t.isUr ? '1. ٹیبل کالمز (دکھائیں / چھپائیں)' : '1. Register Table Columns'}
+                </h3>
+                <p className={`text-[11px] text-slate-500 ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.isUr
+                    ? 'چنیں کہ مین ٹیبل میں کون سے کالم نظر آئیں'
+                    : 'Choose which columns appear in the main register table'}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -2622,23 +2666,28 @@ export function ShopSettingsModal({
                   saveVisibleColumns(shop.id, allOn);
                   onColumnsChange(allOn);
                 }}
-                className="text-[11px] font-bold text-[#0F4C81] hover:underline cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-[11px] font-bold text-[#0F4C81] cursor-pointer transition"
               >
                 {t.isUr ? 'سب دکھائیں' : 'Show All'}
               </button>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {TABLE_COLUMN_DEFINITIONS.map((col) => {
                 const shown = visibleCols[col.key];
                 return (
                   <div
                     key={col.key}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50/70 text-xs"
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs transition ${
+                      shown
+                        ? 'border-emerald-200/80 bg-emerald-50/40'
+                        : 'border-slate-200 bg-slate-50/70'
+                    }`}
                   >
                     <span className={`font-bold text-slate-800 truncate ${t.isUr ? 'font-urdu' : ''}`}>
                       {t.isUr ? col.labelUr : col.labelEn}
                     </span>
-                    <div className="inline-flex items-center gap-2 shrink-0 text-[11px] font-semibold">
+                    <div className="inline-flex items-center gap-3 shrink-0 text-[11px] font-semibold">
                       <label className="inline-flex items-center gap-1 cursor-pointer text-emerald-700">
                         <input
                           type="radio"
@@ -2672,24 +2721,138 @@ export function ShopSettingsModal({
                 );
               })}
             </div>
-          </div>
+          </section>
         )}
 
-        {/* Record Sale & Cart — Khata / Udhaar Tab Show / Hide */}
-        {onShowKhataTabChange && (
-          <div className="border-t border-slate-200 pt-3 space-y-2">
-            <span className={`block text-xs font-bold uppercase text-slate-600 ${t.isUr ? 'font-urdu normal-case' : ''}`}>
-              {t.isUr ? 'ریکارڈ سیل اور کارٹ آپشنز' : 'Record Sale & Cart Options'}
-            </span>
-            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-amber-200 bg-amber-50/70 text-xs">
-              <div className="min-w-0">
-                <div className={`font-bold text-slate-800 ${t.isUr ? 'font-urdu' : ''}`}>
-                  {t.isUr ? 'کھاتہ / ادھار ٹیب (Record Sale)' : 'Khata / Udhaar Tab'}
+        {/* SECTION 2: Profit Display Options */}
+        {(onShowProfitsChange || onShowTodayProfitChange) && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3">
+            <div className="border-b border-slate-100 pb-2.5">
+              <h3 className={`text-sm font-extrabold text-[#0b233a] ${t.isUr ? 'font-urdu text-base' : ''}`}>
+                {t.isUr ? '2. منافع اور KPI ڈسپلے' : '2. Profit & KPI Visibility'}
+              </h3>
+              <p className={`text-[11px] text-slate-500 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr
+                  ? 'اسٹاف یا کاؤنٹر اسکرین کے لیے منافع دکھائیں یا چھپائیں'
+                  : 'Control which profit figures are visible on the dashboard'}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              {onShowProfitsChange && (
+                <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/55 text-xs">
+                  <div className="min-w-0">
+                    <div className={`font-bold text-slate-900 ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr
+                        ? 'مجموعی منافع (Gross) اور کل منافع (Total Profit)'
+                        : 'Gross Profit & Total Stock Profit'}
+                    </div>
+                    <div className={`text-[11px] text-slate-600 mt-0.5 ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr
+                        ? 'چھپانے پر Net Profit = Total Sales − Other Expenses دکھے گا'
+                        : 'When hidden, Net Profit = Total Sales Amount − Other Expenses'}
+                    </div>
+                  </div>
+                  <div className="inline-flex items-center gap-3 shrink-0 text-[11px] font-semibold">
+                    <label className="inline-flex items-center gap-1 cursor-pointer text-emerald-700">
+                      <input
+                        type="radio"
+                        name="profits-vis"
+                        checked={showProfits}
+                        onChange={() => {
+                          saveShowProfits(shop.id, true);
+                          onShowProfitsChange(true);
+                        }}
+                        className="accent-emerald-600 cursor-pointer"
+                      />
+                      <span>{t.isUr ? 'ہاں' : 'Show'}</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1 cursor-pointer text-rose-600">
+                      <input
+                        type="radio"
+                        name="profits-vis"
+                        checked={!showProfits}
+                        onChange={() => {
+                          saveShowProfits(shop.id, false);
+                          onShowProfitsChange(false);
+                        }}
+                        className="accent-rose-600 cursor-pointer"
+                      />
+                      <span>{t.isUr ? 'نہیں' : 'Hide'}</span>
+                    </label>
+                  </div>
                 </div>
-                <div className={`text-[10.5px] text-slate-500 ${t.isUr ? 'font-urdu' : ''}`}>
+              )}
+
+              {onShowTodayProfitChange && (
+                <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-sky-200 bg-sky-50/55 text-xs">
+                  <div className="min-w-0">
+                    <div className={`font-bold text-slate-900 ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr ? 'آج کا منافع باکس (Today Profit)' : 'Today Profit KPI Card'}
+                    </div>
+                    <div className={`text-[11px] text-slate-600 mt-0.5 ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr
+                        ? 'اوپر KPI بار میں Today Profit کارڈ دکھائیں یا چھپائیں'
+                        : 'Show or hide the Today Profit card at the top bar'}
+                    </div>
+                  </div>
+                  <div className="inline-flex items-center gap-3 shrink-0 text-[11px] font-semibold">
+                    <label className="inline-flex items-center gap-1 cursor-pointer text-emerald-700">
+                      <input
+                        type="radio"
+                        name="today-profit-vis"
+                        checked={showTodayProfit}
+                        onChange={() => {
+                          saveShowTodayProfit(shop.id, true);
+                          onShowTodayProfitChange(true);
+                        }}
+                        className="accent-emerald-600 cursor-pointer"
+                      />
+                      <span>{t.isUr ? 'ہاں' : 'Show'}</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1 cursor-pointer text-rose-600">
+                      <input
+                        type="radio"
+                        name="today-profit-vis"
+                        checked={!showTodayProfit}
+                        onChange={() => {
+                          saveShowTodayProfit(shop.id, false);
+                          onShowTodayProfitChange(false);
+                        }}
+                        className="accent-rose-600 cursor-pointer"
+                      />
+                      <span>{t.isUr ? 'نہیں' : 'Hide'}</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* SECTION 3: Cart & Sale Options */}
+        {onShowKhataTabChange && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3">
+            <div className="border-b border-slate-100 pb-2.5">
+              <h3 className={`text-sm font-extrabold text-[#0b233a] ${t.isUr ? 'font-urdu text-base' : ''}`}>
+                {t.isUr ? '3. کارٹ اور سیل آپشنز' : '3. Cart & Sale Options'}
+              </h3>
+              <p className={`text-[11px] text-slate-500 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr
+                  ? 'بلنگ کارٹ اور ریکارڈ سیل میں ادھار آپشن کنٹرول کریں'
+                  : 'Manage payment options available during checkout'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-amber-200 bg-amber-50/55 text-xs">
+              <div className="min-w-0">
+                <div className={`font-bold text-slate-900 ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.isUr ? 'کھاتہ / ادھار بٹن (Khata / Udhaar)' : 'Khata / Udhaar Tab'}
+                </div>
+                <div className={`text-[11px] text-slate-600 mt-0.5 ${t.isUr ? 'font-urdu' : ''}`}>
                   {t.isUr
-                    ? 'Record Sale ماڈل اور کسٹمر کارٹ میں کھاتہ/ادھار آپشن'
-                    : 'Show or hide Udhaar tab in Record Sale modal & Cart'}
+                    ? 'کسٹمر کارٹ اور Record Sale ماڈل میں ادھار ٹیب دکھائیں یا چھپائیں'
+                    : 'Show or hide the Udhaar option in Cart & Record Sale modal'}
                 </div>
               </div>
               <div className="inline-flex items-center gap-3 shrink-0 text-[11px] font-semibold">
@@ -2721,47 +2884,90 @@ export function ShopSettingsModal({
                 </label>
               </div>
             </div>
-          </div>
+          </section>
         )}
 
-        <div className="border-t border-slate-200 pt-3 space-y-2.5">
-          <div className="text-xs font-bold uppercase text-slate-500 flex items-center gap-1.5">
-            <SettingsIcon className="w-3.5 h-3.5" />
-            <span>Change Password (Optional)</span>
+        {/* SECTION 4: Account Security (Change Password) */}
+        <form
+          onSubmit={handleSavePassword}
+          className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3"
+        >
+          <div className="border-b border-slate-100 pb-2.5">
+            <h3 className={`text-sm font-extrabold text-[#0b233a] flex items-center gap-1.5 ${t.isUr ? 'font-urdu text-base' : ''}`}>
+              <SettingsIcon className="w-4 h-4 text-[#0F4C81]" />
+              <span>
+                {t.isUr ? '4. اکاؤنٹ پاس ورڈ تبدیل کریں (اختیاری)' : '4. Account Security (Change Password)'}
+              </span>
+            </h3>
+            <p className={`text-[11px] text-slate-500 ${t.isUr ? 'font-urdu' : ''}`}>
+              {t.isUr
+                ? 'صرف پاس ورڈ بدلنا ہو تو نیچے بھر کر محفوظ کریں'
+                : 'Leave blank if you only changed display toggles above'}
+            </p>
           </div>
-          <input
-            type="password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            placeholder="Current Password"
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-          />
-          <input
-            type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="New Password (min 6 chars)"
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-          />
-        </div>
 
-        <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 cursor-pointer"
-          >
-            Close
-          </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-5 py-2 rounded-lg bg-[#0F4C81] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
-          >
-            {saving ? 'Saving...' : 'Save Settings'}
-          </button>
-        </div>
-      </form>
+          {error && (
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs px-3 py-2 rounded-lg font-semibold">
+              {error}
+            </div>
+          )}
+          {msg && (
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs px-3 py-2 rounded-lg font-semibold">
+              {msg}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className={`block text-[11px] font-bold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr ? 'موجودہ پاس ورڈ' : 'Current Password'}
+              </label>
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder={t.isUr ? 'موجودہ پاس ورڈ لکھیں' : 'Enter current password'}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50/50 text-sm focus:outline-none focus:bg-white focus:border-[#0F4C81]"
+              />
+            </div>
+            <div>
+              <label className={`block text-[11px] font-bold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr ? 'نیا پاس ورڈ (کم از کم 6 حروف)' : 'New Password (min 6 chars)'}
+              </label>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder={t.isUr ? 'نیا پاس ورڈ لکھیں' : 'Enter new password'}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50/50 text-sm focus:outline-none focus:bg-white focus:border-[#0F4C81]"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className={`px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-sm font-semibold text-slate-700 cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+            >
+              {t.isUr ? 'بند کریں' : 'Close'}
+            </button>
+            <button
+              type="submit"
+              disabled={saving || (!currentPassword && !newPassword)}
+              className={`px-5 py-2 rounded-xl bg-[#0F4C81] hover:bg-[#0B3A63] text-white text-sm font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition ${t.isUr ? 'font-urdu' : ''}`}
+            >
+              {saving
+                ? t.isUr
+                  ? 'محفوظ ہو رہا ہے...'
+                  : 'Updating...'
+                : t.isUr
+                  ? 'پاس ورڈ تبدیل کریں'
+                  : 'Update Password'}
+            </button>
+          </div>
+        </form>
+      </div>
     </ModalShell>
   );
 }

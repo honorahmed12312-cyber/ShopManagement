@@ -51,6 +51,8 @@ import {
 import {
   DEFAULT_VISIBLE_COLUMNS,
   loadShowKhataTab,
+  loadShowProfits,
+  loadShowTodayProfit,
   loadVisibleColumns,
   type VisibleColumns,
 } from './column-visibility';
@@ -69,6 +71,7 @@ import {
   ProductsInventoryModal,
   QuickSaleModal,
   ReportsModal,
+  SettingsPinModal,
   ShopSettingsModal,
 } from './ShopModals';
 import { GalaModal } from './GalaModal';
@@ -144,6 +147,7 @@ export function ShopRegisterClient({
   const [showReportsModal, setShowReportsModal] = useState(false);
   const [showGalaModal, setShowGalaModal] = useState(false);
   const [showExpensesModal, setShowExpensesModal] = useState(false);
+  const [showSettingsPin, setShowSettingsPin] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -156,6 +160,8 @@ export function ShopRegisterClient({
   const [dismissedAnnouncementId, setDismissedAnnouncementId] = useState<string | null>(null);
   const [visibleCols, setVisibleCols] = useState<VisibleColumns>(DEFAULT_VISIBLE_COLUMNS);
   const [showKhataTab, setShowKhataTab] = useState(true);
+  const [showProfits, setShowProfits] = useState(true);
+  const [showTodayProfit, setShowTodayProfit] = useState(true);
   const [cartItems, setCartItems] = useState<PosCartItem[]>([]);
   const [customerReceipt, setCustomerReceipt] = useState<CustomerReceiptData | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -174,6 +180,7 @@ export function ShopRegisterClient({
         showReportsModal ||
         showGalaModal ||
         showExpensesModal ||
+        showSettingsPin ||
         showSettingsModal ||
         Boolean(editingProduct) ||
         Boolean(deleteTarget);
@@ -197,15 +204,18 @@ export function ShopRegisterClient({
     showReportsModal,
     showGalaModal,
     showExpensesModal,
+    showSettingsPin,
     showSettingsModal,
     editingProduct,
     deleteTarget,
   ]);
 
-  // Load saved table column visibility & Khata tab setting per shop (works 100% offline)
+  // Load saved table column visibility, Khata tab & profit visibility settings per shop (works 100% offline)
   useEffect(() => {
     setVisibleCols(loadVisibleColumns(initialData.shop.id));
     setShowKhataTab(loadShowKhataTab(initialData.shop.id));
+    setShowProfits(loadShowProfits(initialData.shop.id));
+    setShowTodayProfit(loadShowTodayProfit(initialData.shop.id));
   }, [initialData.shop.id]);
 
   // Clear temporary customer sale receipt after print dialog closes
@@ -694,7 +704,7 @@ export function ShopRegisterClient({
             </button>
             <button
               type="button"
-              onClick={() => setShowSettingsModal(true)}
+              onClick={() => setShowSettingsPin(true)}
               className="inline-flex items-center gap-1 glass-pill-btn px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-semibold cursor-pointer"
             >
               <Settings className="w-3.5 h-3.5" />
@@ -725,7 +735,7 @@ export function ShopRegisterClient({
 
         <div className="px-2 sm:px-3 py-2.5 space-y-2.5 w-full">
           {/* 2. ULTRA-COMPACT RESPONSIVE KPI BOXES */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2">
+          <div className={`grid grid-cols-2 ${showTodayProfit ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-1.5 sm:gap-2`}>
             {/* Today Purchase */}
             <div className="shop-kpi-box rounded-lg px-2.5 py-1.5 flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#1d4ed8]/10 text-[#1d4ed8] border border-[#1d4ed8]/20 flex items-center justify-center shrink-0">
@@ -808,28 +818,30 @@ export function ShopRegisterClient({
             </div>
 
             {/* Today Profit */}
-            <div className="shop-kpi-box rounded-lg px-2.5 py-1.5 flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-500/12 text-amber-700 border border-amber-500/25 flex items-center justify-center shrink-0">
-                <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </div>
-              <div className="flex-1 min-w-0 text-left">
-                <div className={`flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-600 leading-none ${t.isUr ? 'font-urdu flex-row-reverse' : ''}`}>
-                  <span className="truncate">
-                    {isViewingToday
-                      ? t.todayProfit
-                      : t.isUr
-                        ? `منافع (${formatTableDate(selectedDate)})`
-                        : `Profit (${formatTableDate(selectedDate)})`}
-                  </span>
-                  <span className="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1 shrink-0">
-                    {data.kpis.todayMarginPct.toFixed(1)}%
-                  </span>
+            {showTodayProfit && (
+              <div className="shop-kpi-box rounded-lg px-2.5 py-1.5 flex items-center gap-2 min-w-0">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-500/12 text-amber-700 border border-amber-500/25 flex items-center justify-center shrink-0">
+                  <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
-                <div className="text-sm sm:text-[15px] xl:text-base font-extrabold text-amber-900 leading-tight mt-0.5 truncate">
-                  {currency} {formatNum(data.kpis.todayProfit)}
+                <div className="flex-1 min-w-0 text-left">
+                  <div className={`flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-600 leading-none ${t.isUr ? 'font-urdu flex-row-reverse' : ''}`}>
+                    <span className="truncate">
+                      {isViewingToday
+                        ? t.todayProfit
+                        : t.isUr
+                          ? `منافع (${formatTableDate(selectedDate)})`
+                          : `Profit (${formatTableDate(selectedDate)})`}
+                    </span>
+                    <span className="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1 shrink-0">
+                      {data.kpis.todayMarginPct.toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="text-sm sm:text-[15px] xl:text-base font-extrabold text-amber-900 leading-tight mt-0.5 truncate">
+                    {currency} {formatNum(data.kpis.todayProfit)}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {/* Total Stock Value & Stock Profit */}
             <div className="shop-kpi-box rounded-lg px-2.5 py-1.5 flex items-center gap-2 min-w-0">
@@ -1288,26 +1300,30 @@ export function ShopRegisterClient({
                       {currency} {formatNum(data.kpis.totalStockValue)}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 pt-0.5">
-                    <TrendingUp className="w-4 h-4 text-[#117C3E]" />
-                    <div>
-                      <div className={`text-[11px] text-slate-600 font-semibold ${t.isUr ? 'font-urdu' : ''}`}>{t.totalProfit}</div>
-                      <div className="font-bold text-[#117C3E]">
-                        {currency} {formatNum(data.kpis.potentialStockProfit)}
+                  {showProfits && (
+                    <div className="flex items-center gap-1.5 pt-0.5">
+                      <TrendingUp className="w-4 h-4 text-[#117C3E]" />
+                      <div>
+                        <div className={`text-[11px] text-slate-600 font-semibold ${t.isUr ? 'font-urdu' : ''}`}>{t.totalProfit}</div>
+                        <div className="font-bold text-[#117C3E]">
+                          {currency} {formatNum(data.kpis.potentialStockProfit)}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200/80">
-                    <Coins className="w-4 h-4 text-[#B46909]" />
-                    <div>
-                      <div className={`text-[11px] text-slate-600 font-semibold ${t.isUr ? 'font-urdu' : ''}`}>
-                        {t.isUr ? 'آج کا خالص منافع' : "Today's Profit (Net)"}
-                      </div>
-                      <div className="font-extrabold text-[#B46909]">
-                        {currency} {formatNum(data.todayDetails.netProfit)}
+                  )}
+                  {showProfits && (
+                    <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200/80">
+                      <Coins className="w-4 h-4 text-[#B46909]" />
+                      <div>
+                        <div className={`text-[11px] text-slate-600 font-semibold ${t.isUr ? 'font-urdu' : ''}`}>
+                          {t.isUr ? 'آج کا خالص منافع' : "Today's Profit (Net)"}
+                        </div>
+                        <div className="font-extrabold text-[#B46909]">
+                          {currency} {formatNum(data.todayDetails.netProfit)}
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               </div>
 
@@ -1371,14 +1387,16 @@ export function ShopRegisterClient({
                   </div>
                 )}
 
-                <div className="px-3.5 py-2.5 flex items-center justify-between bg-[#E3F6EA]/90">
-                  <div className={`font-bold text-[#117C3E] ${t.isUr ? 'font-urdu' : ''}`}>
-                    {t.grossProfit}
+                {showProfits && (
+                  <div className="px-3.5 py-2.5 flex items-center justify-between bg-[#E3F6EA]/90">
+                    <div className={`font-bold text-[#117C3E] ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.grossProfit}
+                    </div>
+                    <div className="font-extrabold text-sm text-[#117C3E]">
+                      {currency} {formatNum(data.todayDetails.grossProfit)}
+                    </div>
                   </div>
-                  <div className="font-extrabold text-sm text-[#117C3E]">
-                    {currency} {formatNum(data.todayDetails.grossProfit)}
-                  </div>
-                </div>
+                )}
 
                 <div className="px-3.5 py-2.5 flex items-center justify-between">
                   <div className={`font-bold text-slate-800 ${t.isUr ? 'font-urdu' : ''}`}>
@@ -1396,7 +1414,14 @@ export function ShopRegisterClient({
                   <span>{t.netProfit}</span>
                 </div>
                 <span className="text-sm font-extrabold">
-                  {currency} {formatNum(data.todayDetails.netProfit)}
+                  {currency}{' '}
+                  {formatNum(
+                    showProfits
+                      ? data.todayDetails.netProfit
+                      : round2(
+                          data.todayDetails.totalSalesAmount - data.todayDetails.otherExpenses
+                        )
+                  )}
                 </span>
               </div>
             </div>
@@ -1734,6 +1759,17 @@ export function ShopRegisterClient({
         />
       )}
 
+      {showSettingsPin && (
+        <SettingsPinModal
+          lang={lang}
+          onClose={() => setShowSettingsPin(false)}
+          onUnlock={() => {
+            setShowSettingsPin(false);
+            setShowSettingsModal(true);
+          }}
+        />
+      )}
+
       {showSettingsModal && (
         <ShopSettingsModal
           shop={data.shop}
@@ -1743,6 +1779,10 @@ export function ShopRegisterClient({
           onColumnsChange={setVisibleCols}
           showKhataTab={showKhataTab}
           onShowKhataTabChange={setShowKhataTab}
+          showProfits={showProfits}
+          onShowProfitsChange={setShowProfits}
+          showTodayProfit={showTodayProfit}
+          onShowTodayProfitChange={setShowTodayProfit}
           onClose={() => setShowSettingsModal(false)}
           onSaved={() => { showNotify('Settings saved.'); fetchRegister(selectedDate); }}
         />
