@@ -1,16 +1,27 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   X,
   Plus,
   Trash2,
+  Pencil,
+  Download,
+  PackagePlus,
+  ShoppingBag,
   Receipt,
   Settings as SettingsIcon,
+  BarChart3,
+  Search,
+  Package,
+  Banknote,
+  BookText,
 } from 'lucide-react';
-import type { RegisterResponse } from './types';
+import type { ProductItem, RegisterResponse, ReportResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
-import { formatNum, formatQty } from '@/lib/format';
+import { formatNum, formatQty, formatSubUnit, round2 } from '@/lib/format';
+import { generateTxnId } from '@/lib/txn-id';
+import { downloadCsv } from '@/lib/csv-export';
 import { useShopText, type Lang } from './lang';
 import {
   DEFAULT_VISIBLE_COLUMNS,
@@ -19,6 +30,7 @@ import {
   saveVisibleColumns,
   type VisibleColumns,
 } from './column-visibility';
+import type { CustomerReceiptData } from './ThermalReceipt';
 import {
   SHOP_CATEGORY_PRESETS,
   getShopCategoryPreset,
@@ -77,6 +89,7 @@ export function AddItemModal({
   date,
   currency,
   supportQuery,
+  existingProducts = [],
   lang = 'en',
   onClose,
   onSaved,
@@ -87,6 +100,8 @@ export function AddItemModal({
   date: string;
   currency: string;
   supportQuery: string;
+  /** In-memory product list from register (0 extra API calls / 0 Neon CU!) */
+  existingProducts?: ProductItem[];
   lang?: Lang;
   onClose: () => void;
   onSaved: (savedDate?: string) => void;
@@ -101,14 +116,48 @@ export function AddItemModal({
   const [sellingRate, setSellingRate] = useState('');
   const [purchaseQty, setPurchaseQty] = useState('');
   const [lowStockAlert, setLowStockAlert] = useState('');
+  const [nameDropOpen, setNameDropOpen] = useState(false);
+  const [pickedProduct, setPickedProduct] = useState<ProductItem | null>(null);
+  const [saveAsNewId, setSaveAsNewId] = useState(false);
   const [saving, setSaving] = useState(false);
   const [locked, setLocked] = useState(false);
   const [error, setError] = useState('');
   const submittingRef = useRef(false);
   const submitBtnRef = useRef<HTMLButtonElement | null>(null);
+  const qtyInputRef = useRef<HTMLInputElement | null>(null);
   const clientRequestIdRef = useRef(
     `REQ-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`
   );
+
+  // Instant zero-API in-memory filter over existing stock products
+  const matchedExisting = existingProducts.filter((p) => {
+    const q = nameEn.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      p.nameEn.toLowerCase().includes(q) ||
+      (p.nameUr?.toLowerCase().includes(q) ?? false) ||
+      p.id.toLowerCase().includes(q)
+    );
+  });
+
+  function applyExistingProduct(p: ProductItem) {
+    setPickedProduct(p);
+    setSaveAsNewId(true); // Default: save as NEW separate stock ID (never overwrite old product!)
+    setNameEn(p.nameEn);
+    setNameUr(p.nameUr || '');
+    setUnit(p.unit || preset.defaultUnit);
+    setPurchaseRate(String(p.purchaseRate));
+    setSellingRate(String(p.sellingRate));
+    setLowStockAlert(
+      p.lowStockAlert !== null && p.lowStockAlert !== undefined
+        ? String(p.lowStockAlert)
+        : '4'
+    );
+    setPurchaseQty('');
+    setNameDropOpen(false);
+    setError('');
+    setTimeout(() => qtyInputRef.current?.focus(), 0);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -166,6 +215,7 @@ export function AddItemModal({
           openingStock: 0,
           lowStockAlert: Number(lowStockAlert),
           date: entryDate || date,
+          createNewProduct: saveAsNewId,
         }),
       });
       const data = await res.json();
@@ -258,20 +308,71 @@ export function AddItemModal({
             {t.isUr ? '1. سامان کی معلومات' : '1. Product Information'}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-2 relative">
               <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
-                {t.isUr ? 'انگریزی نام *' : 'Product Name (EN) *'}
+                {t.isUr ? 'انگریزی نام * (پرانے اسٹاک سے چنیں)' : 'Product Name (EN) *'}
               </label>
               <input
                 type="text"
                 required
                 aria-required="true"
+                autoComplete="off"
                 value={nameEn}
-                onChange={(e) => setNameEn(e.target.value)}
+                onFocus={() => {
+                  if (existingProducts.length > 0) setNameDropOpen(true);
+                }}
+                onBlur={() => setTimeout(() => setNameDropOpen(false), 160)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setNameEn(val);
+                  if (pickedProduct && val.trim().toLowerCase() !== pickedProduct.nameEn.toLowerCase()) {
+                    setPickedProduct(null);
+                  }
+                  if (existingProducts.length > 0) setNameDropOpen(true);
+                }}
                 placeholder={preset.productEnPlaceholder}
                 dir="ltr"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#134D85]/40"
               />
+              {nameDropOpen && matchedExisting.length > 0 && (
+                <div className="absolute left-0 right-0 sm:w-[340px] mt-1 z-30 rounded-xl bg-white border border-slate-200 shadow-2xl max-h-52 overflow-y-auto">
+                  <div className="sticky top-0 bg-slate-50 border-b border-slate-200 px-3 py-1.5 text-[10.5px] font-bold text-slate-600 flex items-center justify-between">
+                    <span>
+                      {t.isUr
+                        ? `موجودہ اسٹاک (${matchedExisting.length})`
+                        : `Pick from existing stock (${matchedExisting.length})`}
+                    </span>
+                    <span className="text-[9.5px] text-emerald-700 font-extrabold">0 API</span>
+                  </div>
+                  <ul className="divide-y divide-slate-100">
+                    {matchedExisting.slice(0, 30).map((p) => (
+                      <li
+                        key={p.id}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          applyExistingProduct(p);
+                        }}
+                        className="px-3 py-2 cursor-pointer hover:bg-sky-50 flex items-center justify-between gap-2 transition"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 truncate">
+                            {p.nameEn}
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
+                            {p.nameUr && <span className="font-urdu">{p.nameUr}</span>}
+                            <span>
+                              {currency} {formatNum(p.purchaseRate)} → {formatNum(p.sellingRate)}
+                            </span>
+                          </div>
+                        </div>
+                        <span className="px-1.5 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-[#0F4C81] text-[10px] font-extrabold shrink-0">
+                          {formatQty(p.currentStock)} {p.unit}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
             <div className="sm:col-span-2">
               <label className={`block text-xs font-semibold text-slate-600 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
@@ -325,6 +426,37 @@ export function AddItemModal({
               </select>
             </div>
           </div>
+
+          {pickedProduct && (
+            <div className="rounded-xl bg-sky-50/90 border border-sky-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="text-sky-950 font-semibold">
+                {t.isUr ? (
+                  <>
+                    پرانا اسٹاک: <strong>{formatQty(pickedProduct.currentStock)} {pickedProduct.unit}</strong> • ریٹ:{' '}
+                    <strong>{currency} {formatNum(pickedProduct.purchaseRate)} → {formatNum(pickedProduct.sellingRate)}</strong>
+                  </>
+                ) : (
+                  <>
+                    Old Stock: <strong>{formatQty(pickedProduct.currentStock)} {pickedProduct.unit}</strong> • Rate:{' '}
+                    <strong>{currency} {formatNum(pickedProduct.purchaseRate)} → {formatNum(pickedProduct.sellingRate)}</strong>
+                  </>
+                )}
+              </div>
+              <label className="inline-flex items-center gap-1.5 text-[#0F4C81] font-bold cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={saveAsNewId}
+                  onChange={(e) => setSaveAsNewId(e.target.checked)}
+                  className="accent-[#0F4C81] w-3.5 h-3.5 cursor-pointer"
+                />
+                <span className={t.isUr ? 'font-urdu' : ''}>
+                  {t.isUr
+                    ? 'الگ نئے پروڈکٹ کے طور پر محفوظ کریں (پرانا ID اپ ڈیٹ نہ ہو)'
+                    : 'Save as new stock ID (do not overwrite old product)'}
+                </span>
+              </label>
+            </div>
+          )}
         </div>
 
         {/* Section 2: Pricing & Quantity */}
@@ -370,6 +502,7 @@ export function AddItemModal({
                 {t.isUr ? 'خریدی گئی مقدار *' : 'Purchased Qty *'}
               </label>
               <input
+                ref={qtyInputRef}
                 type="number"
                 min="0.01"
                 step="any"
@@ -851,6 +984,907 @@ export function EditProductModal({
   );
 }
 
+export function QuickSaleModal({
+  shopId,
+  shopName = '',
+  shopSubtitle = '',
+  products,
+  todayProductIds,
+  date,
+  currency,
+  supportQuery,
+  preSelectedId,
+  lang = 'en',
+  showKhataTab = true,
+  onClose,
+  onSaved,
+}: {
+  shopId: string;
+  shopName?: string;
+  shopSubtitle?: string;
+  products: ProductItem[];
+  todayProductIds: string[];
+  date: string;
+  currency: string;
+  supportQuery: string;
+  preSelectedId?: string | null;
+  lang?: Lang;
+  showKhataTab?: boolean;
+  onClose: () => void;
+  onSaved: (meta?: { isCredit?: boolean; receipt?: CustomerReceiptData }) => Promise<void> | void;
+}) {
+  const t = useShopText(lang);
+  const availableProducts = products.filter((p) => p.currentStock > 0);
+  const todaySet = new Set(todayProductIds);
+  const orderedProducts = [
+    ...availableProducts.filter((p) => todaySet.has(p.id)),
+    ...availableProducts.filter((p) => !todaySet.has(p.id)),
+  ];
+
+  const preSelected = preSelectedId ? products.find((p) => p.id === preSelectedId) : null;
+
+  const [productId, setProductId] = useState(preSelected?.id ?? '');
+  const selected = availableProducts.find((p) => p.id === productId);
+  const [saleMode, setSaleMode] = useState<'qty' | 'amount' | 'udhaar'>('qty');
+  const [udhaarSubMode, setUdhaarSubMode] = useState<'qty' | 'amount'>('qty');
+  const [udhaarNote, setUdhaarNote] = useState('');
+  const [quantity, setQuantity] = useState(
+    preSelected && preSelected.currentStock >= 1 ? '1' : ''
+  );
+  const [amount, setAmount] = useState('');
+  const [sellingRate, setSellingRate] = useState(preSelected ? String(preSelected.sellingRate) : '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [searchQ, setSearchQ] = useState(
+    preSelected ? preSelected.nameEn + (preSelected.nameUr ? ` (${preSelected.nameUr})` : '') : ''
+  );
+  const [dropOpen, setDropOpen] = useState(false);
+  const qtyRef = useRef<HTMLInputElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+
+  const isAmountCalc =
+    saleMode === 'amount' || (showKhataTab && saleMode === 'udhaar' && udhaarSubMode === 'amount');
+  const isUdhaarMode = showKhataTab && saleMode === 'udhaar';
+
+  useEffect(() => {
+    if (!showKhataTab && saleMode === 'udhaar') {
+      setSaleMode('qty');
+    }
+  }, [showKhataTab, saleMode]);
+
+  useEffect(() => {
+    if (preSelectedId) {
+      if (isAmountCalc) {
+        amountRef.current?.focus();
+      } else {
+        qtyRef.current?.focus();
+        qtyRef.current?.select();
+      }
+    }
+  }, [preSelectedId, isAmountCalc]);
+
+  const filteredForDrop = orderedProducts.filter(
+    (p) =>
+      p.nameEn.toLowerCase().includes(searchQ.toLowerCase()) ||
+      (p.nameUr && p.nameUr.includes(searchQ))
+  );
+
+  function selectProduct(p: ProductItem) {
+    setProductId(p.id);
+    setSearchQ(p.nameEn + (p.nameUr ? ` (${p.nameUr})` : ''));
+    setDropOpen(false);
+    setError('');
+    if (saleMode === 'qty' && !quantity && p.currentStock >= 1) {
+      setQuantity('1');
+    }
+  }
+
+  useEffect(() => {
+    if (selected) {
+      setSellingRate(String(selected.sellingRate));
+    } else {
+      setSellingRate('');
+    }
+  }, [productId, selected]);
+
+  const rateNum = Number(sellingRate || 0);
+  const amountNum = Number(amount || 0);
+  const rawQtyNum = isAmountCalc
+    ? rateNum > 0
+      ? amountNum / rateNum
+      : 0
+    : Number(quantity || 0);
+  const qtyNum = Math.round((rawQtyNum + Number.EPSILON) * 1000) / 1000;
+  const totalSale = isAmountCalc ? round2(amountNum) : round2(rawQtyNum * rateNum);
+  const estProfit = selected
+    ? round2(totalSale - rawQtyNum * selected.purchaseRate)
+    : 0;
+  const remainingAfterSale = selected ? selected.currentStock - qtyNum : 0;
+  const qtySubUnit = selected ? formatSubUnit(qtyNum, selected.unit) : '';
+  const maxSaleAmount = selected ? round2(selected.currentStock * rateNum) : 0;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected) {
+      setError('Please select a product first.');
+      return;
+    }
+    if (isAmountCalc) {
+      if (rateNum <= 0) {
+        setError('Selling rate must be greater than 0 to sell by amount.');
+        return;
+      }
+      if (amountNum <= 0 || qtyNum <= 0) {
+        setError('Enter a valid amount greater than 0.');
+        return;
+      }
+      if (qtyNum > selected.currentStock) {
+        setError(
+          `Not enough stock! Max amount for ${formatQty(selected.currentStock)} ${selected.unit} is ${currency} ${formatNum(maxSaleAmount)}.`
+        );
+        return;
+      }
+    } else if (qtyNum <= 0 || qtyNum > selected.currentStock) {
+      setError(`Quantity must be between 0.001 and ${formatQty(selected.currentStock)} ${selected.unit}.`);
+      return;
+    }
+    setError('');
+    setSaving(true);
+    const txnId = generateTxnId(date);
+    try {
+      const payload = isAmountCalc
+        ? {
+            tenantId: shopId,
+            productId,
+            amount: round2(amountNum),
+            sellingRate: rateNum,
+            date,
+            isCredit: isUdhaarMode,
+            transactionId: txnId,
+            notes: isUdhaarMode ? udhaarNote.trim() : undefined,
+          }
+        : {
+            tenantId: shopId,
+            productId,
+            quantity: qtyNum,
+            sellingRate: rateNum,
+            date,
+            isCredit: isUdhaarMode,
+            transactionId: txnId,
+            notes: isUdhaarMode ? udhaarNote.trim() : undefined,
+          };
+      const res = await shopFetch(shopId, `/api/shop/sales${supportQuery}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Failed to record sale');
+        return;
+      }
+      const now = new Date();
+      const dateTimeLabel = now.toLocaleString('en-PK', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      const receiptNo = data?.transactionId || txnId;
+
+      const receipt: CustomerReceiptData = {
+        receiptNo,
+        shopName: shopName || 'onlinekhataapp',
+        shopSubtitle,
+        currency,
+        dateTimeLabel,
+        isCredit: isUdhaarMode,
+        note: isUdhaarMode ? udhaarNote.trim() || undefined : undefined,
+        items: [
+          {
+            nameEn: selected.nameEn,
+            nameUr: selected.nameUr,
+            unit: selected.unit,
+            quantity: qtyNum,
+            sellingRate: rateNum,
+            lineTotal: totalSale,
+          },
+        ],
+        grandTotal: totalSale,
+      };
+
+      await onSaved({ isCredit: isUdhaarMode, receipt });
+      onClose();
+    } catch {
+      setError('Network error while saving sale.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <ModalShell
+      title={t.recordSaleTitle}
+      subtitle={`${t.date} ${date}`}
+      onClose={onClose}
+      maxWidth="max-w-2xl"
+      compact
+    >
+      {availableProducts.length === 0 ? (
+        <p className={`text-sm text-slate-600 text-center py-6 ${t.isUr ? 'font-urdu' : ''}`}>
+          {t.isUr
+            ? 'کوئی اسٹاک دستیاب نہیں ہے۔ پہلے نیا سامان شامل کریں۔'
+            : 'No stock available. Add an item with stock first.'}
+        </p>
+      ) : (
+        <form onSubmit={handleSubmit} dir="ltr" className="space-y-2.5">
+          {error && (
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm px-3.5 py-2 rounded-xl font-semibold">
+              {error}
+            </div>
+          )}
+
+          {/* Section 1: Product Selection */}
+          <div className="rounded-xl bg-white/90 border border-slate-200/90 p-2.5 sm:p-3 space-y-1.5 shadow-xs relative">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <label className={`block text-[11px] font-bold text-[#0F4C81] ${t.isUr ? 'font-urdu' : 'uppercase tracking-wider'}`}>
+                {t.isUr ? '1. سامان منتخب کریں *' : '1. Select Product *'}
+              </label>
+              {selected && (
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-[#0F4C81]">
+                    {t.isUr ? 'اسٹاک:' : 'Stock:'} {formatQty(selected.currentStock)} {selected.unit}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700">
+                    {currency} {formatNum(selected.sellingRate)}/{selected.unit}
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQ}
+                onChange={(e) => { setSearchQ(e.target.value); setProductId(''); setDropOpen(true); }}
+                onFocus={() => setDropOpen(true)}
+                onBlur={() => setTimeout(() => setDropOpen(false), 150)}
+                placeholder={t.searchPlaceholder}
+                className={`w-full py-2 pl-9 pr-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#134D85]/35 ${t.isUr ? 'font-urdu' : ''}`}
+                autoComplete="off"
+              />
+            </div>
+            {dropOpen && filteredForDrop.length > 0 && (
+              <ul className="absolute z-20 left-3 right-3 mt-1 bg-white/98 backdrop-blur-xl border border-slate-200 rounded-xl shadow-2xl max-h-44 overflow-y-auto divide-y divide-slate-100">
+                {filteredForDrop.map((p) => (
+                  <li
+                    key={p.id}
+                    onMouseDown={() => selectProduct(p)}
+                    className="px-3 py-2 text-sm cursor-pointer hover:bg-sky-50 flex items-center justify-between gap-2"
+                  >
+                    <span className={`font-semibold text-slate-900 truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr && p.nameUr ? p.nameUr : p.nameEn}
+                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs font-semibold text-emerald-700">
+                        {currency} {formatNum(p.sellingRate)}
+                      </span>
+                      <span className="text-xs font-bold text-[#0F4C81] bg-sky-50 border border-sky-100 px-2 py-0.5 rounded-md">
+                        {formatQty(p.currentStock)} {p.unit}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {dropOpen && searchQ && filteredForDrop.length === 0 && (
+              <div className="absolute z-20 left-3 right-3 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg px-3 py-2.5 text-sm text-slate-500 text-center">
+                {t.isUr ? 'کوئی سامان نہیں ملا۔' : 'No product found.'}
+              </div>
+            )}
+          </div>
+
+          {/* Section 2: Big Clear Mode Tabs + Inputs */}
+          <div className="rounded-xl bg-white/90 border border-slate-200/90 p-2.5 sm:p-3 space-y-2.5 shadow-xs">
+            <div className={`grid gap-1.5 sm:gap-2 ${showKhataTab ? 'grid-cols-3' : 'grid-cols-2'}`}>
+              <button
+                type="button"
+                onClick={() => {
+                  setSaleMode('qty');
+                  setError('');
+                  if (selected && selected.currentStock >= 1 && !quantity) {
+                    setQuantity('1');
+                  }
+                }}
+                className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 rounded-xl border-2 cursor-pointer transition-all ${
+                  saleMode === 'qty'
+                    ? 'bg-gradient-to-r from-[#0F4C81] to-[#1D74D8] border-[#0F4C81] text-white shadow-md'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-sky-300 hover:bg-sky-50/60'
+                }`}
+              >
+                <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${saleMode === 'qty' ? 'bg-white/20 text-white' : 'bg-white text-[#0F4C81] border border-slate-200'}`}>
+                  <Package className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </div>
+                <div className="text-left leading-tight min-w-0">
+                  <div className={`text-[11px] sm:text-xs font-extrabold truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? 'مقدار سے' : 'By Quantity'}
+                  </div>
+                  <div className={`hidden sm:block text-[10px] font-medium ${saleMode === 'qty' ? 'text-sky-100' : 'text-slate-500'} ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? 'عدد / کلو / لیٹر' : 'Pcs, kg, Litre'}
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSaleMode('amount');
+                  setAmount('');
+                  setError('');
+                }}
+                className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 rounded-xl border-2 cursor-pointer transition-all ${
+                  saleMode === 'amount'
+                    ? 'bg-gradient-to-r from-emerald-600 to-green-600 border-emerald-600 text-white shadow-md'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60'
+                }`}
+              >
+                <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${saleMode === 'amount' ? 'bg-white/20 text-white' : 'bg-white text-emerald-600 border border-slate-200'}`}>
+                  <Banknote className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </div>
+                <div className="text-left leading-tight min-w-0">
+                  <div className={`text-[11px] sm:text-xs font-extrabold truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? 'رقم سے' : 'By Amount'}
+                  </div>
+                  <div className={`hidden sm:block text-[10px] font-medium ${saleMode === 'amount' ? 'text-emerald-100' : 'text-slate-500'} ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? 'کیش رقم درج' : `e.g. ${currency} 200`}
+                  </div>
+                </div>
+              </button>
+
+              {showKhataTab && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSaleMode('udhaar');
+                    setError('');
+                    if (selected && selected.currentStock >= 1 && !quantity) {
+                      setQuantity('1');
+                    }
+                  }}
+                  className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 rounded-xl border-2 cursor-pointer transition-all ${
+                    saleMode === 'udhaar'
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-600 border-amber-600 text-white shadow-md'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-amber-300 hover:bg-amber-50/60'
+                  }`}
+                >
+                  <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${saleMode === 'udhaar' ? 'bg-white/20 text-white' : 'bg-white text-amber-600 border border-slate-200'}`}>
+                    <BookText className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </div>
+                  <div className="text-left leading-tight min-w-0">
+                    <div className={`text-[11px] sm:text-xs font-extrabold truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr ? 'کھاتہ / ادھار' : 'Khata / Udhaar'}
+                    </div>
+                    <div className={`hidden sm:block text-[10px] font-medium ${saleMode === 'udhaar' ? 'text-amber-100' : 'text-slate-500'} ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr ? 'ادھار میں جائے گا' : 'Goes to Khata'}
+                    </div>
+                  </div>
+                </button>
+              )}
+            </div>
+
+            {isUdhaarMode && (
+              <div className="rounded-xl bg-amber-50 border border-amber-300/90 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-950">
+                <span className={`font-semibold leading-snug ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.isUr
+                    ? 'یہ رقم آج کی فروخت میں شامل نہیں ہوگی — Customers Directory میں نیا کھاتہ بن جائے گا (نام بعد میں لکھ سکتے ہیں)۔'
+                    : "Won't go into Today's Sale — creates a new unnamed entry in Customers Directory (edit name later)."}
+                </span>
+                <div className="inline-flex rounded-lg bg-white border border-amber-200 p-0.5 gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setUdhaarSubMode('qty')}
+                    className={`px-2 py-0.5 rounded text-[10.5px] font-bold cursor-pointer ${
+                      udhaarSubMode === 'qty' ? 'bg-amber-600 text-white' : 'text-amber-900'
+                    }`}
+                  >
+                    {t.isUr ? 'مقدار' : 'Qty'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUdhaarSubMode('amount')}
+                    className={`px-2 py-0.5 rounded text-[10.5px] font-bold cursor-pointer ${
+                      udhaarSubMode === 'amount' ? 'bg-amber-600 text-white' : 'text-amber-900'
+                    }`}
+                  >
+                    {t.isUr ? 'رقم' : 'Amount'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {isAmountCalc ? (
+                <div>
+                  <label className={`block text-[11px] font-bold text-slate-700 mb-1 truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? `گاہک کی رقم (${currency}) *` : `Amount (${currency}) *`}
+                  </label>
+                  <div className="relative">
+                    <input
+                      ref={amountRef}
+                      type="number"
+                      min="0.01"
+                      step="any"
+                      required
+                      disabled={!selected}
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(e as unknown as React.FormEvent); } }}
+                      placeholder="e.g. 200"
+                      className="w-full px-3 py-2 pr-12 rounded-xl border-2 border-emerald-400 bg-emerald-50/40 text-base font-extrabold text-slate-900 placeholder:text-slate-400 placeholder:font-medium disabled:bg-slate-100 disabled:border-slate-200 focus:outline-none focus:ring-3 focus:ring-emerald-500/15"
+                    />
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10.5px] font-extrabold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded pointer-events-none">
+                      {currency}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className={`block text-[11px] font-bold text-slate-700 mb-1 truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                    {t.isUr ? `مقدار (${selected?.unit || 'اکائی'}) *` : `Quantity (${selected?.unit || 'Unit'}) *`}
+                  </label>
+                  <div className="relative">
+                    <input
+                      ref={qtyRef}
+                      type="number"
+                      min="0.001"
+                      max={selected ? selected.currentStock : undefined}
+                      step="any"
+                      required
+                      disabled={!selected}
+                      value={quantity}
+                      onChange={(e) => setQuantity(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSubmit(e as unknown as React.FormEvent); } }}
+                      placeholder={selected?.unit === 'kg' ? 'e.g. 0.2' : '1'}
+                      className="w-full px-3 py-2 pr-14 rounded-xl border-2 border-sky-400 bg-sky-50/40 text-base font-extrabold text-slate-900 placeholder:text-slate-400 placeholder:font-medium disabled:bg-slate-100 disabled:border-slate-200 focus:outline-none focus:ring-3 focus:ring-sky-500/15"
+                    />
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10.5px] font-extrabold text-[#0F4C81] bg-sky-100 px-1.5 py-0.5 rounded pointer-events-none">
+                      {selected?.unit || 'Unit'}
+                    </span>
+                  </div>
+                </div>
+              )}
+              <div>
+                <label className={`block text-[11px] font-bold text-slate-700 mb-1 truncate ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.thSellingRate} ({currency}{selected?.unit === 'kg' ? '/kg' : selected?.unit === 'Litre' ? '/L' : ''})
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    required
+                    disabled={!selected}
+                    value={sellingRate}
+                    onChange={(e) => setSellingRate(e.target.value)}
+                    className="w-full px-3 py-2 pr-12 rounded-xl border-2 border-slate-200 bg-white text-base font-extrabold text-emerald-700 disabled:bg-slate-100 focus:outline-none focus:border-emerald-400 focus:ring-3 focus:ring-emerald-500/15"
+                  />
+                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10.5px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded pointer-events-none">
+                    {currency}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {isAmountCalc && selected && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className={`text-[11px] font-bold text-slate-500 ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.isUr ? 'فوری:' : 'Quick:'}
+                </span>
+                {[50, 100, 200, 500, 1000].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => { setAmount(String(preset)); setError(''); }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer transition ${
+                      Number(amount) === preset
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400 hover:bg-emerald-50'
+                    }`}
+                  >
+                    {currency} {preset}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {isUdhaarMode && (
+              <div>
+                <label className={`block text-[11px] font-bold text-amber-900 mb-1 ${t.isUr ? 'font-urdu' : ''}`}>
+                  {t.isUr ? 'نشانی / نوٹ (اختیاری)' : 'Note / Hint (Optional — name can be added later in Khata)'}
+                </label>
+                <input
+                  type="text"
+                  value={udhaarNote}
+                  onChange={(e) => setUdhaarNote(e.target.value)}
+                  placeholder={t.isUr ? 'مثلاً گلی نمبر 4 / ہمسایہ' : 'e.g. Street #4 / regular customer'}
+                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/40 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/35"
+                />
+              </div>
+            )}
+          </div>
+
+          {selected && (
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-xl bg-gradient-to-br from-sky-50 to-blue-100/80 border border-sky-200 px-2.5 py-2 text-center">
+                <div className={`text-[10px] font-bold text-sky-800 ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
+                  {isAmountCalc
+                    ? t.isUr
+                      ? 'کل مقدار'
+                      : 'Qty'
+                    : t.isUr
+                      ? 'کل بل'
+                      : 'Total Bill'}
+                </div>
+                <div className="text-sm sm:text-base font-extrabold text-[#0A53A8] leading-tight mt-0.5 truncate">
+                  {isAmountCalc
+                    ? `${formatQty(qtyNum)} ${selected.unit}`
+                    : `${currency} ${formatNum(totalSale)}`}
+                  {qtySubUnit && (
+                    <span className="text-[10.5px] font-bold text-sky-700 ml-1">
+                      ({qtySubUnit})
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className={`rounded-xl border px-2.5 py-2 text-center ${isUdhaarMode ? 'bg-amber-50 border-amber-200' : 'bg-gradient-to-br from-emerald-50 to-green-100/80 border-emerald-200'}`}>
+                <div className={`text-[10px] font-bold ${isUdhaarMode ? 'text-amber-800' : 'text-emerald-800'} ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
+                  {isUdhaarMode ? (t.isUr ? 'ادھار رقم' : 'To Khata') : t.thProfit}
+                </div>
+                <div className={`text-sm sm:text-base font-extrabold leading-tight mt-0.5 truncate ${isUdhaarMode ? 'text-amber-700' : 'text-emerald-700'}`}>
+                  {currency} {formatNum(isUdhaarMode ? totalSale : estProfit)}
+                </div>
+              </div>
+              <div className={`rounded-xl border px-2.5 py-2 text-center ${remainingAfterSale < 0 ? 'bg-rose-50 border-rose-300' : 'bg-gradient-to-br from-amber-50 to-yellow-100/80 border-amber-200'}`}>
+                <div className={`text-[10px] font-bold ${remainingAfterSale < 0 ? 'text-rose-800' : 'text-amber-800'} ${t.isUr ? 'font-urdu' : 'uppercase tracking-wide'}`}>
+                  {t.isUr ? 'باقی اسٹاک' : 'Remaining'}
+                </div>
+                <div className={`text-sm sm:text-base font-extrabold leading-tight mt-0.5 truncate ${remainingAfterSale < 0 ? 'text-rose-600' : 'text-amber-800'}`}>
+                  {formatQty(remainingAfterSale)} {selected.unit}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-200/80">
+            <button
+              type="button"
+              onClick={onClose}
+              className={`px-5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-slate-700 cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="submit"
+              disabled={saving || !selected}
+              className={`px-6 py-2 rounded-xl text-white text-sm font-bold shadow-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition ${
+                isUdhaarMode
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+                  : 'bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700'
+              } ${t.isUr ? 'font-urdu' : ''}`}
+            >
+              {isUdhaarMode ? <BookText className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
+              <span>
+                {saving
+                  ? t.saving
+                  : isUdhaarMode
+                  ? t.isUr
+                    ? 'ادھار اور پرنٹ سلپ'
+                    : 'Khata & Print Slip'
+                  : t.isUr
+                  ? 'سیل اور پرنٹ رسید'
+                  : 'Sale & Print Receipt'}
+              </span>
+            </button>
+          </div>
+        </form>
+      )}
+    </ModalShell>
+  );
+}
+
+export function ProductsInventoryModal({
+  shopId,
+  products,
+  date,
+  currency,
+  supportQuery,
+  lang = 'en',
+  onClose,
+  onRefresh,
+  onEditProduct,
+}: {
+  shopId: string;
+  products: ProductItem[];
+  date: string;
+  currency: string;
+  supportQuery: string;
+  lang?: Lang;
+  onClose: () => void;
+  onRefresh: () => void;
+  onEditProduct: (p: ProductItem) => void;
+}) {
+  const t = useShopText(lang);
+  const [search, setSearch] = useState('');
+  const [restockId, setRestockId] = useState<string | null>(null);
+  const [restockQty, setRestockQty] = useState('10');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  const filtered = products.filter(
+    (p) =>
+      p.nameEn.toLowerCase().includes(search.toLowerCase()) ||
+      (p.nameUr && p.nameUr.includes(search))
+  );
+
+  async function handleRestock(p: ProductItem) {
+    const qty = Number(restockQty || 0);
+    if (qty <= 0) {
+      setError('Enter a valid restock quantity greater than 0.');
+      return;
+    }
+    setError('');
+    setBusyId(p.id);
+    try {
+      const res = await shopFetch(shopId, `/api/shop/purchases${supportQuery}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tenantId: shopId,
+          productId: p.id,
+          quantity: qty,
+          purchaseRate: p.purchaseRate,
+          sellingRate: p.sellingRate,
+          date,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || 'Failed to restock product.');
+        return;
+      }
+      setRestockId(null);
+      setRestockQty('10');
+      onRefresh();
+    } catch {
+      setError('Network error while restocking.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDeleteProduct(p: ProductItem) {
+    setError('');
+    setBusyId(p.id);
+    try {
+      const sep = supportQuery ? '&' : '?';
+      const res = await shopFetch(
+        shopId,
+        `/api/shop/items/${p.id}${supportQuery}${sep}scope=product&force=true`,
+        { method: 'DELETE' }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || 'Failed to delete product.');
+        return;
+      }
+      setConfirmDeleteId(null);
+      onRefresh();
+    } catch {
+      setError('Network error while deleting product.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <ModalShell
+      title={t.allProductsTitle}
+      subtitle={
+        t.isUr
+          ? `کل ${products.length} اشیاء • نیا اسٹاک شامل یا ترمیم کریں`
+          : `${products.length} products • Restock, edit or export inventory`
+      }
+      onClose={onClose}
+      maxWidth="max-w-3xl"
+    >
+      <div className="space-y-3">
+        {error && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs px-3.5 py-2 rounded-xl font-semibold">
+            {error}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search product..."
+            className="flex-1 min-w-[180px] px-3.5 py-2 rounded-lg border border-slate-300 text-sm"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              const today = new Date().toISOString().slice(0, 10);
+              downloadCsv(
+                `products-backup-${today}.csv`,
+                [
+                  'Product Name (EN)',
+                  'Urdu Name',
+                  'Unit',
+                  'Purchase Rate',
+                  'Selling Rate',
+                  'Current Stock',
+                  'Stock Cost Value',
+                  'Stock Sale Value',
+                  'Stock Profit',
+                  'Low Stock Alert',
+                ],
+                products.map((p) => {
+                  const costVal = round2(Math.max(0, p.currentStock) * p.purchaseRate);
+                  const saleVal = round2(Math.max(0, p.currentStock) * p.sellingRate);
+                  return [
+                    p.nameEn,
+                    p.nameUr || '',
+                    p.unit,
+                    p.purchaseRate,
+                    p.sellingRate,
+                    p.currentStock,
+                    costVal,
+                    saleVal,
+                    round2(saleVal - costVal),
+                    p.lowStockAlert ?? '',
+                  ];
+                })
+              );
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer transition shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{t.isUr ? 'ایکسل بیک اپ' : 'Export Excel/CSV'}</span>
+          </button>
+        </div>
+
+        <div className="overflow-x-auto border border-slate-200 rounded-xl">
+          <table className="w-full text-sm">
+            <thead className="bg-[#0F4C81] text-white text-xs">
+              <tr>
+                <th className="px-3 py-2 text-left">Product</th>
+                <th className="px-3 py-2 text-right">Purchase</th>
+                <th className="px-3 py-2 text-right">Selling</th>
+                <th className="px-3 py-2 text-right">Stock</th>
+                <th className="px-3 py-2 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {filtered.map((p) => (
+                <tr key={p.id} className="hover:bg-slate-50">
+                  <td className="px-3 py-2 font-medium text-slate-900">
+                    {p.nameEn}{' '}
+                    {p.nameUr && <span className="text-slate-600 font-urdu">({p.nameUr})</span>}
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    {currency} {formatNum(p.purchaseRate)}
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    {currency} {formatNum(p.sellingRate)}
+                  </td>
+                  <td className="px-3 py-2 text-right font-semibold">
+                    {formatQty(p.currentStock)} {p.unit}
+                  </td>
+                  <td className="px-3 py-2">
+                    <div className="flex items-center justify-center gap-1.5">
+                      {restockId === p.id ? (
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            min="1"
+                            value={restockQty}
+                            onChange={(e) => setRestockQty(e.target.value)}
+                            className="w-16 px-2 py-1 border border-slate-300 rounded text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={busyId === p.id}
+                            onClick={() => handleRestock(p)}
+                            className="px-2 py-1 bg-emerald-600 text-white rounded text-xs font-semibold cursor-pointer"
+                          >
+                            Add
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setRestockId(p.id)}
+                          title="Restock Purchase"
+                          className="px-2 py-1 bg-sky-100 hover:bg-sky-200 text-sky-800 rounded text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <PackagePlus className="w-3.5 h-3.5" />
+                          <span>Stock</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onEditProduct(p);
+                        }}
+                        className="p-1.5 text-sky-600 hover:bg-sky-50 rounded cursor-pointer"
+                        title="Edit"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      {confirmDeleteId === p.id ? (
+                        <div className="inline-flex items-center gap-1 rounded-lg bg-rose-50 border border-rose-300 px-1.5 py-0.5">
+                          <span className="text-[10px] font-bold text-rose-700">
+                            {t.isUr ? 'حذف؟' : 'Sure?'}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={busyId === p.id}
+                            onClick={() => handleDeleteProduct(p)}
+                            className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold cursor-pointer disabled:opacity-60"
+                          >
+                            {busyId === p.id ? '...' : t.isUr ? 'ہاں' : 'Yes'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === p.id}
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-700 text-[10px] font-bold cursor-pointer hover:bg-slate-100"
+                          >
+                            {t.isUr ? 'نہیں' : 'No'}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busyId === p.id}
+                          onClick={() => {
+                            setRestockId(null);
+                            setConfirmDeleteId(p.id);
+                          }}
+                          className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 cursor-pointer transition disabled:opacity-50"
+                          title={
+                            t.isUr
+                              ? 'پروڈکٹ مستقل حذف کریں (پرانا ریکارڈ سمیت)'
+                              : 'Delete product permanently (including its stock & history)'
+                          }
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
+                    No products found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </ModalShell>
+  );
+}
+
 export function ExpensesModal({
   shopId,
   shopCategory,
@@ -970,6 +2004,204 @@ export function ExpensesModal({
             </div>
           )}
         </div>
+      </div>
+    </ModalShell>
+  );
+}
+
+export function ReportsModal({
+  shopId,
+  defaultDate,
+  currency,
+  supportQuery,
+  lang = 'en',
+  onClose,
+}: {
+  shopId: string;
+  defaultDate: string;
+  currency: string;
+  supportQuery: string;
+  lang?: Lang;
+  onClose: () => void;
+}) {
+  const t = useShopText(lang);
+  const [from, setFrom] = useState(() => {
+    const d = new Date(`${defaultDate}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 29);
+    return d.toISOString().slice(0, 10);
+  });
+  const [to, setTo] = useState(defaultDate);
+  const [report, setReport] = useState<ReportResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      const sep = supportQuery ? '&' : '?';
+      const hasTenantInQuery = supportQuery.includes('tenantId=');
+      const res = await shopFetch(
+        shopId,
+        `/api/shop/reports${supportQuery}${sep}from=${from}&to=${to}${
+          hasTenantInQuery ? '' : `&tenantId=${encodeURIComponent(shopId)}`
+        }`
+      );
+      if (res.ok && !cancelled) {
+        setReport(await res.json());
+      }
+      if (!cancelled) setLoading(false);
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [shopId, from, to, supportQuery]);
+
+  function exportCsv() {
+    if (!report) return;
+    const header = 'Date,Purchase,Sale,Gross Profit,Expenses,Net Profit';
+    const lines = report.dailyRows.map(
+      (r) => `${r.date},${r.purchase},${r.sale},${r.grossProfit},${r.expenses},${r.netProfit}`
+    );
+    const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `shop-report-${from}-to-${to}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <ModalShell
+      title={t.reportsTitle}
+      subtitle={
+        t.isUr
+          ? 'خریداری، فروخت اور خالص منافع کے لیے تاریخ منتخب کریں'
+          : 'Select date range for purchase, sales, and net profit'
+      }
+      onClose={onClose}
+      maxWidth="max-w-3xl"
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">From</label>
+              <input
+                type="date"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">To</label>
+              <input
+                type="date"
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={!report}
+            className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>Export CSV</span>
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="space-y-4 animate-pulse py-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="rounded-xl bg-slate-100 border border-slate-200 p-3 space-y-2">
+                  <div className="h-3 w-16 rounded bg-slate-200" />
+                  <div className="h-5 w-20 rounded bg-slate-300" />
+                </div>
+              ))}
+            </div>
+            <div className="border border-slate-200 rounded-xl p-3 space-y-2.5">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="h-7 w-full rounded-lg bg-slate-100" />
+              ))}
+            </div>
+          </div>
+        ) : (
+          report && (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="bg-sky-50 border border-sky-200 rounded-xl p-3">
+                  <div className="text-xs text-sky-800 font-semibold">Total Purchase</div>
+                  <div className="text-lg font-bold text-sky-950">
+                    {currency} {formatNum(report.totals.purchase)}
+                  </div>
+                </div>
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                  <div className="text-xs text-emerald-800 font-semibold">Total Sale</div>
+                  <div className="text-lg font-bold text-emerald-950">
+                    {currency} {formatNum(report.totals.sale)}
+                  </div>
+                </div>
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
+                  <div className="text-xs text-amber-800 font-semibold">Expenses</div>
+                  <div className="text-lg font-bold text-amber-950">
+                    {currency} {formatNum(report.totals.expenses)}
+                  </div>
+                </div>
+                <div className="bg-green-100 border border-green-300 rounded-xl p-3">
+                  <div className="text-xs text-green-800 font-semibold">Net Profit</div>
+                  <div className="text-lg font-bold text-green-950">
+                    {currency} {formatNum(report.totals.netProfit)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                <table className="w-full text-sm">
+                  <thead className="bg-[#0F4C81] text-white text-xs">
+                    <tr>
+                      <th className="px-3 py-2 text-left">Date</th>
+                      <th className="px-3 py-2 text-right">Purchase</th>
+                      <th className="px-3 py-2 text-right">Sale</th>
+                      <th className="px-3 py-2 text-right">Gross Profit</th>
+                      <th className="px-3 py-2 text-right">Expenses</th>
+                      <th className="px-3 py-2 text-right">Net Profit</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {report.dailyRows.map((r) => (
+                      <tr key={r.date}>
+                        <td className="px-3 py-2 font-medium">{r.date}</td>
+                        <td className="px-3 py-2 text-right">{currency} {formatNum(r.purchase)}</td>
+                        <td className="px-3 py-2 text-right">{currency} {formatNum(r.sale)}</td>
+                        <td className="px-3 py-2 text-right text-emerald-700 font-semibold">
+                          {currency} {formatNum(r.grossProfit)}
+                        </td>
+                        <td className="px-3 py-2 text-right">{currency} {formatNum(r.expenses)}</td>
+                        <td className="px-3 py-2 text-right font-bold text-green-800">
+                          {currency} {formatNum(r.netProfit)}
+                        </td>
+                      </tr>
+                    ))}
+                    {report.dailyRows.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
+                          No entries found in this date range.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )
+        )}
       </div>
     </ModalShell>
   );

@@ -22,11 +22,17 @@ export function formatQty(val: number): string {
 export function formatSubUnit(qty: number, unit: string): string {
   if (!Number.isFinite(qty) || qty <= 0) return '';
   const u = unit.toLowerCase();
-  if (u === 'kg' && qty < 1) {
-    return `${Math.round(qty * 1000)} g`;
+  if (u === 'kg') {
+    if (qty < 1) return `${Math.round(qty * 1000)} g`;
+    const whole = Math.floor(qty);
+    const grams = Math.round((qty - whole) * 1000);
+    if (grams > 0) return `${whole} kg ${grams} g`;
   }
-  if (u === 'litre' && qty < 1) {
-    return `${Math.round(qty * 1000)} ml`;
+  if (u === 'litre') {
+    if (qty < 1) return `${Math.round(qty * 1000)} ml`;
+    const whole = Math.floor(qty);
+    const ml = Math.round((qty - whole) * 1000);
+    if (ml > 0) return `${whole} L ${ml} ml`;
   }
   return '';
 }

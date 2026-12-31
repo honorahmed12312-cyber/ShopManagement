@@ -11,6 +11,8 @@ import {
   BarChart2,
   Coins,
   Package,
+  Tag,
+  BarChart3,
   Plus,
   Pencil,
   Trash2,
@@ -64,6 +66,9 @@ import {
   ConfirmDeleteModal,
   EditProductModal,
   ExpensesModal,
+  ProductsInventoryModal,
+  QuickSaleModal,
+  ReportsModal,
   ShopSettingsModal,
 } from './ShopModals';
 import { GalaModal } from './GalaModal';
@@ -133,6 +138,10 @@ export function ShopRegisterClient({
 
   // Modals
   const [showAddItem, setShowAddItem] = useState(false);
+  const [showSaleModal, setShowSaleModal] = useState(false);
+  const [salePreSelectedId, setSalePreSelectedId] = useState<string | null>(null);
+  const [showProductsModal, setShowProductsModal] = useState(false);
+  const [showReportsModal, setShowReportsModal] = useState(false);
   const [showGalaModal, setShowGalaModal] = useState(false);
   const [showExpensesModal, setShowExpensesModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -160,6 +169,9 @@ export function ShopRegisterClient({
       if (e.key !== 'Escape') return;
       const anyModalOpen =
         showAddItem ||
+        showSaleModal ||
+        showProductsModal ||
+        showReportsModal ||
         showGalaModal ||
         showExpensesModal ||
         showSettingsModal ||
@@ -180,6 +192,9 @@ export function ShopRegisterClient({
     search,
     cartItems.length,
     showAddItem,
+    showSaleModal,
+    showProductsModal,
+    showReportsModal,
     showGalaModal,
     showExpensesModal,
     showSettingsModal,
@@ -867,6 +882,33 @@ export function ShopRegisterClient({
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
+                onClick={() => setShowProductsModal(true)}
+                className={`shop-btn-tool inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+              >
+                <Package className="w-3.5 h-3.5 text-white/85" />
+                <span>{t.productsBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowSaleModal(true)}
+                className={`shop-btn-tool inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+              >
+                <Tag className="w-3.5 h-3.5 text-emerald-300" />
+                <span>{t.salesBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowReportsModal(true)}
+                className={`shop-btn-tool inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+              >
+                <BarChart3 className="w-3.5 h-3.5 text-amber-300" />
+                <span>{t.reportsBtn}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setShowExpensesModal(true)}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
                 title={t.isUr ? 'آج کے دیگر اخراجات شامل کریں' : 'Add / Edit Other Expenses'}
@@ -901,44 +943,7 @@ export function ShopRegisterClient({
             </div>
           </div>
 
-          {/* 4. CUSTOMER CART (when items selected) OR MAIN REGISTER TABLE */}
-          {showPosCart ? (
-            <CustomerCartBox
-              shopId={tenantId}
-              shopName={data.shop.name}
-              shopSubtitle={data.shop.subtitle}
-              date={selectedDate}
-              currency={currency}
-              lang={lang}
-              cart={cartItems}
-              showKhataTab={showKhataTab}
-              onCartChange={setCartItems}
-              onCloseCart={() => {
-                setCartItems([]);
-                setSearch('');
-              }}
-              onFocusSearch={() => {
-                searchInputRef.current?.focus();
-              }}
-              onSalePrinted={(receipt, count, isCredit) => {
-                setSearch('');
-                setCustomerReceipt(receipt);
-                showNotify(
-                  isCredit
-                    ? lang === 'ur'
-                      ? `${count} آئٹمز کھاتے میں محفوظ اور پرنٹ تیار!`
-                      : `${count} item(s) saved to Khata — printing receipt!`
-                    : lang === 'ur'
-                      ? `${count} آئٹمز فروخت ہو گئے — تھرمل رسید پرنٹ ہو رہی ہے!`
-                      : `${count} item(s) sold — printing thermal receipt!`
-                );
-                fetchRegister(selectedDate);
-                setTimeout(() => {
-                  triggerThermalPrint(data.shop.printFormat);
-                }, 120);
-              }}
-            />
-          ) : (
+          {/* 4. MAIN REGISTER TABLE (always full width; cart slides over right edge on top) */}
           <div className="glass-card rounded-2xl overflow-hidden">
             <div className="overflow-auto max-h-[420px]">
             <table dir={t.dir} className="w-full text-xs sm:text-[13px] border-collapse min-w-[680px]">
@@ -989,7 +994,8 @@ export function ShopRegisterClient({
                   <tr>
                     <td colSpan={visibleColCount} className="py-8 text-center text-slate-500">
                       No entries on {formatTableDate(selectedDate)}. Click{' '}
-                      <span className="font-bold text-[#0F4C81]">&ldquo;+ Add Item&rdquo;</span> or search a product above to sell.
+                      <span className="font-bold text-[#0F4C81]">&ldquo;+ Add Item&rdquo;</span> or{' '}
+                      <span className="font-bold text-[#0F4C81]">&ldquo;Sales&rdquo;</span> to add entries.
                     </td>
                   </tr>
                 ) : (
@@ -1006,17 +1012,7 @@ export function ShopRegisterClient({
                     return (
                       <tr
                         key={row.productId}
-                        onClick={() =>
-                          handleSelectSearchProduct({
-                            id: row.productId,
-                            nameEn: row.nameEn,
-                            nameUr: row.nameUr,
-                            unit: row.unit,
-                            sellingRate: row.sellingRate,
-                            currentStock: row.currentStock,
-                          })
-                        }
-                        title={t.isUr ? 'فروخت کے لیے کارٹ میں شامل کریں' : 'Click to add to Customer Cart'}
+                        onClick={() => { setSalePreSelectedId(row.productId); setShowSaleModal(true); }}
                         className={`cursor-pointer ${idx % 2 === 0 ? 'bg-white hover:bg-sky-50/60' : 'bg-[#F7FAFE] hover:bg-sky-50/60'}`}
                       >
                         <td className="py-1.5 px-2.5 text-center font-semibold text-slate-600 border-r border-slate-200">
@@ -1199,7 +1195,6 @@ export function ShopRegisterClient({
             </table>
             </div>
           </div>
-          )}
 
           {/* 5. BOTTOM 4 SUMMARY PANELS */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
@@ -1491,8 +1486,50 @@ export function ShopRegisterClient({
           active="register"
           supportShopId={supportShopId}
           lang={lang}
+          onReportsOfflineFallback={() => setShowReportsModal(true)}
         />
       </div>
+
+      {/* Right-Edge Slide-Over POS Cart Drawer (hidden when empty; slides right → left above everything!) */}
+      {showPosCart && (
+        <div className="fixed top-0 sm:top-[60px] right-0 bottom-0 z-[60] w-[96vw] sm:w-[680px] lg:w-[720px] no-print cart-drawer-in">
+          <CustomerCartBox
+            shopId={tenantId}
+            shopName={data.shop.name}
+            shopSubtitle={data.shop.subtitle}
+            date={selectedDate}
+            currency={currency}
+            lang={lang}
+            cart={cartItems}
+            showKhataTab={showKhataTab}
+            onCartChange={setCartItems}
+            onCloseCart={() => {
+              setCartItems([]);
+              setSearch('');
+            }}
+            onFocusSearch={() => {
+              searchInputRef.current?.focus();
+            }}
+            onSalePrinted={(receipt, count, isCredit) => {
+              setSearch('');
+              setCustomerReceipt(receipt);
+              showNotify(
+                isCredit
+                  ? lang === 'ur'
+                    ? `${count} آئٹمز کھاتے میں محفوظ اور پرنٹ تیار!`
+                    : `${count} item(s) saved to Khata — printing receipt!`
+                  : lang === 'ur'
+                    ? `${count} آئٹمز فروخت ہو گئے — تھرمل رسید پرنٹ ہو رہی ہے!`
+                    : `${count} item(s) sold — printing thermal receipt!`
+              );
+              fetchRegister(selectedDate);
+              setTimeout(() => {
+                triggerThermalPrint(data.shop.printFormat);
+              }, 120);
+            }}
+          />
+        </div>
+      )}
 
       {/* Modals */}
       {showAddItem && (
@@ -1503,6 +1540,7 @@ export function ShopRegisterClient({
           date={selectedDate}
           currency={currency}
           supportQuery={tenantQuery}
+          existingProducts={data.allProducts}
           lang={lang}
           onClose={() => setShowAddItem(false)}
           onSaved={(savedDate) => {
@@ -1544,6 +1582,62 @@ export function ShopRegisterClient({
         />
       )}
 
+      {showSaleModal && (
+        <QuickSaleModal
+          shopId={tenantId}
+          shopName={data.shop.name}
+          shopSubtitle={data.shop.subtitle}
+          products={data.allProducts}
+          todayProductIds={data.rows.map((r) => r.productId)}
+          date={selectedDate}
+          currency={currency}
+          supportQuery={tenantQuery}
+          preSelectedId={salePreSelectedId}
+          lang={lang}
+          showKhataTab={showKhataTab}
+          onClose={() => { setShowSaleModal(false); setSalePreSelectedId(null); }}
+          onSaved={(meta) => {
+            setSalePreSelectedId(null);
+            if (meta?.receipt) {
+              setCustomerReceipt(meta.receipt);
+            }
+            if (meta?.isCredit) {
+              showNotify(
+                lang === 'ur'
+                  ? 'ادھار فروخت کھاتے (Customers Directory) میں محفوظ اور تھرمل سلپ پرنٹ تیار!'
+                  : 'Udhaar sale saved to Khata — printing thermal slip!'
+              );
+            } else {
+              showNotify(
+                lang === 'ur'
+                  ? 'فروخت محفوظ ہو گئی — تھرمل رسید پرنٹ ہو رہی ہے!'
+                  : 'Sale recorded — printing thermal receipt!'
+              );
+            }
+            fetchRegister(selectedDate);
+            if (meta?.receipt) {
+              setTimeout(() => {
+                triggerThermalPrint(data.shop.printFormat);
+              }, 120);
+            }
+          }}
+        />
+      )}
+
+      {showProductsModal && (
+        <ProductsInventoryModal
+          shopId={tenantId}
+          products={data.allProducts}
+          date={selectedDate}
+          currency={currency}
+          supportQuery={tenantQuery}
+          lang={lang}
+          onClose={() => setShowProductsModal(false)}
+          onRefresh={() => fetchRegister(selectedDate)}
+          onEditProduct={(p) => setEditingProduct(p)}
+        />
+      )}
+
       {showExpensesModal && (
         <ExpensesModal
           shopId={tenantId}
@@ -1556,6 +1650,17 @@ export function ShopRegisterClient({
           lang={lang}
           onClose={() => setShowExpensesModal(false)}
           onSaved={() => fetchRegister(selectedDate)}
+        />
+      )}
+
+      {showReportsModal && (
+        <ReportsModal
+          shopId={tenantId}
+          defaultDate={selectedDate}
+          currency={currency}
+          supportQuery={tenantQuery}
+          lang={lang}
+          onClose={() => setShowReportsModal(false)}
         />
       )}
 

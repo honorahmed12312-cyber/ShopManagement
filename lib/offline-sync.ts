@@ -114,8 +114,8 @@ export async function safeSeedRegisterCacheFromSSR(
 }
 
 const warmedShops = new Set<string>();
-const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v29';
-const STATIC_CACHE_NAME = 'hisab-static-v29';
+const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v38';
+const STATIC_CACHE_NAME = 'hisab-static-v38';
 
 async function directCacheShopRoutes(routes: string[]): Promise<void> {
   if (typeof caches === 'undefined') return;
@@ -795,16 +795,33 @@ async function handleOfflineMutation(
       return jsonResponse({ error: 'Please provide valid product name, rates, and quantities.' }, 400);
     }
 
-    const existing = reg.allProducts.find(
-      (p) => p.nameEn.toLowerCase() === nameEn.toLowerCase()
-    );
+    const createNewProduct = Boolean(body?.createNewProduct);
+    const existing = createNewProduct
+      ? undefined
+      : reg.allProducts.find((p) => p.nameEn.toLowerCase() === nameEn.toLowerCase());
+
+    let finalNameEn = nameEn;
+    if (createNewProduct) {
+      const taken = new Set(reg.allProducts.map((p) => p.nameEn.toLowerCase()));
+      if (taken.has(finalNameEn.toLowerCase())) {
+        const [yyyy, mm, dd] = dateParam.split('-');
+        const dateTag = yyyy && mm && dd ? `${dd}-${mm}-${yyyy}` : dateParam;
+        finalNameEn = `${nameEn} (${dateTag})`;
+        let seq = 2;
+        while (taken.has(finalNameEn.toLowerCase())) {
+          finalNameEn = `${nameEn} (${dateTag} #${seq})`;
+          seq += 1;
+        }
+      }
+    }
+
     const tempId = existing ? existing.id : makeTempId('prod');
     const newStock = round2((existing ? existing.currentStock : Math.max(0, openingStock)) + purchaseQty);
 
     const updatedProduct: ProductItem = {
       id: tempId,
       shopId,
-      nameEn,
+      nameEn: finalNameEn,
       nameUr: nameUr ?? existing?.nameUr ?? null,
       unit,
       purchaseRate: round2(purchaseRate),
@@ -842,7 +859,7 @@ async function handleOfflineMutation(
         shopId,
         productId: tempId,
         date: dateParam,
-        nameEn,
+        nameEn: finalNameEn,
         nameUr: updatedProduct.nameUr,
         unit,
         purchasedQty: round2(purchaseQty),
@@ -883,7 +900,7 @@ async function handleOfflineMutation(
       body,
       tempId: existing ? null : tempId,
       tempKind: existing ? null : 'product',
-      label: `Add Item: ${nameEn}`,
+      label: `Add Item: ${finalNameEn}`,
       createdAt: Date.now(),
       retries: 0,
     });
@@ -1055,12 +1072,13 @@ async function handleOfflineMutation(
   if (method === 'DELETE' && itemMatch) {
     const productId = decodeURIComponent(itemMatch[1]);
     const scope = url.searchParams.get('scope') || 'day';
+    const force = url.searchParams.get('force') === 'true';
     const reg = await getOrSynthesizeRegister(shopId, dateParam);
     if (!reg) return jsonResponse({ error: 'Offline cache not ready.' }, 503);
 
     const existing = reg.allProducts.find((p) => p.id === productId);
     if (!existing) return jsonResponse({ error: 'Product not found in cache.' }, 404);
-    if (scope === 'product' && existing.hasPastHistory) {
+    if (scope === 'product' && existing.hasPastHistory && !force) {
       return jsonResponse({ error: 'Past records exist — protected from delete.' }, 403);
     }
 

@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
         ? Number(lowStockAlertRaw)
         : null;
     const entryDate = parseEntryDate(body?.date);
+    const createNewProduct = Boolean(body?.createNewProduct);
     const reqId = sanitizeReqId(body?.clientRequestId);
     const reqTag = reqId ? `[${reqId}]` : null;
 
@@ -82,49 +83,93 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // Case-insensitive lookup prevents "Sugar" vs "sugar" duplicate products
-      const existing = await tx.product.findFirst({
-        where: {
-          shopId,
-          nameEn: { equals: nameEn, mode: 'insensitive' },
-        },
-      });
+      let product;
+      if (createNewProduct) {
+        // Always create a separate brand-new Product row (never overwrite the selected product's ID!)
+        const similar = await tx.product.findMany({
+          where: {
+            shopId,
+            nameEn: { startsWith: nameEn, mode: 'insensitive' },
+          },
+          select: { nameEn: true },
+        });
+        const taken = new Set(similar.map((p) => p.nameEn.toLowerCase()));
+        let uniqueName = nameEn;
+        if (taken.has(uniqueName.toLowerCase())) {
+          const dd = String(entryDate.getUTCDate()).padStart(2, '0');
+          const mm = String(entryDate.getUTCMonth() + 1).padStart(2, '0');
+          const yyyy = entryDate.getUTCFullYear();
+          const dateTag = `${dd}-${mm}-${yyyy}`;
+          uniqueName = `${nameEn} (${dateTag})`;
+          let seq = 2;
+          while (taken.has(uniqueName.toLowerCase())) {
+            uniqueName = `${nameEn} (${dateTag} #${seq})`;
+            seq += 1;
+          }
+        }
 
-      const currentStockBase =
-        existing && existing.isActive
-          ? Number(existing.currentStock)
-          : Math.max(0, openingStock);
+        const newStock = Math.max(0, openingStock) + purchaseQty - soldQty;
+        if (newStock < 0) {
+          throw new Error('INSUFFICIENT_STOCK');
+        }
 
-      const newStock = currentStockBase + purchaseQty - soldQty;
-      if (newStock < 0) {
-        throw new Error('INSUFFICIENT_STOCK');
+        product = await tx.product.create({
+          data: {
+            shopId,
+            nameEn: uniqueName,
+            nameUr,
+            unit,
+            purchaseRate,
+            sellingRate,
+            currentStock: newStock,
+            lowStockAlert,
+          },
+        });
+      } else {
+        // Case-insensitive lookup prevents "Sugar" vs "sugar" duplicate products on normal entry
+        const existing = await tx.product.findFirst({
+          where: {
+            shopId,
+            nameEn: { equals: nameEn, mode: 'insensitive' },
+          },
+        });
+
+        const currentStockBase =
+          existing && existing.isActive
+            ? Number(existing.currentStock)
+            : Math.max(0, openingStock);
+
+        const newStock = currentStockBase + purchaseQty - soldQty;
+        if (newStock < 0) {
+          throw new Error('INSUFFICIENT_STOCK');
+        }
+
+        product = existing
+          ? await tx.product.update({
+              where: { id: existing.id },
+              data: {
+                nameUr: nameUr ?? existing.nameUr,
+                unit,
+                purchaseRate,
+                sellingRate,
+                currentStock: newStock,
+                lowStockAlert,
+                isActive: true,
+              },
+            })
+          : await tx.product.create({
+              data: {
+                shopId,
+                nameEn,
+                nameUr,
+                unit,
+                purchaseRate,
+                sellingRate,
+                currentStock: newStock,
+                lowStockAlert,
+              },
+            });
       }
-
-      const product = existing
-        ? await tx.product.update({
-            where: { id: existing.id },
-            data: {
-              nameUr: nameUr ?? existing.nameUr,
-              unit,
-              purchaseRate,
-              sellingRate,
-              currentStock: newStock,
-              lowStockAlert,
-              isActive: true,
-            },
-          })
-        : await tx.product.create({
-            data: {
-              shopId,
-              nameEn,
-              nameUr,
-              unit,
-              purchaseRate,
-              sellingRate,
-              currentStock: newStock,
-              lowStockAlert,
-            },
-          });
 
       if (purchaseQty > 0) {
         await tx.dailyPurchase.create({

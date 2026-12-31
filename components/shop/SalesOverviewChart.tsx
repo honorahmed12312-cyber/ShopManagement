@@ -132,6 +132,27 @@ export function SalesOverviewChart({
     return initialWeekPoints;
   }, [cache, period, initialWeekPoints]);
 
+  const periodTotalSales = useMemo(
+    () => points.reduce((sum, p) => sum + (Number(p.sales) || 0), 0),
+    [points]
+  );
+  const periodTotalProfit = useMemo(
+    () => points.reduce((sum, p) => sum + (Number(p.profit) || 0), 0),
+    [points]
+  );
+  const periodSaleLabel =
+    period === 'week'
+      ? isUr
+        ? 'ہفتہ وار سیل'
+        : 'Week Sale'
+      : period === 'month'
+        ? isUr
+          ? 'ماہانہ سیل'
+          : 'Month Sale'
+        : isUr
+          ? 'سالانہ سیل'
+          : 'Year Sale';
+
   // SVG coordinate space
   const W = 520;
   const H = 195;
@@ -231,6 +252,26 @@ export function SalesOverviewChart({
             <span>This Year</span>
             <ChevronDown className="w-3 h-3" />
           </button>
+        </div>
+      </div>
+
+      {/* Active Period Total Sale & Profit Strip (0 extra DB queries!) */}
+      <div className="px-4 pb-1.5 flex flex-wrap items-center justify-between gap-1.5" dir="ltr">
+        <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#eff5ff] border border-[#cfe0fb] px-2.5 py-1 text-[11px]">
+          <span className={`font-bold text-[#1e355e] ${isUr ? 'font-urdu' : ''}`}>
+            {periodSaleLabel}:
+          </span>
+          <span className="font-black text-[#0f62fe]">
+            {currency} {formatNum(periodTotalSales)}
+          </span>
+        </div>
+        <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#ecfdf3] border border-[#bbf7d0] px-2.5 py-1 text-[11px]">
+          <span className={`font-bold text-[#166534] ${isUr ? 'font-urdu' : ''}`}>
+            {isUr ? 'کل منافع:' : 'Profit:'}
+          </span>
+          <span className="font-black text-[#15803d]">
+            {currency} {formatNum(periodTotalProfit)}
+          </span>
         </div>
       </div>
 

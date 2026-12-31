@@ -216,6 +216,7 @@ export async function DELETE(
   const { shopId } = context;
   const { productId } = await params;
   const scope = request.nextUrl.searchParams.get('scope') || 'day';
+  const force = request.nextUrl.searchParams.get('force') === 'true';
   const entryDate = parseEntryDate(request.nextUrl.searchParams.get('date'));
   const todayDate = parseEntryDate();
   const todayIso = formatDateIso(todayDate);
@@ -230,30 +231,32 @@ export async function DELETE(
     }
 
     if (scope === 'product') {
-      const [pastPurchases, pastSales] = await Promise.all([
-        prisma.dailyPurchase.count({
-          where: { shopId, productId, entryDate: { not: todayDate } },
-        }),
-        prisma.dailySale.count({
-          where: { shopId, productId, entryDate: { not: todayDate } },
-        }),
-      ]);
+      if (!force) {
+        const [pastPurchases, pastSales] = await Promise.all([
+          prisma.dailyPurchase.count({
+            where: { shopId, productId, entryDate: { not: todayDate } },
+          }),
+          prisma.dailySale.count({
+            where: { shopId, productId, entryDate: { not: todayDate } },
+          }),
+        ]);
 
-      if (pastPurchases > 0 || pastSales > 0) {
-        return NextResponse.json(
-          {
-            error:
-              'Purani date ka record delete nahi ho sakta. Is product par purani entries maujood hain — sirf aaj ka data delete kiya ja sakta hai.',
-          },
-          { status: 403 }
-        );
+        if (pastPurchases > 0 || pastSales > 0) {
+          return NextResponse.json(
+            {
+              error:
+                'Purani date ka record delete nahi ho sakta. Is product par purani entries maujood hain — sirf aaj ka data delete kiya ja sakta hai.',
+            },
+            { status: 403 }
+          );
+        }
       }
 
-      // Hard delete: cascades to today's DailyPurchase & DailySale so stock, price & KPIs are all removed
+      // Hard delete (cascades to DailyPurchase & DailySale so stock, price & KPIs are cleanly removed)
       await prisma.product.deleteMany({
         where: { id: productId, shopId },
       });
-      return NextResponse.json({ ok: true, tenantId: shopId, deletedScope: 'product' });
+      return NextResponse.json({ ok: true, tenantId: shopId, deletedScope: 'product', forced: force });
     }
 
     if (formatDateIso(entryDate) !== todayIso) {

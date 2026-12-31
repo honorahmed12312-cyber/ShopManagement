@@ -15,7 +15,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { shopFetch } from '@/lib/shop-client-fetch';
-import { formatNum, formatQty, round2 } from '@/lib/format';
+import { formatNum, formatQty, formatSubUnit, round2 } from '@/lib/format';
 import { generateTxnId } from '@/lib/txn-id';
 import type { Lang } from './lang';
 import type { CustomerReceiptData } from './ThermalReceipt';
@@ -37,6 +37,8 @@ export interface PosCartItem {
   sellingRate: number;
   maxStock: number;
   quantity: number;
+  mode?: 'qty' | 'amount';
+  amountInput?: string;
 }
 
 /**
@@ -387,6 +389,7 @@ export function CustomerCartBox({
   const isUr = lang === 'ur';
   const [isCredit, setIsCredit] = useState(false);
   const [note, setNote] = useState('');
+  const [cashReceived, setCashReceived] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -404,7 +407,8 @@ export function CustomerCartBox({
       onCartChange(cart.filter((c) => c.productId !== productId));
       return;
     }
-    if (nextQty > target.maxStock) {
+    const cleanQty = Math.round((nextQty + Number.EPSILON) * 1000) / 1000;
+    if (cleanQty > target.maxStock) {
       setError(
         isUr
           ? `زیادہ سے زیادہ ${formatQty(target.maxStock)} ${target.unit} موجود ہے۔`
@@ -414,7 +418,58 @@ export function CustomerCartBox({
     }
     onCartChange(
       cart.map((c) =>
-        c.productId === productId ? { ...c, quantity: round2(nextQty) } : c
+        c.productId === productId
+          ? { ...c, quantity: cleanQty, mode: 'qty', amountInput: '' }
+          : c
+      )
+    );
+  }
+
+  function updateMode(productId: string, mode: 'qty' | 'amount') {
+    setError('');
+    onCartChange(
+      cart.map((c) => {
+        if (c.productId !== productId) return c;
+        if (mode === 'amount') {
+          const initialAmt = round2(c.quantity * c.sellingRate);
+          return {
+            ...c,
+            mode: 'amount',
+            amountInput: initialAmt > 0 ? String(initialAmt) : '',
+          };
+        }
+        return { ...c, mode: 'qty', amountInput: '' };
+      })
+    );
+  }
+
+  function updateAmount(productId: string, rawVal: string) {
+    setError('');
+    const target = cart.find((c) => c.productId === productId);
+    if (!target) return;
+    const amt = Number(rawVal || 0);
+    if (rawVal !== '' && target.sellingRate > 0) {
+      const calcQty = Math.round(((amt / target.sellingRate) + Number.EPSILON) * 1000) / 1000;
+      if (calcQty > target.maxStock) {
+        const maxAmt = round2(target.maxStock * target.sellingRate);
+        setError(
+          isUr
+            ? `زیادہ سے زیادہ رقم ${currency} ${formatNum(maxAmt)} (${formatQty(target.maxStock)} ${target.unit}) ہے۔`
+            : `Max amount for "${target.nameEn}": ${currency} ${formatNum(maxAmt)} (${formatQty(target.maxStock)} ${target.unit}).`
+        );
+      }
+      onCartChange(
+        cart.map((c) =>
+          c.productId === productId
+            ? { ...c, mode: 'amount', amountInput: rawVal, quantity: Math.max(0, calcQty) }
+            : c
+        )
+      );
+      return;
+    }
+    onCartChange(
+      cart.map((c) =>
+        c.productId === productId ? { ...c, mode: 'amount', amountInput: rawVal, quantity: 0 } : c
       )
     );
   }
@@ -422,9 +477,15 @@ export function CustomerCartBox({
   function updateRate(productId: string, nextRate: number) {
     if (Number.isNaN(nextRate) || nextRate < 0) return;
     onCartChange(
-      cart.map((c) =>
-        c.productId === productId ? { ...c, sellingRate: nextRate } : c
-      )
+      cart.map((c) => {
+        if (c.productId !== productId) return c;
+        if (c.mode === 'amount' && c.amountInput && nextRate > 0) {
+          const calcQty =
+            Math.round(((Number(c.amountInput) / nextRate) + Number.EPSILON) * 1000) / 1000;
+          return { ...c, sellingRate: nextRate, quantity: Math.max(0, calcQty) };
+        }
+        return { ...c, sellingRate: nextRate };
+      })
     );
   }
 
@@ -432,13 +493,39 @@ export function CustomerCartBox({
     onCartChange(cart.filter((c) => c.productId !== productId));
   }
 
+  function getLineTotal(item: PosCartItem): number {
+    if (item.mode === 'amount') {
+      return round2(Number(item.amountInput || 0));
+    }
+    return round2(item.quantity * item.sellingRate);
+  }
+
   const grandTotal = round2(
-    cart.reduce((sum, item) => sum + item.quantity * item.sellingRate, 0)
+    cart.reduce((sum, item) => sum + getLineTotal(item), 0)
   );
 
   async function handleCheckout() {
     if (cart.length === 0 || submitting) return;
     setError('');
+    for (const item of cart) {
+      if (item.quantity <= 0) {
+        setError(
+          isUr
+            ? `"${item.nameEn}" کی مقدار یا رقم درج کریں۔`
+            : `Enter a valid qty or amount for "${item.nameEn}".`
+        );
+        return;
+      }
+      if (item.quantity > item.maxStock) {
+        setError(
+          isUr
+            ? `"${item.nameEn}" کا اسٹاک کم ہے (زیادہ سے زیادہ ${formatQty(item.maxStock)} ${item.unit})۔`
+            : `Not enough stock for "${item.nameEn}" (max ${formatQty(item.maxStock)} ${item.unit}).`
+        );
+        return;
+      }
+    }
+
     setSubmitting(true);
 
     const completedItems: CustomerReceiptData['items'] = [];
@@ -446,13 +533,20 @@ export function CustomerCartBox({
 
     try {
       for (const item of cart) {
-        const res = await shopFetch(
-          shopId,
-          `/api/shop/sales?tenantId=${encodeURIComponent(shopId)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+        const isAmt = item.mode === 'amount';
+        const lineTotal = getLineTotal(item);
+        const bodyPayload = isAmt
+          ? {
+              tenantId: shopId,
+              productId: item.productId,
+              amount: lineTotal,
+              sellingRate: item.sellingRate,
+              date,
+              isCredit,
+              transactionId: txnId,
+              notes: note.trim() || undefined,
+            }
+          : {
               tenantId: shopId,
               productId: item.productId,
               quantity: item.quantity,
@@ -461,7 +555,15 @@ export function CustomerCartBox({
               isCredit,
               transactionId: txnId,
               notes: note.trim() || undefined,
-            }),
+            };
+
+        const res = await shopFetch(
+          shopId,
+          `/api/shop/sales?tenantId=${encodeURIComponent(shopId)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(bodyPayload),
           }
         );
 
@@ -478,7 +580,7 @@ export function CustomerCartBox({
           unit: item.unit,
           quantity: item.quantity,
           sellingRate: item.sellingRate,
-          lineTotal: round2(item.quantity * item.sellingRate),
+          lineTotal,
         });
       }
 
@@ -509,296 +611,462 @@ export function CustomerCartBox({
 
       onCartChange([]);
       setNote('');
+      setCashReceived('');
       onSalePrinted(receipt, completedItems.length, isCredit);
     } finally {
       setSubmitting(false);
     }
   }
 
-  const totalPieces = round2(cart.reduce((sum, item) => sum + item.quantity, 0));
+  const totalPieces = Math.round(
+    (cart.reduce((sum, item) => sum + item.quantity, 0) + Number.EPSILON) * 1000
+  ) / 1000;
+  const cashReceivedNum = cashReceived === '' ? null : Number(cashReceived);
+  const changeToReturn =
+    !isCredit && cashReceivedNum !== null && Number.isFinite(cashReceivedNum)
+      ? round2(cashReceivedNum - grandTotal)
+      : null;
 
   return (
-    <div dir={isUr ? 'rtl' : 'ltr'} className="glass-card rounded-2xl overflow-hidden border-2 border-[#0f4c81]/20 shadow-lg">
-      {/* Clean Top Bar */}
-      <div className="bg-[#0f2942] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-[#ffce44] text-[#0f2942] flex items-center justify-center shrink-0">
-            <ShoppingBag className="w-4 h-4" />
-          </div>
-          <div>
-            <div className={`text-sm font-black leading-tight ${isUr ? 'font-urdu text-base' : ''}`}>
-              {isUr ? 'کسٹمر بل / کارٹ' : 'Customer Bill / Cart'}
-            </div>
-            <div className={`text-[11px] text-sky-100/80 font-medium ${isUr ? 'font-urdu' : ''}`}>
+    <div
+      dir={isUr ? 'rtl' : 'ltr'}
+      className="h-full bg-white rounded-none sm:rounded-tl-2xl overflow-hidden border-l-2 border-t-2 border-[#0b233a]/25 shadow-[-20px_0_50px_-14px_rgba(10,37,64,0.38)] flex flex-col"
+    >
+      {/* 1. HEADER BAR (Pinned Top) */}
+      <div className="shrink-0 bg-[#0b233a] text-white px-4 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <ShoppingBag className="w-6 h-6 text-[#ffce44] shrink-0" />
+          <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
+            <h2 className={`text-base sm:text-lg font-black tracking-tight leading-none ${isUr ? 'font-urdu text-xl' : ''}`}>
+              {isUr ? 'موجودہ سیل' : 'Current Sale'}
+            </h2>
+            <span className="text-white/30 font-light hidden sm:inline">|</span>
+            <span className={`text-xs sm:text-[13px] font-semibold text-sky-100/90 ${isUr ? 'font-urdu' : ''}`}>
               {isUr
-                ? `${cart.length} آئٹم • کل ${formatQty(totalPieces)} عدد`
-                : `${cart.length} ${cart.length === 1 ? 'item' : 'items'} • ${formatQty(totalPieces)} qty total`}
-            </div>
+                ? `${cart.length} آئٹم • کل مقدار: ${formatQty(totalPieces)}`
+                : `${cart.length} ${cart.length === 1 ? 'Item' : 'Items'} • Qty: ${formatQty(totalPieces)}`}
+            </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {cart.length > 0 && (
             <button
               type="button"
-              onClick={() => onCartChange([])}
-              className="rounded-xl bg-rose-500/85 hover:bg-rose-600 px-3 py-1.5 text-xs font-bold cursor-pointer transition"
+              onClick={() => {
+                onCartChange([]);
+                setCashReceived('');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer transition shadow-sm"
             >
-              {isUr ? 'سب ہٹائیں' : 'Clear All'}
+              <Trash2 className="w-3.5 h-3.5" />
+              <span className={isUr ? 'font-urdu' : ''}>{isUr ? 'سب صاف' : 'Clear All'}</span>
             </button>
           )}
           <button
             type="button"
             onClick={onCloseCart}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 px-3 py-1.5 text-xs font-bold cursor-pointer transition"
+            className="inline-flex items-center justify-center rounded-lg hover:bg-white/15 p-1.5 cursor-pointer transition text-white"
+            title={isUr ? 'بند کریں (ESC)' : 'Close (ESC)'}
           >
-            <X className="w-3.5 h-3.5" />
-            <span className={isUr ? 'font-urdu' : ''}>
-              {isUr ? 'بند کریں (ESC)' : 'Back (ESC)'}
-            </span>
+            <X className="w-5 h-5" />
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="mx-4 mt-3 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-700 text-xs font-bold">
+        <div className="shrink-0 mx-3 mt-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-300 text-rose-700 text-xs font-bold leading-snug">
           {error}
         </div>
       )}
 
-      {/* 2-Column POS Layout: Big Easy Item Cards + Right Bill Summary */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 bg-slate-50/70">
-        {/* LEFT: Clean Big-Touch Item List (NO cramped table!) */}
-        <div className="lg:col-span-8 p-3 sm:p-4 space-y-2.5 max-h-[420px] overflow-y-auto">
-          {cart.map((item, idx) => {
-            const lineTotal = round2(item.quantity * item.sellingRate);
-            return (
-              <div
-                key={item.productId}
-                className="rounded-2xl bg-white border border-slate-200 hover:border-[#0f4c81]/40 shadow-xs p-3 sm:p-3.5 transition"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  {/* Product Name & Stock Pill */}
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <span className="w-6 h-6 rounded-lg bg-[#0f4c81]/10 text-[#0f4c81] text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
-                      {idx + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-sm sm:text-[15px] font-black text-slate-900 leading-snug break-words">
-                        {item.nameEn}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 mt-0.5">
-                        {item.nameUr && (
-                          <span className="font-urdu text-xs text-slate-500">{item.nameUr}</span>
-                        )}
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10.5px] font-bold">
-                          {isUr ? 'اسٹاک:' : 'Stock:'} {formatQty(item.maxStock)} {item.unit}
-                        </span>
+      {/* 2. NEAT HORIZONTAL TABLE (4 spacious columns — ONLY middle area scrolls!) */}
+      <div className="flex-1 min-h-0 overflow-auto bg-white">
+        <table className="w-full border-collapse min-w-[500px]">
+          <thead className="sticky top-0 z-10 bg-[#f1f5f9] border-b border-slate-200 text-[#0f2942] text-xs font-extrabold">
+            <tr>
+              <th className={`py-2.5 px-3 ${isUr ? 'text-right' : 'text-left'}`}>
+                {isUr ? 'آئٹم / پروڈکٹ' : 'Item'}
+              </th>
+              <th className="py-2.5 px-3 text-center w-[250px]">
+                {isUr ? 'مقدار / رقم سے' : 'Qty / By Amount'}
+              </th>
+              <th className="py-2.5 px-2.5 text-center w-[125px]">
+                {isUr ? 'ریٹ / رقم' : 'Rate & Total'}
+              </th>
+              <th className="py-2.5 px-2.5 text-center w-[64px]">
+                {isUr ? 'ہٹائیں' : 'Action'}
+              </th>
+            </tr>
+          </thead>
+
+          <tbody className="divide-y divide-slate-100">
+            {cart.map((item, idx) => {
+              const isAmt = item.mode === 'amount';
+              const lineTotal = getLineTotal(item);
+              const subUnit = formatSubUnit(item.quantity, item.unit);
+              const unitLower = item.unit.toLowerCase();
+              const quickFractions =
+                unitLower === 'kg'
+                  ? [
+                      { label: '250g', val: 0.25 },
+                      { label: '500g', val: 0.5 },
+                      { label: '750g', val: 0.75 },
+                      { label: '1kg', val: 1 },
+                    ]
+                  : unitLower === 'litre'
+                    ? [
+                        { label: '250ml', val: 0.25 },
+                        { label: '500ml', val: 0.5 },
+                        { label: '1L', val: 1 },
+                      ]
+                    : null;
+
+              return (
+                <tr key={item.productId} className="hover:bg-sky-50/45 transition-colors">
+                  {/* ITEM NAME (clean & highlighted!) */}
+                  <td className="py-2.5 px-3 align-middle">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-6 h-6 rounded-lg bg-[#e6effa] text-[#0F4C81] text-xs font-black flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[13.5px] font-extrabold text-[#0b233a] leading-snug break-words">
+                          {item.nameEn}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          {item.nameUr && (
+                            <span className="font-urdu text-[11.5px] font-semibold text-[#1e4a7a]">
+                              {item.nameUr}
+                            </span>
+                          )}
+                          <span className="text-[10px] font-bold text-slate-400">
+                            ({item.unit})
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  </td>
 
-                  {/* Delete Button */}
-                  <button
-                    type="button"
-                    onClick={() => removeItem(item.productId)}
-                    className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl cursor-pointer transition shrink-0"
-                    title={isUr ? 'ہٹائیں' : 'Remove item'}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Controls Row: Big Qty Stepper | Editable Rate | Bold Line Total */}
-                <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-3">
-                    {/* Quantity Stepper */}
-                    <div className="flex flex-col gap-0.5">
-                      <span className={`text-[10px] font-bold uppercase text-slate-500 ${isUr ? 'font-urdu normal-case text-[11px]' : ''}`}>
-                        {isUr ? 'تعداد' : 'Quantity'}
-                      </span>
-                      <div className="inline-flex items-center rounded-xl border-2 border-slate-200 bg-slate-50 overflow-hidden">
+                  {/* QTY / BY AMOUNT CONTROL (spacious tab buttons on every row!) */}
+                  <td className="py-2.5 px-3 align-middle">
+                    <div className="flex flex-col items-center gap-1.5">
+                      {/* Comfortable horizontal tab-style switcher */}
+                      <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 w-full max-w-[200px]">
                         <button
                           type="button"
-                          onClick={() => updateQty(item.productId, round2(item.quantity - 1))}
-                          className="w-9 h-9 flex items-center justify-center hover:bg-slate-200 text-slate-800 cursor-pointer transition"
-                          aria-label="Decrease quantity"
+                          onClick={() => updateMode(item.productId, 'qty')}
+                          className={`flex-1 py-1 px-2.5 rounded-md text-[11px] font-extrabold leading-none cursor-pointer transition ${
+                            !isAmt
+                              ? 'bg-[#0F4C81] text-white shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
                         >
-                          <Minus className="w-4 h-4" />
+                          {isUr ? 'مقدار (Qty)' : 'By Qty'}
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => updateMode(item.productId, 'amount')}
+                          className={`flex-1 py-1 px-2.5 rounded-md text-[11px] font-extrabold leading-none cursor-pointer transition ${
+                            isAmt
+                              ? 'bg-emerald-600 text-white shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {isUr ? `رقم (${currency})` : `By ${currency}`}
+                        </button>
+                      </div>
+
+                      {isAmt ? (
+                        <div className="relative w-full max-w-[200px]">
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="any"
+                            value={item.amountInput ?? ''}
+                            onChange={(e) => updateAmount(item.productId, e.target.value)}
+                            placeholder={isUr ? 'رقم درج کریں (مثلاً 200)' : 'Enter amount (e.g. 200)'}
+                            className="w-full h-8 px-2.5 pr-9 rounded-lg border-2 border-emerald-400 bg-emerald-50/50 text-xs font-black text-center text-slate-900 focus:outline-none focus:border-emerald-600"
+                          />
+                          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9.5px] font-extrabold text-emerald-700 pointer-events-none">
+                            {currency}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden shadow-2xs">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateQty(
+                                item.productId,
+                                unitLower === 'kg' || unitLower === 'litre'
+                                  ? item.quantity <= 1
+                                    ? item.quantity - 0.25
+                                    : item.quantity - 1
+                                  : item.quantity - 1
+                              )
+                            }
+                            className="w-8 h-8 flex items-center justify-center text-[#0F4C81] hover:bg-sky-50 cursor-pointer transition"
+                            aria-label="Decrease quantity"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <input
+                            type="number"
+                            min="0.001"
+                            step="any"
+                            value={item.quantity}
+                            onChange={(e) => updateQty(item.productId, Number(e.target.value))}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                onFocusSearch?.();
+                              }
+                            }}
+                            className="w-16 h-8 text-center text-sm font-black text-slate-900 bg-white outline-none border-x border-slate-200"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => updateQty(item.productId, item.quantity + 1)}
+                            className="w-8 h-8 flex items-center justify-center text-[#0F4C81] hover:bg-sky-50 cursor-pointer transition"
+                            aria-label="Increase quantity"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Subtle sub-line: gram/ml badge + quick chips */}
+                      {(subUnit || isAmt || quickFractions) && (
+                        <div className="flex flex-wrap items-center justify-center gap-1">
+                          {!isAmt &&
+                            quickFractions?.map((chip) => (
+                              <button
+                                key={chip.label}
+                                type="button"
+                                onClick={() => updateQty(item.productId, chip.val)}
+                                className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer transition ${
+                                  Math.abs(item.quantity - chip.val) < 0.001
+                                    ? 'bg-[#0F4C81] text-white border-[#0F4C81]'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-sky-300 hover:bg-sky-50'
+                                }`}
+                              >
+                                {chip.label}
+                              </button>
+                            ))}
+                          {isAmt && (
+                            <span className="text-[10px] font-bold text-[#0F4C81] bg-sky-50 border border-sky-200 rounded px-1.5 py-0.5">
+                              {formatQty(item.quantity)} {item.unit}
+                              {subUnit ? ` (${subUnit})` : ''}
+                            </span>
+                          )}
+                          {!isAmt && subUnit && !quickFractions && (
+                            <span className="text-[10px] font-bold text-[#0F4C81] bg-sky-50 border border-sky-200 rounded px-1.5 py-0.5">
+                              {subUnit}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </td>
+
+                  {/* RATE & COMPACT LINE TOTAL */}
+                  <td className="py-2.5 px-2.5 text-center align-middle whitespace-nowrap">
+                    <div className="inline-flex flex-col items-center gap-1">
+                      <div className="inline-flex items-center justify-center gap-0.5 text-xs font-semibold text-slate-600" dir="ltr">
+                        <span className="text-[10px] text-slate-400">{currency}</span>
                         <input
                           type="number"
-                          min="0.01"
+                          min="0"
                           step="any"
-                          value={item.quantity}
-                          onChange={(e) => updateQty(item.productId, Number(e.target.value))}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              onFocusSearch?.();
-                            } else if (e.key === 'ArrowUp') {
-                              e.preventDefault();
-                              updateQty(item.productId, round2(item.quantity + 1));
-                            } else if (e.key === 'ArrowDown') {
-                              e.preventDefault();
-                              updateQty(item.productId, round2(item.quantity - 1));
-                            }
-                          }}
-                          className="w-14 h-9 text-center text-sm font-black bg-white text-slate-900 outline-none"
+                          value={item.sellingRate}
+                          onChange={(e) => updateRate(item.productId, Number(e.target.value))}
+                          className="w-16 h-7 px-1 rounded-md border border-slate-200 hover:border-slate-300 focus:border-[#0F4C81] bg-white text-xs font-bold text-center text-slate-800 outline-none transition"
                         />
-                        <button
-                          type="button"
-                          onClick={() => updateQty(item.productId, round2(item.quantity + 1))}
-                          className="w-9 h-9 flex items-center justify-center hover:bg-emerald-100 text-emerald-700 cursor-pointer transition"
-                          aria-label="Increase quantity"
-                        >
-                          <Plus className="w-4 h-4" />
-                        </button>
                       </div>
-                    </div>
-
-                    {/* Editable Selling Rate */}
-                    <div className="flex flex-col gap-0.5">
-                      <span className={`text-[10px] font-bold uppercase text-slate-500 ${isUr ? 'font-urdu normal-case text-[11px]' : ''}`}>
-                        {isUr ? `ریٹ (${currency})` : `Rate (${currency})`}
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-xs font-black text-[#0a6b3e]" dir="ltr">
+                        {currency} {formatNum(lineTotal)}
                       </span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={item.sellingRate}
-                        onChange={(e) => updateRate(item.productId, Number(e.target.value))}
-                        className="w-24 h-9 px-2.5 rounded-xl border-2 border-slate-200 bg-white text-sm font-black text-center text-slate-900 focus:outline-none focus:border-[#0f4c81]"
-                      />
                     </div>
-                  </div>
+                  </td>
 
-                  {/* Line Total */}
-                  <div className="text-right min-w-[95px]">
-                    <span className={`block text-[10px] font-bold uppercase text-slate-500 ${isUr ? 'font-urdu normal-case text-[11px]' : ''}`}>
-                      {isUr ? 'رقم' : 'Total'}
-                    </span>
-                    <span className="text-lg font-black text-[#0f6b47] whitespace-nowrap" dir="ltr">
-                      {currency} {formatNum(lineTotal)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                  {/* DELETE ACTION */}
+                  <td className="py-2 px-2.5 text-center align-middle">
+                    <button
+                      type="button"
+                      onClick={() => removeItem(item.productId)}
+                      className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-500 hover:text-rose-600 cursor-pointer transition"
+                      title={isUr ? 'ہٹائیں' : 'Remove item'}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
-        {/* RIGHT: Crystal-Clear Bill Summary & One-Tap Checkout */}
-        <div className="lg:col-span-4 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 p-4 sm:p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-4">
-            {/* Big Grand Total Box */}
-            <div className="rounded-2xl bg-gradient-to-br from-[#0f2942] to-[#1a4a78] text-white p-4 text-center shadow-md">
-              <div className={`text-[11px] font-bold uppercase tracking-widest text-sky-200 ${isUr ? 'font-urdu tracking-normal normal-case text-xs' : ''}`}>
-                {isUr ? 'کل بل رقم' : 'Total Bill'}
-              </div>
-              <div className="text-3xl font-black tracking-tight mt-1 text-[#ffce44]" dir="ltr">
+      {/* 3. SUMMARY STRIP + PAYMENT + PRINT (Pinned Bottom — NEVER clipped!) */}
+      <div className="shrink-0 bg-white border-t border-slate-200 px-3.5 py-2.5 space-y-2.5">
+        {/* Neat Horizontal Summary Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 overflow-hidden pl-3">
+          <div className="flex flex-wrap items-center gap-3 py-1.5 text-xs font-bold text-slate-700">
+            <span className="inline-flex items-center gap-1">
+              <span className="text-[#0F4C81]">●</span>
+              {cart.length} {isUr ? 'آئٹم' : cart.length === 1 ? 'Item' : 'Items'}
+            </span>
+            <span className="text-slate-300">|</span>
+            <span>
+              {formatQty(totalPieces)} {isUr ? 'مقدار' : 'Qty'}
+            </span>
+            <span className="text-slate-300">|</span>
+            <span>
+              {isUr ? 'سب ٹوٹل:' : 'Sub Total:'}{' '}
+              <strong className="text-[#0b233a]" dir="ltr">
                 {currency} {formatNum(grandTotal)}
-              </div>
-              <div className={`text-[11px] text-sky-100/80 mt-1 ${isUr ? 'font-urdu' : ''}`}>
-                {isUr
-                  ? `${cart.length} آئٹمز • ${formatQty(totalPieces)} عدد`
-                  : `${cart.length} ${cart.length === 1 ? 'item' : 'items'} • ${formatQty(totalPieces)} pcs`}
-              </div>
-            </div>
-
-            {/* Simple Payment Mode Toggle */}
-            <div className="space-y-1.5">
-              <div className={`text-[11px] font-extrabold uppercase tracking-wider text-slate-500 ${isUr ? 'font-urdu normal-case tracking-normal text-xs' : ''}`}>
-                {isUr ? 'ادائیگی کا طریقہ' : 'Payment Mode'}
-              </div>
-              <div className={`grid gap-2 ${showKhataTab ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                <button
-                  type="button"
-                  onClick={() => setIsCredit(false)}
-                  className={`py-2.5 px-3 rounded-xl text-xs font-extrabold border-2 inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                    !isCredit
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  <Banknote className="w-4 h-4 shrink-0" />
-                  <span className={isUr ? 'font-urdu text-sm' : ''}>
-                    {isUr ? 'نقد (Cash)' : 'Cash'}
-                  </span>
-                </button>
-                {showKhataTab && (
-                  <button
-                    type="button"
-                    onClick={() => setIsCredit(true)}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-extrabold border-2 inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                      isCredit
-                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    <BookText className="w-4 h-4 shrink-0" />
-                    <span className={isUr ? 'font-urdu text-sm' : ''}>
-                      {isUr ? 'ادھار / کھاتہ' : 'Khata'}
-                    </span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {isCredit && (
-              <div className="space-y-1">
-                <label className={`text-[11px] font-bold text-amber-800 ${isUr ? 'font-urdu text-xs' : ''}`}>
-                  {isUr ? 'گاہک کا نام یا نوٹ (اختیاری)' : 'Customer Name / Note (optional)'}
-                </label>
-                <input
-                  type="text"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder={isUr ? 'مثلاً علی احمد' : 'e.g. Ali Ahmed'}
-                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-amber-300 bg-amber-50 text-sm font-semibold text-slate-900 focus:outline-none focus:border-amber-500"
-                />
-              </div>
-            )}
+              </strong>
+            </span>
           </div>
 
-          {/* Primary Big Checkout Button */}
-          <div className="space-y-2 pt-2">
+          <div className="bg-[#0b233a] text-white px-4 py-2 flex items-center gap-2 ml-auto">
+            <span className={`text-xs font-bold text-sky-100 ${isUr ? 'font-urdu' : ''}`}>
+              {isUr ? 'گرینڈ ٹوٹل:' : 'Grand Total:'}
+            </span>
+            <span className="text-lg sm:text-xl font-black text-[#ffce44] whitespace-nowrap" dir="ltr">
+              {currency} {formatNum(grandTotal)}
+            </span>
+          </div>
+        </div>
+
+        {/* Clean 2-Column Cash / Khata Toggle */}
+        <div className={`grid gap-2 ${showKhataTab ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          <button
+            type="button"
+            onClick={() => setIsCredit(false)}
+            className={`h-10 px-3 rounded-xl border-2 inline-flex items-center justify-center gap-2 text-sm font-extrabold cursor-pointer transition ${
+              !isCredit
+                ? 'bg-[#0b426b] border-[#0b426b] text-white shadow-sm'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <Banknote className="w-4 h-4 shrink-0" />
+            <span className={isUr ? 'font-urdu' : ''}>{isUr ? 'نقد (Cash)' : 'Cash'}</span>
+          </button>
+          {showKhataTab && (
+            <button
+              type="button"
+              onClick={() => setIsCredit(true)}
+              className={`h-10 px-3 rounded-xl border-2 inline-flex items-center justify-center gap-2 text-sm font-extrabold cursor-pointer transition ${
+                isCredit
+                  ? 'bg-amber-500 border-amber-500 text-white shadow-sm'
+                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <BookText className="w-4 h-4 shrink-0" />
+              <span className={isUr ? 'font-urdu' : ''}>{isUr ? 'ادھار / کھاتہ' : 'Khata'}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Bottom Action Row: Cash Received | Change Due | Complete Sale & Print */}
+        {isCredit ? (
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={isUr ? 'گاہک کا نام یا نوٹ (اختیاری)...' : 'Customer name or note (optional)...'}
+              className="flex-1 h-11 px-3.5 rounded-xl border-2 border-amber-300 bg-amber-50 text-sm font-semibold text-slate-900 focus:outline-none focus:border-amber-500"
+            />
             <button
               type="button"
               disabled={cart.length === 0 || submitting}
               onClick={handleCheckout}
-              className={`w-full py-3.5 px-4 rounded-2xl text-white text-sm sm:text-[15px] font-black shadow-lg inline-flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed ${
-                isCredit
-                  ? 'bg-amber-500 hover:bg-amber-600'
-                  : 'bg-emerald-600 hover:bg-emerald-700'
-              } ${isUr ? 'font-urdu text-base' : ''}`}
+              className={`h-11 px-5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-black shadow-md inline-flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${
+                isUr ? 'font-urdu text-base' : ''
+              }`}
             >
               {submitting ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <Printer className="w-5 h-5" />
+                <Printer className="w-4 h-4" />
               )}
               <span>
                 {submitting
                   ? isUr
                     ? 'محفوظ ہو رہا ہے...'
                     : 'Saving...'
-                  : isCredit
-                    ? isUr
-                      ? 'کھاتے میں لکھیں اور پرنٹ'
-                      : 'Save Khata & Print'
-                    : isUr
-                      ? 'سیل مکمل اور پرنٹ رسید'
-                      : 'Sale & Print Receipt'}
+                  : isUr
+                    ? 'کھاتے میں لکھیں اور پرنٹ'
+                    : 'Save Khata & Print'}
               </span>
             </button>
-            <div className="text-center text-[10.5px] font-semibold text-slate-400">
-              {isUr
-                ? 'مزید آئٹم ڈالنے کے لیے اوپر سرچ کریں • بند کرنے کے لیے ESC دبائیں'
-                : 'Search above to add more • Press ESC to close'}
-            </div>
           </div>
-        </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+            <div className="sm:col-span-4">
+              <label className={`block text-[11px] font-bold text-slate-600 mb-1 ${isUr ? 'font-urdu text-xs' : ''}`}>
+                {isUr ? `وصول نقد (${currency})` : `Cash Received (${currency})`}
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={cashReceived}
+                onChange={(e) => setCashReceived(e.target.value)}
+                placeholder={isUr ? 'رقم درج کریں...' : 'Enter amount...'}
+                className="w-full h-11 px-3 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:border-[#0F4C81]"
+              />
+            </div>
+
+            <div
+              className={`sm:col-span-3 h-11 rounded-xl border px-3 flex flex-col justify-center leading-tight ${
+                changeToReturn !== null && changeToReturn < 0
+                  ? 'bg-rose-50 border-rose-200 text-rose-800'
+                  : 'bg-[#e6f9ed] border-[#b7ebc9] text-[#0b6b3a]'
+              }`}
+            >
+              <span className={`text-[10px] font-bold ${isUr ? 'font-urdu' : ''}`}>
+                {changeToReturn !== null && changeToReturn < 0
+                  ? isUr
+                    ? 'کم رقم:'
+                    : 'Short:'
+                  : isUr
+                    ? 'بقایا واپس:'
+                    : 'Change Due:'}
+              </span>
+              <span className="text-sm sm:text-base font-black whitespace-nowrap" dir="ltr">
+                {currency} {formatNum(changeToReturn === null ? 0 : Math.abs(changeToReturn))}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              disabled={cart.length === 0 || submitting}
+              onClick={handleCheckout}
+              className={`sm:col-span-5 h-11 px-4 rounded-xl bg-[#00a651] hover:bg-[#008f45] text-white text-sm font-black shadow-md inline-flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                isUr ? 'font-urdu text-base' : ''
+              }`}
+            >
+              {submitting ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Printer className="w-4 h-4" />
+              )}
+              <span>
+                {submitting
+                  ? isUr
+                    ? 'محفوظ ہو رہا ہے...'
+                    : 'Saving...'
+                  : isUr
+                    ? 'سیل مکمل اور پرنٹ'
+                    : 'Complete Sale & Print'}
+              </span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
