@@ -1012,7 +1012,21 @@ export function ShopRegisterClient({
                     return (
                       <tr
                         key={row.productId}
-                        onClick={() => { setSalePreSelectedId(row.productId); setShowSaleModal(true); }}
+                        onClick={() =>
+                          handleSelectSearchProduct({
+                            id: row.productId,
+                            nameEn: row.nameEn,
+                            nameUr: row.nameUr,
+                            unit: row.unit,
+                            sellingRate: row.sellingRate,
+                            currentStock: row.currentStock,
+                          })
+                        }
+                        title={
+                          t.isUr
+                            ? 'کارٹ میں شامل کرنے کے لیے کلک کریں'
+                            : 'Click to add to Cart'
+                        }
                         className={`cursor-pointer ${idx % 2 === 0 ? 'bg-white hover:bg-sky-50/60' : 'bg-[#F7FAFE] hover:bg-sky-50/60'}`}
                       >
                         <td className="py-1.5 px-2.5 text-center font-semibold text-slate-600 border-r border-slate-200">
@@ -1498,6 +1512,7 @@ export function ShopRegisterClient({
             shopName={data.shop.name}
             shopSubtitle={data.shop.subtitle}
             date={selectedDate}
+            todayIso={todayIso}
             currency={currency}
             lang={lang}
             cart={cartItems}
@@ -1510,27 +1525,29 @@ export function ShopRegisterClient({
             onFocusSearch={() => {
               searchInputRef.current?.focus();
             }}
-            onSalePrinted={(receipt, count, isCredit, shouldPrint) => {
+            onSalePrinted={(receipt, count, isCredit, shouldPrint, soldDate) => {
               setSearch('');
               if (shouldPrint) {
                 setCustomerReceipt(receipt);
               }
+              const isPastSale = soldDate && soldDate !== todayIso;
+              const dateTag = isPastSale ? ` (${formatTableDate(soldDate)})` : '';
               showNotify(
                 isCredit
                   ? shouldPrint
                     ? lang === 'ur'
-                      ? `${count} آئٹمز کھاتے میں محفوظ اور پرنٹ تیار!`
-                      : `${count} item(s) saved to Khata — printing receipt!`
+                      ? `${count} آئٹمز کھاتے میں محفوظ${dateTag} اور پرنٹ تیار!`
+                      : `${count} item(s) saved to Khata${dateTag} — printing receipt!`
                     : lang === 'ur'
-                      ? `${count} آئٹمز کھاتے میں محفوظ (بغیر پرنٹ کے)!`
-                      : `${count} item(s) saved to Khata (no print).`
+                      ? `${count} آئٹمز کھاتے میں محفوظ${dateTag} (بغیر پرنٹ کے)!`
+                      : `${count} item(s) saved to Khata${dateTag} (no print).`
                   : shouldPrint
                     ? lang === 'ur'
-                      ? `${count} آئٹمز فروخت ہو گئے — تھرمل رسید پرنٹ ہو رہی ہے!`
-                      : `${count} item(s) sold — printing thermal receipt!`
+                      ? `${count} آئٹمز فروخت ہو گئے${dateTag} — تھرمل رسید پرنٹ ہو رہی ہے!`
+                      : `${count} item(s) sold${dateTag} — printing thermal receipt!`
                     : lang === 'ur'
-                      ? `${count} آئٹمز فروخت ہو گئے (بغیر پرنٹ کے محفوظ)!`
-                      : `${count} item(s) sold (saved without print).`
+                      ? `${count} آئٹمز فروخت ہو گئے${dateTag} (بغیر پرنٹ کے محفوظ)!`
+                      : `${count} item(s) sold${dateTag} (saved without print).`
               );
               fetchRegister(selectedDate);
               if (shouldPrint) {

@@ -365,6 +365,7 @@ export function CustomerCartBox({
   shopName,
   shopSubtitle,
   date,
+  todayIso,
   currency,
   lang,
   cart,
@@ -378,6 +379,7 @@ export function CustomerCartBox({
   shopName: string;
   shopSubtitle: string;
   date: string;
+  todayIso: string;
   currency: string;
   lang: Lang;
   cart: PosCartItem[];
@@ -389,10 +391,13 @@ export function CustomerCartBox({
     receipt: CustomerReceiptData,
     count: number,
     isCredit: boolean,
-    shouldPrint: boolean
+    shouldPrint: boolean,
+    saleDate: string
   ) => void;
 }) {
   const isUr = lang === 'ur';
+  const maxDateIso = todayIso || date;
+  const [saleDate, setSaleDate] = useState<string>(maxDateIso);
   const [isCredit, setIsCredit] = useState(false);
   const [note, setNote] = useState('');
   const [cashReceived, setCashReceived] = useState('');
@@ -533,10 +538,13 @@ export function CustomerCartBox({
       }
     }
 
+    // Never allow future dates (only past or current date)
+    const effectiveSaleDate = saleDate && saleDate <= maxDateIso ? saleDate : maxDateIso;
+
     setSubmitting(true);
 
     const completedItems: CustomerReceiptData['items'] = [];
-    const txnId = generateTxnId(date);
+    const txnId = generateTxnId(effectiveSaleDate);
 
     try {
       for (const item of cart) {
@@ -548,7 +556,7 @@ export function CustomerCartBox({
               productId: item.productId,
               amount: lineTotal,
               sellingRate: item.sellingRate,
-              date,
+              date: effectiveSaleDate,
               isCredit,
               transactionId: txnId,
               notes: note.trim() || undefined,
@@ -558,7 +566,7 @@ export function CustomerCartBox({
               productId: item.productId,
               quantity: item.quantity,
               sellingRate: item.sellingRate,
-              date,
+              date: effectiveSaleDate,
               isCredit,
               transactionId: txnId,
               notes: note.trim() || undefined,
@@ -595,13 +603,20 @@ export function CustomerCartBox({
 
       const receiptTotal = round2(completedItems.reduce((s, i) => s + i.lineTotal, 0));
       const now = new Date();
-      const dateTimeLabel = now.toLocaleString('en-PK', {
+      const saleDt = new Date(`${effectiveSaleDate}T00:00:00Z`);
+      const formattedSaleDate = saleDt.toLocaleDateString('en-PK', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
+        timeZone: 'UTC',
       });
+      const dateTimeLabel =
+        effectiveSaleDate === maxDateIso
+          ? `${formattedSaleDate}, ${now.toLocaleTimeString('en-PK', {
+              hour: '2-digit',
+              minute: '2-digit',
+            })}`
+          : formattedSaleDate;
       const receiptNo = txnId;
 
       const receipt: CustomerReceiptData = {
@@ -619,7 +634,8 @@ export function CustomerCartBox({
       onCartChange([]);
       setNote('');
       setCashReceived('');
-      onSalePrinted(receipt, completedItems.length, isCredit, printReceipt);
+      setSaleDate(maxDateIso);
+      onSalePrinted(receipt, completedItems.length, isCredit, printReceipt, effectiveSaleDate);
     } finally {
       setSubmitting(false);
     }
@@ -639,20 +655,53 @@ export function CustomerCartBox({
       dir={isUr ? 'rtl' : 'ltr'}
       className="h-full bg-white rounded-none sm:rounded-tl-2xl overflow-hidden border-l-2 border-t-2 border-[#0b233a]/25 shadow-[-20px_0_50px_-14px_rgba(10,37,64,0.38)] flex flex-col"
     >
-      {/* 1. HEADER BAR (Pinned Top) */}
-      <div className="shrink-0 bg-[#0b233a] text-white px-4 py-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <ShoppingBag className="w-6 h-6 text-[#ffce44] shrink-0" />
-          <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
+      {/* 1. HEADER BAR (Pinned Top — includes Past/Current Sale Date Picker, NO future dates) */}
+      <div className="shrink-0 bg-[#0b233a] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <ShoppingBag className="w-5 h-5 text-[#ffce44] shrink-0" />
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <h2 className={`text-base sm:text-lg font-black tracking-tight leading-none ${isUr ? 'font-urdu text-xl' : ''}`}>
               {isUr ? 'موجودہ سیل' : 'Current Sale'}
             </h2>
             <span className="text-white/30 font-light hidden sm:inline">|</span>
-            <span className={`text-xs sm:text-[13px] font-semibold text-sky-100/90 ${isUr ? 'font-urdu' : ''}`}>
+            <span className={`text-xs font-semibold text-sky-100/90 ${isUr ? 'font-urdu' : ''}`}>
               {isUr
-                ? `${cart.length} آئٹم • کل مقدار: ${formatQty(totalPieces)}`
+                ? `${cart.length} آئٹم • مقدار: ${formatQty(totalPieces)}`
                 : `${cart.length} ${cart.length === 1 ? 'Item' : 'Items'} • Qty: ${formatQty(totalPieces)}`}
             </span>
+            <label
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer transition ${
+                saleDate !== maxDateIso
+                  ? 'bg-amber-400/20 border-amber-300/70 text-amber-200'
+                  : 'bg-white/10 border-white/25 text-sky-100 hover:bg-white/20'
+              }`}
+              title={
+                isUr
+                  ? 'فروخت کی تاریخ (صرف آج یا پرانی تاریخ)'
+                  : 'Sale date (today or past date only)'
+              }
+            >
+              <span className={isUr ? 'font-urdu' : ''}>{isUr ? 'تاریخ:' : 'Date:'}</span>
+              <input
+                type="date"
+                value={saleDate}
+                max={maxDateIso}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) {
+                    setSaleDate(maxDateIso);
+                    return;
+                  }
+                  if (val > maxDateIso) {
+                    setSaleDate(maxDateIso);
+                    return;
+                  }
+                  setSaleDate(val);
+                }}
+                aria-label={isUr ? 'فروخت کی تاریخ تبدیل کریں' : 'Change sale date'}
+                className="bg-transparent text-white font-bold focus:outline-none cursor-pointer [color-scheme:dark] text-[11px]"
+              />
+            </label>
           </div>
         </div>
 
