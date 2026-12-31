@@ -1510,22 +1510,34 @@ export function ShopRegisterClient({
             onFocusSearch={() => {
               searchInputRef.current?.focus();
             }}
-            onSalePrinted={(receipt, count, isCredit) => {
+            onSalePrinted={(receipt, count, isCredit, shouldPrint) => {
               setSearch('');
-              setCustomerReceipt(receipt);
+              if (shouldPrint) {
+                setCustomerReceipt(receipt);
+              }
               showNotify(
                 isCredit
-                  ? lang === 'ur'
-                    ? `${count} آئٹمز کھاتے میں محفوظ اور پرنٹ تیار!`
-                    : `${count} item(s) saved to Khata — printing receipt!`
-                  : lang === 'ur'
-                    ? `${count} آئٹمز فروخت ہو گئے — تھرمل رسید پرنٹ ہو رہی ہے!`
-                    : `${count} item(s) sold — printing thermal receipt!`
+                  ? shouldPrint
+                    ? lang === 'ur'
+                      ? `${count} آئٹمز کھاتے میں محفوظ اور پرنٹ تیار!`
+                      : `${count} item(s) saved to Khata — printing receipt!`
+                    : lang === 'ur'
+                      ? `${count} آئٹمز کھاتے میں محفوظ (بغیر پرنٹ کے)!`
+                      : `${count} item(s) saved to Khata (no print).`
+                  : shouldPrint
+                    ? lang === 'ur'
+                      ? `${count} آئٹمز فروخت ہو گئے — تھرمل رسید پرنٹ ہو رہی ہے!`
+                      : `${count} item(s) sold — printing thermal receipt!`
+                    : lang === 'ur'
+                      ? `${count} آئٹمز فروخت ہو گئے (بغیر پرنٹ کے محفوظ)!`
+                      : `${count} item(s) sold (saved without print).`
               );
               fetchRegister(selectedDate);
-              setTimeout(() => {
-                triggerThermalPrint(data.shop.printFormat);
-              }, 120);
+              if (shouldPrint) {
+                setTimeout(() => {
+                  triggerThermalPrint(data.shop.printFormat);
+                }, 120);
+              }
             }}
           />
         </div>
