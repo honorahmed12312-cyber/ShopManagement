@@ -1890,6 +1890,7 @@ export function ExpensesModal({
   shopCategory,
   shopName,
   date,
+  todayIso,
   currency,
   expenses,
   supportQuery,
@@ -1901,32 +1902,93 @@ export function ExpensesModal({
   shopCategory?: string;
   shopName?: string;
   date: string;
+  todayIso?: string;
   currency: string;
   expenses: RegisterResponse['todayDetails']['expenses'];
   supportQuery: string;
   lang?: Lang;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (savedDate?: string, meta?: { title: string; amount: number }) => void;
 }) {
   const t = useShopText(lang);
   const preset = getShopCategoryPreset(shopCategory, shopName);
+  const maxDateIso = todayIso || date;
+  const initialDate = date <= maxDateIso ? date : maxDateIso;
+  const [entryDate, setEntryDate] = useState(initialDate);
+  const [dateExpenses, setDateExpenses] = useState(expenses);
+  const [loadingDate, setLoadingDate] = useState(false);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  // Keep synced with register prop when viewing the same date as the navbar
+  useEffect(() => {
+    if (entryDate === date) {
+      setDateExpenses(expenses);
+    }
+  }, [expenses, entryDate, date]);
+
+  async function loadExpensesForDate(targetDate: string) {
+    if (targetDate === date) {
+      setDateExpenses(expenses);
+      return;
+    }
+    setLoadingDate(true);
+    try {
+      const sep = supportQuery ? '&' : '?';
+      const hasTenant = supportQuery.includes('tenantId=');
+      const res = await shopFetch(
+        shopId,
+        `/api/shop/register${supportQuery}${sep}date=${encodeURIComponent(targetDate)}${
+          hasTenant ? '' : `&tenantId=${encodeURIComponent(shopId)}`
+        }`
+      );
+      if (res.ok) {
+        const json: RegisterResponse = await res.json();
+        setDateExpenses(json.todayDetails?.expenses ?? []);
+      }
+    } finally {
+      setLoadingDate(false);
+    }
+  }
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
+    const amtNum = Number(amount);
+    if (!Number.isFinite(amtNum) || amtNum <= 0) {
+      setError(
+        t.isUr ? 'براہ کرم 0 سے زیادہ رقم درج کریں۔' : 'Please enter an amount greater than 0.'
+      );
+      return;
+    }
+    const cleanTitle = title.trim() || 'Daily Expense';
+    const effectiveDate = entryDate && entryDate <= maxDateIso ? entryDate : maxDateIso;
+    setError('');
     setSaving(true);
     try {
       const res = await shopFetch(shopId, `/api/shop/expenses${supportQuery}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenantId: shopId, title, amount: Number(amount), date }),
+        body: JSON.stringify({
+          tenantId: shopId,
+          title: cleanTitle,
+          amount: amtNum,
+          date: effectiveDate,
+        }),
       });
-      if (res.ok) {
-        setTitle('');
-        setAmount('');
-        onSaved();
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error || 'Failed to add expense.');
+        return;
+      }
+      setTitle('');
+      setAmount('');
+      if (effectiveDate === date) {
+        onSaved(effectiveDate, { title: cleanTitle, amount: amtNum });
+      } else {
+        await loadExpensesForDate(effectiveDate);
+        onSaved(effectiveDate, { title: cleanTitle, amount: amtNum });
       }
     } finally {
       setSaving(false);
@@ -1937,16 +1999,63 @@ export function ExpensesModal({
     const res = await shopFetch(shopId, `/api/shop/expenses/${id}${supportQuery}`, {
       method: 'DELETE',
     });
-    if (res.ok) onSaved();
+    if (res.ok) {
+      if (entryDate === date) {
+        onSaved(entryDate);
+      } else {
+        setDateExpenses((prev) => prev.filter((ex) => ex.id !== id));
+        onSaved(entryDate);
+      }
+    }
   }
+
+  const totalForSelectedDate = dateExpenses.reduce((sum, ex) => sum + Number(ex.amount || 0), 0);
 
   return (
     <ModalShell
       title={t.expensesTitle}
-      subtitle={`${t.date} ${date}`}
+      subtitle={
+        <label
+          className={`inline-flex items-center gap-1.5 text-[11px] sm:text-xs rounded-lg border px-2 py-0.5 transition-colors cursor-pointer ${
+            entryDate !== date
+              ? 'bg-amber-400/25 border-amber-300/70 text-amber-100'
+              : 'text-sky-100/95 bg-white/15 hover:bg-white/25 border-white/25'
+          }`}
+          title={
+            t.isUr
+              ? 'خرچے کی تاریخ تبدیل کریں (صرف آج یا پرانی تاریخ)'
+              : 'Change expense date (today or past date only)'
+          }
+        >
+          <span className={t.isUr ? 'font-urdu' : ''}>{t.date}</span>
+          <input
+            type="date"
+            value={entryDate}
+            max={maxDateIso}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (!val || val > maxDateIso) {
+                setEntryDate(maxDateIso);
+                loadExpensesForDate(maxDateIso);
+                return;
+              }
+              setEntryDate(val);
+              loadExpensesForDate(val);
+            }}
+            aria-label={t.isUr ? 'خرچے کی تاریخ تبدیل کریں' : 'Change expense date'}
+            className="bg-transparent text-white font-semibold focus:outline-none cursor-pointer [color-scheme:dark]"
+          />
+        </label>
+      }
       onClose={onClose}
     >
       <div className="space-y-4">
+        {error && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs px-3.5 py-2 rounded-xl font-semibold">
+            {error}
+          </div>
+        )}
+
         <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <input
             type="text"
@@ -1970,38 +2079,59 @@ export function ExpensesModal({
             <button
               type="submit"
               disabled={saving}
-              className="px-3 py-2 rounded-lg bg-[#0F4C81] text-white text-sm font-semibold cursor-pointer"
+              className="px-3 py-2 rounded-lg bg-[#0F4C81] hover:bg-[#0B3A63] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
             >
               <Plus className="w-4 h-4" />
             </button>
           </div>
         </form>
 
-        <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl">
-          {expenses.map((ex) => (
-            <div key={ex.id} className="px-3 py-2.5 flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-slate-400" />
-                <span className="font-medium text-slate-800">{ex.title}</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="font-bold text-slate-900">
-                  {currency} {formatNum(ex.amount)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(ex.id)}
-                  className="text-rose-600 hover:bg-rose-50 p-1 rounded cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))}
-          {expenses.length === 0 && (
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-rose-50/80 border border-rose-200 px-3.5 py-2 text-xs">
+          <span className={`font-bold text-rose-900 ${t.isUr ? 'font-urdu' : ''}`}>
+            {t.isUr
+              ? `${entryDate} کے کل اخراجات (اسی دن کے منافع سے کٹیں گے):`
+              : `Total Expenses on ${entryDate} (deducted from that day):`}
+          </span>
+          <span className="font-black text-rose-700 whitespace-nowrap" dir="ltr">
+            {currency} {formatNum(totalForSelectedDate)}
+          </span>
+        </div>
+
+        <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl max-h-60 overflow-y-auto">
+          {loadingDate ? (
             <div className="px-3 py-5 text-center text-sm text-slate-500">
-              No expenses recorded for this date.
+              {t.isUr ? 'لوڈ ہو رہا ہے...' : 'Loading expenses...'}
             </div>
+          ) : (
+            <>
+              {dateExpenses.map((ex) => (
+                <div key={ex.id} className="px-3 py-2.5 flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Receipt className="w-4 h-4 text-slate-400 shrink-0" />
+                    <span className="font-medium text-slate-800 truncate">{ex.title}</span>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="font-bold text-slate-900">
+                      {currency} {formatNum(ex.amount)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(ex.id)}
+                      className="text-rose-600 hover:bg-rose-50 p-1 rounded cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {dateExpenses.length === 0 && (
+                <div className="px-3 py-5 text-center text-sm text-slate-500">
+                  {t.isUr
+                    ? `${entryDate} کو کوئی خرچہ درج نہیں ہے۔`
+                    : `No expenses recorded on ${entryDate}.`}
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

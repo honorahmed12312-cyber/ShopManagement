@@ -124,7 +124,7 @@ export function HistoryClient({
   isSuperAdminSupport: boolean;
 }) {
   const [lang, setLang] = useState<Lang>('en');
-  const [from, setFrom] = useState(shiftDate(todayIso, -29));
+  const [from, setFrom] = useState(todayIso);
   const [to, setTo] = useState(todayIso);
   const [useAllDates, setUseAllDates] = useState(false);
   const [typeFilter, setTypeFilter] = useState<FilterType>('ALL');

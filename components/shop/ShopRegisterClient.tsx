@@ -1673,12 +1673,22 @@ export function ShopRegisterClient({
           shopCategory={data.shop.category}
           shopName={data.shop.name}
           date={selectedDate}
+          todayIso={todayIso}
           currency={currency}
           expenses={data.todayDetails.expenses}
           supportQuery={tenantQuery}
           lang={lang}
           onClose={() => setShowExpensesModal(false)}
-          onSaved={() => fetchRegister(selectedDate)}
+          onSaved={(savedDate, meta) => {
+            if (savedDate && savedDate !== selectedDate && meta) {
+              showNotify(
+                lang === 'ur'
+                  ? `خرچہ (${currency} ${formatNum(meta.amount)}) ${formatTableDate(savedDate)} پر محفوظ ہو گیا (اسی دن کے منافع سے کٹے گا)۔`
+                  : `Expense (${currency} ${formatNum(meta.amount)}) saved on ${formatTableDate(savedDate)} (deducted from that day's profit).`
+              );
+            }
+            fetchRegister(selectedDate);
+          }}
         />
       )}
 
