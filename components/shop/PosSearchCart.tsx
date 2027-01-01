@@ -58,6 +58,7 @@ export function ProductSearchSelect({
   onChange,
   onSelectProduct,
   onEscapeClear,
+  onVoiceCompleteSale,
 }: {
   shopId: string;
   currency: string;
@@ -76,6 +77,8 @@ export function ProductSearchSelect({
   onChange: (next: string) => void;
   onSelectProduct: (product: SafeSearchProduct) => void;
   onEscapeClear?: () => void;
+  /** Called when user says a voice checkout phrase (e.g. "complete sale" / "sale kar do"). Returns true if cart had items & triggered. */
+  onVoiceCompleteSale?: () => boolean;
 }) {
   const isUr = lang === 'ur';
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -89,10 +92,12 @@ export function ProductSearchSelect({
   const localProductsRef = useRef(localProducts);
   const onChangeRef = useRef(onChange);
   const onSelectProductRef = useRef(onSelectProduct);
+  const onVoiceCompleteSaleRef = useRef(onVoiceCompleteSale);
   const isUrRef = useRef(isUr);
   localProductsRef.current = localProducts;
   onChangeRef.current = onChange;
   onSelectProductRef.current = onSelectProduct;
+  onVoiceCompleteSaleRef.current = onVoiceCompleteSale;
   isUrRef.current = isUr;
 
   const [open, setOpen] = useState(false);
@@ -216,10 +221,39 @@ export function ProductSearchSelect({
 
           if (result.isFinal) {
             processedResultIdxRef.current = i + 1;
+            const q = norm(cleaned);
+
+            // Voice command: complete sale (English / Roman Urdu / Urdu)
+            const isCompleteSaleCmd =
+              /^(?:please\s+)?(?:complete\s+(?:the\s+)?sale|complete\s+(?:the\s+)?bill|finish\s+(?:the\s+)?sale|sale\s+complete|sale\s+k(?:a)?r\s*do|bill\s+bana\s*do|sell\s+all|checkout|سیل\s*کر\s*دو|سیل\s*کردو|سیل\s*مکمل|مکمل\s*سیل|بل\s*بنا\s*دو)$/.test(
+                q
+              );
+            if (isCompleteSaleCmd && onVoiceCompleteSaleRef.current) {
+              const triggered = onVoiceCompleteSaleRef.current();
+              onChangeRef.current('');
+              setOpen(false);
+              setActiveIndex(0);
+              if (triggered) {
+                stopVoiceSearch();
+                flashVoiceMsg(
+                  isUrRef.current
+                    ? 'سیل مکمل کی جا رہی ہے...'
+                    : 'Completing sale...',
+                  'ok'
+                );
+              } else {
+                flashVoiceMsg(
+                  isUrRef.current
+                    ? 'کارٹ خالی ہے — پہلے کوئی پروڈکٹ بول کر شامل کریں۔'
+                    : 'Cart is empty — speak a product name first.'
+                );
+              }
+              continue;
+            }
+
             const list = localProductsRef.current;
 
             if (list && list.length > 0) {
-              const q = norm(cleaned);
               const matches = list.filter(
                 (p) =>
                   p.id.toLowerCase().includes(q) ||
@@ -699,6 +733,7 @@ export function CustomerCartBox({
   onCloseCart,
   onFocusSearch,
   onSalePrinted,
+  checkoutTriggerRef,
 }: {
   shopId: string;
   shopName: string;
@@ -719,6 +754,7 @@ export function CustomerCartBox({
     shouldPrint: boolean,
     saleDate: string
   ) => void;
+  checkoutTriggerRef?: React.MutableRefObject<(() => void) | null>;
 }) {
   const isUr = lang === 'ur';
   const maxDateIso = todayIso || date;
@@ -995,6 +1031,16 @@ export function CustomerCartBox({
   latestCheckoutRef.current = () => {
     void handleCheckout();
   };
+
+  useEffect(() => {
+    if (!checkoutTriggerRef) return;
+    checkoutTriggerRef.current = () => {
+      latestCheckoutRef.current();
+    };
+    return () => {
+      checkoutTriggerRef.current = null;
+    };
+  }, [checkoutTriggerRef]);
 
   const totalPieces = Math.round(
     (cart.reduce((sum, item) => sum + item.quantity, 0) + Number.EPSILON) * 1000

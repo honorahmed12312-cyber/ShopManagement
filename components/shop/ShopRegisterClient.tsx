@@ -167,6 +167,7 @@ export function ShopRegisterClient({
   const [cartItems, setCartItems] = useState<PosCartItem[]>([]);
   const [customerReceipt, setCustomerReceipt] = useState<CustomerReceiptData | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const cartCheckoutRef = useRef<(() => void) | null>(null);
 
   const tenantId = data.shop.id;
   const tenantQuery = `?tenantId=${encodeURIComponent(tenantId)}`;
@@ -893,6 +894,13 @@ export function ShopRegisterClient({
                   setSearch('');
                   setCartItems([]);
                 }}
+                onVoiceCompleteSale={() => {
+                  if (cartCheckoutRef.current) {
+                    cartCheckoutRef.current();
+                    return true;
+                  }
+                  return false;
+                }}
               />
               <div
                 className={`inline-flex items-center gap-1.5 rounded-xl bg-white/95 border border-slate-300/90 px-3 py-2 text-xs font-bold text-slate-700 shadow-xs shrink-0 whitespace-nowrap ${t.isUr ? 'font-urdu' : ''}`}
@@ -1565,6 +1573,7 @@ export function ShopRegisterClient({
             onFocusSearch={() => {
               searchInputRef.current?.focus();
             }}
+            checkoutTriggerRef={cartCheckoutRef}
             onSalePrinted={(receipt, count, isCredit, shouldPrint, soldDate) => {
               setSearch('');
               if (shouldPrint) {
