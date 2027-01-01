@@ -14,6 +14,8 @@ import {
   Loader2,
   ChevronDown,
   CheckCircle2,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import { shopFetch } from '@/lib/shop-client-fetch';
 import { formatNum, formatQty, formatSubUnit, round2 } from '@/lib/format';
@@ -78,11 +80,150 @@ export function ProductSearchSelect({
   const isUr = lang === 'ur';
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const recognitionRef = useRef<{ stop: () => void; abort?: () => void } | null>(null);
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<SafeSearchProduct[]>([]);
   const [loading, setLoading] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [listening, setListening] = useState(false);
+  const [voiceMsg, setVoiceMsg] = useState('');
+
+  // Clean up active mic session on unmount
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+    };
+  }, []);
+
+  function flashVoiceMsg(msg: string) {
+    setVoiceMsg(msg);
+    setTimeout(() => setVoiceMsg((cur) => (cur === msg ? '' : cur)), 3200);
+  }
+
+  function handleVoiceSearch() {
+    if (listening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      setListening(false);
+      return;
+    }
+
+    if (typeof window === 'undefined') return;
+    if (!navigator.onLine) {
+      flashVoiceMsg(
+        isUr
+          ? 'آواز سے سرچ کے لیے انٹرنیٹ ضروری ہے — ٹائپنگ سرچ آف لائن چلتی ہے!'
+          : 'Voice search needs internet (typing search still works offline).'
+      );
+      return;
+    }
+
+    const w = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        continuous: boolean;
+        onstart: (() => void) | null;
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: ((e: { error?: string }) => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+        abort: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        continuous: boolean;
+        onstart: (() => void) | null;
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: ((e: { error?: string }) => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+        abort: () => void;
+      };
+    };
+
+    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      flashVoiceMsg(
+        isUr
+          ? 'یہ براؤزر وائس سرچ سپورٹ نہیں کرتا — Chrome یا Edge استعمال کریں۔'
+          : 'Voice search is not supported in this browser. Use Chrome or Edge.'
+      );
+      return;
+    }
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = isUr ? 'ur-PK' : 'en-PK';
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      rec.continuous = false;
+
+      rec.onstart = () => {
+        setListening(true);
+        setVoiceMsg('');
+        setOpen(true);
+      };
+      rec.onresult = (event) => {
+        let transcript = '';
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += event.results[i][0]?.transcript || '';
+        }
+        const cleaned = transcript.trim().replace(/[.,!?۔]+$/, '');
+        if (cleaned) {
+          onChange(cleaned);
+          setOpen(true);
+        }
+      };
+      rec.onerror = (event) => {
+        setListening(false);
+        const code = event?.error || '';
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          flashVoiceMsg(
+            isUr
+              ? 'مائیکروفون کی اجازت دیں (Browser Address Bar سے Allow کریں)۔'
+              : 'Microphone permission denied. Allow mic in browser settings.'
+          );
+        } else if (code === 'network') {
+          flashVoiceMsg(
+            isUr
+              ? 'انٹرنیٹ مسئلہ — وائس سرچ ابھی نہیں چل سکی۔'
+              : 'Network error — voice search requires internet.'
+          );
+        } else if (code === 'no-speech') {
+          flashVoiceMsg(
+            isUr ? 'کوئی آواز سنائی نہیں دی — دوبارہ بولیں۔' : 'No speech detected. Try again.'
+          );
+        }
+      };
+      rec.onend = () => {
+        setListening(false);
+        recognitionRef.current = null;
+        setTimeout(() => inputRef?.current?.focus(), 0);
+      };
+
+      recognitionRef.current = rec;
+      rec.start();
+    } catch {
+      setListening(false);
+      flashVoiceMsg(
+        isUr ? 'مائیکروفون شروع نہیں ہو سکا۔' : 'Could not start microphone.'
+      );
+    }
+  }
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -224,16 +365,20 @@ export function ProductSearchSelect({
             }
           }}
           placeholder={
-            isUr
-              ? 'پروڈکٹ نام یا ID سے سرچ / منتخب کریں...'
-              : 'Search & select product by name or ID...'
+            listening
+              ? isUr
+                ? 'سن رہا ہوں... پروڈکٹ کا نام بولیں'
+                : 'Listening... speak product name'
+              : isUr
+                ? 'پروڈکٹ نام یا ID سے سرچ / منتخب کریں...'
+                : 'Search & select product by name or ID...'
           }
           dir={isUr ? 'rtl' : 'ltr'}
-          className={`shop-search-input w-full pl-10 pr-14 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none transition ${
-            isUr ? 'font-urdu' : ''
-          }`}
+          className={`shop-search-input w-full pl-10 pr-24 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none transition ${
+            listening ? 'ring-2 ring-rose-400 border-rose-400' : ''
+          } ${isUr ? 'font-urdu' : ''}`}
         />
-        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1">
+        <div className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center gap-1">
           {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />}
           {value && (
             <button
@@ -250,6 +395,27 @@ export function ProductSearchSelect({
           )}
           <button
             type="button"
+            onClick={handleVoiceSearch}
+            aria-label={listening ? 'Stop voice search' : 'Voice search'}
+            title={
+              listening
+                ? isUr
+                  ? 'سننا بند کریں'
+                  : 'Stop listening'
+                : isUr
+                  ? 'بول کر سرچ کریں (انٹرنیٹ ضروری)'
+                  : 'Speak to search (needs internet)'
+            }
+            className={`w-7 h-7 rounded-lg inline-flex items-center justify-center cursor-pointer transition ${
+              listening
+                ? 'bg-rose-500 text-white animate-pulse shadow-sm'
+                : 'text-[#0F4C81] hover:bg-sky-100'
+            }`}
+          >
+            {listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+          </button>
+          <button
+            type="button"
             onClick={() => setOpen((v) => !v)}
             aria-label="Toggle product list"
             className="text-slate-400 hover:text-slate-700 cursor-pointer p-0.5"
@@ -258,6 +424,15 @@ export function ProductSearchSelect({
           </button>
         </div>
       </div>
+
+      {voiceMsg && (
+        <div
+          dir={isUr ? 'rtl' : 'ltr'}
+          className="absolute left-0 right-0 mt-1 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold shadow-sm z-[55]"
+        >
+          {voiceMsg}
+        </div>
+      )}
 
       {/* Select-Style Dropdown List from API */}
       {open && (
