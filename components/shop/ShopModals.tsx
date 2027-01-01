@@ -117,7 +117,6 @@ export function AddItemModal({
   const [lowStockAlert, setLowStockAlert] = useState('');
   const [nameDropOpen, setNameDropOpen] = useState(false);
   const [pickedProduct, setPickedProduct] = useState<ProductItem | null>(null);
-  const [saveAsNewId, setSaveAsNewId] = useState(false);
   const [saving, setSaving] = useState(false);
   const [locked, setLocked] = useState(false);
   const [error, setError] = useState('');
@@ -141,7 +140,6 @@ export function AddItemModal({
 
   function applyExistingProduct(p: ProductItem) {
     setPickedProduct(p);
-    setSaveAsNewId(true); // Default: save as NEW separate stock ID (never overwrite old product!)
     setNameEn(p.nameEn);
     setNameUr(p.nameUr || '');
     setUnit(p.unit || preset.defaultUnit);
@@ -214,7 +212,7 @@ export function AddItemModal({
           openingStock: 0,
           lowStockAlert: Number(lowStockAlert),
           date: entryDate || date,
-          createNewProduct: saveAsNewId,
+          createNewProduct: false,
         }),
       });
       const data = await res.json();
@@ -427,33 +425,41 @@ export function AddItemModal({
           </div>
 
           {pickedProduct && (
-            <div className="rounded-xl bg-sky-50/90 border border-sky-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <div className="text-sky-950 font-semibold">
+            <div className="rounded-xl bg-emerald-50/90 border border-emerald-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="text-emerald-950 font-semibold">
                 {t.isUr ? (
                   <>
-                    پرانا اسٹاک: <strong>{formatQty(pickedProduct.currentStock)} {pickedProduct.unit}</strong> • ریٹ:{' '}
-                    <strong>{currency} {formatNum(pickedProduct.purchaseRate)} → {formatNum(pickedProduct.sellingRate)}</strong>
+                    پرانا اسٹاک: <strong>{formatQty(pickedProduct.currentStock)} {pickedProduct.unit}</strong>
+                    {Number(purchaseQty || 0) > 0 && (
+                      <>
+                        {' '}
+                        + نیا: <strong>{formatQty(Number(purchaseQty))} {pickedProduct.unit}</strong> = کل:{' '}
+                        <strong className="text-emerald-800">
+                          {formatQty(pickedProduct.currentStock + Number(purchaseQty))} {pickedProduct.unit}
+                        </strong>
+                      </>
+                    )}
                   </>
                 ) : (
                   <>
-                    Old Stock: <strong>{formatQty(pickedProduct.currentStock)} {pickedProduct.unit}</strong> • Rate:{' '}
-                    <strong>{currency} {formatNum(pickedProduct.purchaseRate)} → {formatNum(pickedProduct.sellingRate)}</strong>
+                    Old Stock: <strong>{formatQty(pickedProduct.currentStock)} {pickedProduct.unit}</strong>
+                    {Number(purchaseQty || 0) > 0 && (
+                      <>
+                        {' '}
+                        + New: <strong>{formatQty(Number(purchaseQty))} {pickedProduct.unit}</strong> = Total:{' '}
+                        <strong className="text-emerald-800">
+                          {formatQty(pickedProduct.currentStock + Number(purchaseQty))} {pickedProduct.unit}
+                        </strong>
+                      </>
+                    )}
                   </>
                 )}
               </div>
-              <label className="inline-flex items-center gap-1.5 text-[#0F4C81] font-bold cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={saveAsNewId}
-                  onChange={(e) => setSaveAsNewId(e.target.checked)}
-                  className="accent-[#0F4C81] w-3.5 h-3.5 cursor-pointer"
-                />
-                <span className={t.isUr ? 'font-urdu' : ''}>
-                  {t.isUr
-                    ? 'الگ نئے پروڈکٹ کے طور پر محفوظ کریں (پرانا ID اپ ڈیٹ نہ ہو)'
-                    : 'Save as new stock ID (do not overwrite old product)'}
-                </span>
-              </label>
+              <span className={`px-2 py-0.5 rounded-md bg-white border border-emerald-300 text-emerald-800 text-[10.5px] font-bold ${t.isUr ? 'font-urdu' : ''}`}>
+                {t.isUr
+                  ? `خریداری ${entryDate} میں الگ درج ہوگی`
+                  : `Saved on ${entryDate} • Old dates stay safe`}
+              </span>
             </div>
           )}
         </div>

@@ -114,8 +114,8 @@ export async function safeSeedRegisterCacheFromSSR(
 }
 
 const warmedShops = new Set<string>();
-const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v50';
-const STATIC_CACHE_NAME = 'hisab-static-v50';
+const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v51';
+const STATIC_CACHE_NAME = 'hisab-static-v51';
 
 async function directCacheShopRoutes(routes: string[]): Promise<void> {
   if (typeof caches === 'undefined') return;
@@ -2067,6 +2067,78 @@ async function handleOfflineMutation(
       tenantId: shopId,
       returnedItems: itemsToReverse.length,
       returnedAmount,
+    });
+  }
+
+  // 14. OFFLINE CHANGE SALE BILL DATE: PATCH /api/shop/history/date
+  if (method === 'PATCH' && pathname === '/api/shop/history/date') {
+    const txnId = String(body?.txnId ?? '').trim();
+    const oldDateStr =
+      typeof body?.oldDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.oldDate)
+        ? body.oldDate
+        : '';
+    const newDateStr =
+      typeof body?.newDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.newDate)
+        ? body.newDate
+        : '';
+    const todayIso = getTodayPktIso();
+    if (!newDateStr || newDateStr > todayIso) {
+      return jsonResponse({ error: 'Select today or a past date.' }, 400);
+    }
+
+    const historyState = await loadOfflineHistory(shopId);
+    const entry = historyState.entries.find(
+      (e) =>
+        e.category === 'SALE' &&
+        e.txnId === txnId &&
+        (!oldDateStr || e.entryDate === oldDateStr)
+    );
+    if (!entry) {
+      return jsonResponse({ error: 'Sale bill not found in offline cache.' }, 404);
+    }
+    const actualOldDate = entry.entryDate;
+    if (actualOldDate !== newDateStr) {
+      entry.entryDate = newDateStr;
+      entry.id = `sale-${newDateStr}-${entry.txnId}`;
+      historyState.summary = recomputeHistorySummary(historyState.entries);
+      await putGenericCache('reportsCache', shopId, `history:${shopId}`, historyState);
+
+      if (entry.subType === 'KHATA_SALE' && txnId) {
+        const custState = await loadOfflineCustomers(shopId);
+        let custChanged = false;
+        for (const c of custState.customers) {
+          for (const tx of c.transactions) {
+            if (tx.type === 'CREDIT' && tx.entryDate === actualOldDate && (tx.notes || '').includes(`[${txnId}]`)) {
+              tx.entryDate = newDateStr;
+              custChanged = true;
+            }
+          }
+        }
+        if (custChanged) {
+          await saveOfflineCustomers(shopId, recalculateCustomerSummary(custState));
+        }
+      }
+    }
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'PATCH',
+      path: rawPathWithQuery,
+      body: { ...(body || {}), txnId, oldDate: actualOldDate, newDate: newDateStr },
+      label: `Move Bill Date: ${txnId} → ${newDateStr}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, actualOldDate);
+    emitOfflineDataChanged(shopId, newDateStr);
+
+    return jsonResponse({
+      ok: true,
+      offline: true,
+      tenantId: shopId,
+      oldDate: actualOldDate,
+      newDate: newDateStr,
     });
   }
 

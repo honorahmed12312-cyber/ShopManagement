@@ -190,6 +190,10 @@ export function HistoryClient({
   const [returnQtyInput, setReturnQtyInput] = useState('');
   const [returning, setReturning] = useState(false);
   const [returnError, setReturnError] = useState('');
+  const [dateTarget, setDateTarget] = useState<HistoryEntry | null>(null);
+  const [newBillDate, setNewBillDate] = useState(todayIso);
+  const [savingDate, setSavingDate] = useState(false);
+  const [dateError, setDateError] = useState('');
   const [notify, setNotify] = useState<{ msg: string; type: 'ok' | 'err' } | null>(null);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 7;
@@ -209,6 +213,69 @@ export function HistoryClient({
     setReturnError('');
     setReturnQtyInput(String(item.rawQty ?? 1));
     setReturnTarget({ mode: 'ITEM', entry, item });
+  }
+
+  function openChangeDateModal(entry: HistoryEntry) {
+    setDateError('');
+    setNewBillDate(entry.entryDate <= todayIso ? entry.entryDate : todayIso);
+    setDateTarget(entry);
+  }
+
+  async function confirmChangeDate() {
+    if (!dateTarget || savingDate) return;
+    if (!newBillDate || newBillDate > todayIso) {
+      setDateError(
+        isUr
+          ? 'مستقبل کی تاریخ منتخب نہیں ہو سکتی۔ صرف آج یا پرانی تاریخ چنیں۔'
+          : 'Future date is not allowed. Select today or a past date.'
+      );
+      return;
+    }
+    if (newBillDate === dateTarget.entryDate) {
+      setDateTarget(null);
+      return;
+    }
+
+    setDateError('');
+    setSavingDate(true);
+    try {
+      const res = await shopFetch(
+        tenantId,
+        `/api/shop/history/date?tenantId=${encodeURIComponent(tenantId)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tenantId,
+            txnId: dateTarget.txnId,
+            oldDate: dateTarget.entryDate,
+            newDate: newBillDate,
+            saleIds: dateTarget.items.map((it) => it.saleId).filter(Boolean),
+          }),
+        }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDateError(json.error || (isUr ? 'تاریخ تبدیل نہیں ہو سکی۔' : 'Failed to change date.'));
+        return;
+      }
+
+      const oldDate = dateTarget.entryDate;
+      const movedTxn = dateTarget.txnId;
+      setDateTarget(null);
+      emitOfflineDataChanged(tenantId, oldDate);
+      emitOfflineDataChanged(tenantId, newBillDate);
+      showToast(
+        isUr
+          ? `بل ${movedTxn} کی تاریخ ${oldDate} سے ${newBillDate} پر منتقل ہو گئی۔`
+          : `Bill ${movedTxn} moved from ${oldDate} to ${newBillDate}.`
+      );
+      await loadHistory();
+    } catch {
+      setDateError(isUr ? 'نیٹ ورک خرابی۔ دوبارہ کوشش کریں۔' : 'Network error. Please try again.');
+    } finally {
+      setSavingDate(false);
+    }
   }
 
   async function confirmReturn() {
@@ -882,6 +949,24 @@ export function HistoryClient({
                               {entry.category === 'SALE' && (
                                 <button
                                   type="button"
+                                  onClick={() => openChangeDateModal(entry)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-[#0F4C81] text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition"
+                                  title={
+                                    isUr
+                                      ? 'بل کی تاریخ تبدیل کریں (آج یا پرانی تاریخ)'
+                                      : 'Change bill date (today or past date)'
+                                  }
+                                >
+                                  <Calendar className="w-3.5 h-3.5" />
+                                  <span className="hidden lg:inline">
+                                    {isUr ? 'تاریخ' : 'Date'}
+                                  </span>
+                                </button>
+                              )}
+
+                              {entry.category === 'SALE' && (
+                                <button
+                                  type="button"
                                   onClick={() => openFullReturnModal(entry)}
                                   className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition"
                                   title={
@@ -1250,6 +1335,108 @@ export function HistoryClient({
                         : isUr
                           ? 'آئٹم واپس کریں'
                           : 'Confirm Return'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Change Bill Date Modal */}
+      {dateTarget && (
+        <div className="fixed inset-0 z-[70] bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+          <div
+            dir={isUr ? 'rtl' : 'ltr'}
+            className="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+          >
+            <div className="bg-[#0F4C81] text-white px-5 py-3.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Calendar className="w-4 h-4 text-amber-300 shrink-0" />
+                <span className={`font-extrabold text-sm truncate ${isUr ? 'font-urdu text-base' : ''}`}>
+                  {isUr ? 'بل کی تاریخ تبدیل کریں' : 'Change Bill Date'}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={savingDate}
+                onClick={() => setDateTarget(null)}
+                className="p-1 rounded-lg hover:bg-white/15 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {dateError && (
+                <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs px-3 py-2 rounded-xl font-semibold">
+                  {dateError}
+                </div>
+              )}
+
+              <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-semibold">{isUr ? 'بل نمبر:' : 'Bill ID:'}</span>
+                  <span className="font-mono font-bold text-slate-900">{dateTarget.txnId}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-semibold">{isUr ? 'موجودہ تاریخ:' : 'Current Date:'}</span>
+                  <span className="font-bold text-slate-800">{dateTarget.entryDate}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-semibold">{isUr ? 'کل رقم:' : 'Total Amount:'}</span>
+                  <span className="font-bold text-emerald-700">
+                    {currency} {formatNum(dateTarget.totalAmount)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className={`block text-xs font-bold text-slate-700 ${isUr ? 'font-urdu' : ''}`}>
+                  {isUr ? 'نئی تاریخ منتخب کریں (صرف آج یا پرانی)' : 'Select New Date (today or past only)'}
+                </label>
+                <input
+                  type="date"
+                  value={newBillDate}
+                  max={todayIso}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (!val) return;
+                    setNewBillDate(val > todayIso ? todayIso : val);
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#0F4C81]/35 text-sm font-bold text-slate-900 focus:outline-none focus:border-[#0F4C81]"
+                />
+                <p className={`text-[11px] text-slate-500 ${isUr ? 'font-urdu' : ''}`}>
+                  {isUr
+                    ? 'اسٹاک پر کوئی اثر نہیں ہوگا — صرف سیل، منافع اور رپورٹ نئی تاریخ میں منتقل ہو جائے گی۔'
+                    : 'Stock stays unchanged — sale, profit & report move to the new date.'}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={savingDate}
+                  onClick={() => setDateTarget(null)}
+                  className="py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-slate-700 cursor-pointer disabled:opacity-50"
+                >
+                  {isUr ? 'منسوخ' : 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingDate || !newBillDate}
+                  onClick={confirmChangeDate}
+                  className="py-2.5 px-4 rounded-xl bg-[#0F4C81] hover:bg-[#0B3A63] text-white text-sm font-extrabold cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
+                >
+                  <Calendar className="w-4 h-4" />
+                  <span>
+                    {savingDate
+                      ? isUr
+                        ? 'محفوظ ہو رہا ہے...'
+                        : 'Saving...'
+                      : isUr
+                        ? 'تاریخ محفوظ کریں'
+                        : 'Update Date'}
                   </span>
                 </button>
               </div>
