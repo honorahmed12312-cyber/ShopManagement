@@ -81,6 +81,20 @@ export function ProductSearchSelect({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const recognitionRef = useRef<{ stop: () => void; abort?: () => void } | null>(null);
+  const keepListeningRef = useRef(false);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const emptyRestartCountRef = useRef(0);
+  const fatalVoiceErrorRef = useRef(false);
+  const processedResultIdxRef = useRef(0);
+  const localProductsRef = useRef(localProducts);
+  const onChangeRef = useRef(onChange);
+  const onSelectProductRef = useRef(onSelectProduct);
+  const isUrRef = useRef(isUr);
+  localProductsRef.current = localProducts;
+  onChangeRef.current = onChange;
+  onSelectProductRef.current = onSelectProduct;
+  isUrRef.current = isUr;
+
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<SafeSearchProduct[]>([]);
   const [loading, setLoading] = useState(false);
@@ -88,10 +102,31 @@ export function ProductSearchSelect({
   const [activeIndex, setActiveIndex] = useState(0);
   const [listening, setListening] = useState(false);
   const [voiceMsg, setVoiceMsg] = useState('');
+  const [voiceTone, setVoiceTone] = useState<'warn' | 'ok'>('warn');
+
+  function stopVoiceSearch() {
+    keepListeningRef.current = false;
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    recognitionRef.current = null;
+    setListening(false);
+  }
 
   // Clean up active mic session on unmount
   useEffect(() => {
     return () => {
+      keepListeningRef.current = false;
+      if (restartTimerRef.current) {
+        clearTimeout(restartTimerRef.current);
+        restartTimerRef.current = null;
+      }
       try {
         recognitionRef.current?.stop();
       } catch {
@@ -100,65 +135,55 @@ export function ProductSearchSelect({
     };
   }, []);
 
-  function flashVoiceMsg(msg: string) {
+  function flashVoiceMsg(msg: string, tone: 'warn' | 'ok' = 'warn') {
+    setVoiceTone(tone);
     setVoiceMsg(msg);
     setTimeout(() => setVoiceMsg((cur) => (cur === msg ? '' : cur)), 3200);
   }
 
-  function handleVoiceSearch() {
-    if (listening && recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        // ignore
-      }
-      setListening(false);
-      return;
-    }
-
+  function startVoiceSession() {
     if (typeof window === 'undefined') return;
     if (!navigator.onLine) {
+      stopVoiceSearch();
       flashVoiceMsg(
-        isUr
+        isUrRef.current
           ? 'آواز سے سرچ کے لیے انٹرنیٹ ضروری ہے — ٹائپنگ سرچ آف لائن چلتی ہے!'
           : 'Voice search needs internet (typing search still works offline).'
       );
       return;
     }
 
+    type SpeechRecInstance = {
+      lang: string;
+      interimResults: boolean;
+      maxAlternatives: number;
+      continuous: boolean;
+      onstart: (() => void) | null;
+      onresult:
+        | ((e: {
+            resultIndex: number;
+            results: ArrayLike<
+              ArrayLike<{ transcript: string }> & { isFinal?: boolean }
+            >;
+          }) => void)
+        | null;
+      onerror: ((e: { error?: string }) => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+      abort: () => void;
+    };
+
     const w = window as unknown as {
-      SpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        maxAlternatives: number;
-        continuous: boolean;
-        onstart: (() => void) | null;
-        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-        onerror: ((e: { error?: string }) => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-        stop: () => void;
-        abort: () => void;
-      };
-      webkitSpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        maxAlternatives: number;
-        continuous: boolean;
-        onstart: (() => void) | null;
-        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-        onerror: ((e: { error?: string }) => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-        stop: () => void;
-        abort: () => void;
-      };
+      SpeechRecognition?: new () => SpeechRecInstance;
+      webkitSpeechRecognition?: new () => SpeechRecInstance;
     };
 
     const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!SpeechRec) {
+      stopVoiceSearch();
       flashVoiceMsg(
-        isUr
+        isUrRef.current
           ? 'یہ براؤزر وائس سرچ سپورٹ نہیں کرتا — Chrome یا Edge استعمال کریں۔'
           : 'Voice search is not supported in this browser. Use Chrome or Edge.'
       );
@@ -167,62 +192,182 @@ export function ProductSearchSelect({
 
     try {
       const rec = new SpeechRec();
-      rec.lang = isUr ? 'ur-PK' : 'en-PK';
+      rec.lang = isUrRef.current ? 'ur-PK' : 'en-PK';
       rec.interimResults = true;
       rec.maxAlternatives = 1;
-      rec.continuous = false;
+      rec.continuous = true;
+      processedResultIdxRef.current = 0;
 
       rec.onstart = () => {
         setListening(true);
-        setVoiceMsg('');
-        setOpen(true);
       };
+
       rec.onresult = (event) => {
-        let transcript = '';
-        for (let i = 0; i < event.results.length; i++) {
-          transcript += event.results[i][0]?.transcript || '';
+        emptyRestartCountRef.current = 0;
+        const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+        const startIdx = Math.max(event.resultIndex ?? 0, processedResultIdxRef.current);
+        let interimText = '';
+
+        for (let i = startIdx; i < event.results.length; i++) {
+          const result = event.results[i];
+          const raw = result[0]?.transcript || '';
+          const cleaned = raw.trim().replace(/[.,!?۔]+$/, '');
+          if (!cleaned) continue;
+
+          if (result.isFinal) {
+            processedResultIdxRef.current = i + 1;
+            const list = localProductsRef.current;
+
+            if (list && list.length > 0) {
+              const q = norm(cleaned);
+              const matches = list.filter(
+                (p) =>
+                  p.id.toLowerCase().includes(q) ||
+                  norm(p.nameEn).includes(q) ||
+                  (p.nameUr ? norm(p.nameUr).includes(q) : false)
+              );
+              const inStock = matches.filter((p) => p.currentStock > 0);
+              const exactInStock = inStock.find(
+                (p) => norm(p.nameEn) === q || (p.nameUr ? norm(p.nameUr) === q : false)
+              );
+              const autoPick = exactInStock || (inStock.length === 1 ? inStock[0] : null);
+
+              if (autoPick) {
+                // Found unique/exact product: auto-add to Cart, CLEAR search box, keep mic ON!
+                onSelectProductRef.current({
+                  id: autoPick.id,
+                  nameEn: autoPick.nameEn,
+                  nameUr: autoPick.nameUr,
+                  unit: autoPick.unit,
+                  sellingRate: autoPick.sellingRate,
+                  currentStock: autoPick.currentStock,
+                });
+                onChangeRef.current('');
+                setOpen(false);
+                setActiveIndex(0);
+                flashVoiceMsg(
+                  isUrRef.current
+                    ? `شامل ہو گیا: ${autoPick.nameEn} — اگلا پروڈکٹ بولیں`
+                    : `Added: ${autoPick.nameEn} — speak next item`,
+                  'ok'
+                );
+              } else if (inStock.length > 1) {
+                // Multiple matches: show dropdown so user can pick (mic stays ON)
+                onChangeRef.current(cleaned);
+                setOpen(true);
+                flashVoiceMsg(
+                  isUrRef.current
+                    ? `${inStock.length} پروڈکٹس ملے — صحیح منتخب کریں`
+                    : `${inStock.length} matches found — pick one`
+                );
+              } else if (matches.length > 0) {
+                // Out of stock: clear box so user can immediately speak next item
+                onChangeRef.current('');
+                setOpen(false);
+                flashVoiceMsg(
+                  isUrRef.current
+                    ? `اسٹاک ختم: ${matches[0].nameEn} — اگلا بولیں`
+                    : `Out of stock: ${matches[0].nameEn} — speak next`
+                );
+              } else {
+                // Not found: clear box so user doesn't have to clear manually
+                onChangeRef.current('');
+                setOpen(false);
+                flashVoiceMsg(
+                  isUrRef.current
+                    ? `نہیں ملا: "${cleaned}" — دوبارہ بولیں`
+                    : `Not found: "${cleaned}" — speak again`
+                );
+              }
+            } else {
+              onChangeRef.current(cleaned);
+              setOpen(true);
+            }
+          } else {
+            interimText = cleaned;
+          }
         }
-        const cleaned = transcript.trim().replace(/[.,!?۔]+$/, '');
-        if (cleaned) {
-          onChange(cleaned);
+
+        if (interimText) {
+          onChangeRef.current(interimText);
           setOpen(true);
         }
       };
+
       rec.onerror = (event) => {
-        setListening(false);
         const code = event?.error || '';
-        if (code === 'not-allowed' || code === 'service-not-allowed') {
+        if (
+          code === 'not-allowed' ||
+          code === 'service-not-allowed' ||
+          code === 'audio-capture'
+        ) {
+          fatalVoiceErrorRef.current = true;
+          stopVoiceSearch();
           flashVoiceMsg(
-            isUr
+            isUrRef.current
               ? 'مائیکروفون کی اجازت دیں (Browser Address Bar سے Allow کریں)۔'
               : 'Microphone permission denied. Allow mic in browser settings.'
           );
         } else if (code === 'network') {
+          fatalVoiceErrorRef.current = true;
+          stopVoiceSearch();
           flashVoiceMsg(
-            isUr
+            isUrRef.current
               ? 'انٹرنیٹ مسئلہ — وائس سرچ ابھی نہیں چل سکی۔'
               : 'Network error — voice search requires internet.'
           );
-        } else if (code === 'no-speech') {
+        } else if (code === 'no-speech' && !keepListeningRef.current) {
           flashVoiceMsg(
-            isUr ? 'کوئی آواز سنائی نہیں دی — دوبارہ بولیں۔' : 'No speech detected. Try again.'
+            isUrRef.current
+              ? 'کوئی آواز سنائی نہیں دی — دوبارہ بولیں۔'
+              : 'No speech detected. Try again.'
           );
         }
       };
+
       rec.onend = () => {
-        setListening(false);
         recognitionRef.current = null;
+        if (
+          keepListeningRef.current &&
+          !fatalVoiceErrorRef.current &&
+          typeof navigator !== 'undefined' &&
+          navigator.onLine &&
+          emptyRestartCountRef.current < 15
+        ) {
+          emptyRestartCountRef.current += 1;
+          restartTimerRef.current = setTimeout(() => {
+            if (keepListeningRef.current) {
+              startVoiceSession();
+            }
+          }, 180);
+          return;
+        }
+        keepListeningRef.current = false;
+        setListening(false);
         setTimeout(() => inputRef?.current?.focus(), 0);
       };
 
       recognitionRef.current = rec;
       rec.start();
     } catch {
-      setListening(false);
+      stopVoiceSearch();
       flashVoiceMsg(
-        isUr ? 'مائیکروفون شروع نہیں ہو سکا۔' : 'Could not start microphone.'
+        isUrRef.current ? 'مائیکروفون شروع نہیں ہو سکا۔' : 'Could not start microphone.'
       );
     }
+  }
+
+  function handleVoiceSearch() {
+    if (listening || keepListeningRef.current) {
+      stopVoiceSearch();
+      return;
+    }
+    fatalVoiceErrorRef.current = false;
+    emptyRestartCountRef.current = 0;
+    keepListeningRef.current = true;
+    setVoiceMsg('');
+    setOpen(true);
+    startVoiceSession();
   }
 
   // Close dropdown on outside click
@@ -326,6 +471,7 @@ export function ProductSearchSelect({
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               e.preventDefault();
+              stopVoiceSearch();
               setOpen(false);
               onChange('');
               onEscapeClear?.();
@@ -428,7 +574,11 @@ export function ProductSearchSelect({
       {voiceMsg && (
         <div
           dir={isUr ? 'rtl' : 'ltr'}
-          className="absolute left-0 right-0 mt-1 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold shadow-sm z-[55]"
+          className={`absolute left-0 right-0 mt-1 px-3 py-1.5 rounded-lg border text-[11px] font-bold shadow-sm z-[55] ${
+            voiceTone === 'ok'
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+              : 'bg-amber-50 border-amber-300 text-amber-900'
+          }`}
         >
           {voiceMsg}
         </div>
