@@ -63,8 +63,8 @@ function isTransientDbError(error: unknown): boolean {
  */
 export async function withDbRetry<T>(
   operation: () => Promise<T>,
-  retries = 2,
-  delayMs = 700
+  retries = 3,
+  delayMs = 1000
 ): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
