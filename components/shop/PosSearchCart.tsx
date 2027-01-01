@@ -404,12 +404,38 @@ export function CustomerCartBox({
   const [printReceipt, setPrintReceipt] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const cartRootRef = useRef<HTMLDivElement | null>(null);
+  const latestCheckoutRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (!showKhataTab && isCredit) {
       setIsCredit(false);
     }
   }, [showKhataTab, isCredit]);
+
+  // Global Enter shortcut when Cart is open (works even after clicking anywhere on Cart background!)
+  // Skips when user is typing in Search combobox, pressing a button/link, or inside another modal.
+  useEffect(() => {
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.repeat || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (cart.length === 0 || submitting) return;
+
+      const active = document.activeElement as HTMLElement | null;
+      if (active) {
+        if (active.getAttribute('role') === 'combobox') return;
+        if (active.tagName === 'BUTTON' || active.tagName === 'A' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT') return;
+        // If focus is inside some other modal/overlay outside the cart, ignore
+        if (active !== document.body && cartRootRef.current && !cartRootRef.current.contains(active)) {
+          return;
+        }
+      }
+
+      e.preventDefault();
+      latestCheckoutRef.current();
+    };
+    window.addEventListener('keydown', onWindowKeyDown);
+    return () => window.removeEventListener('keydown', onWindowKeyDown);
+  }, [cart.length, submitting]);
 
   function updateQty(productId: string, nextQty: number) {
     setError('');
@@ -641,6 +667,10 @@ export function CustomerCartBox({
     }
   }
 
+  latestCheckoutRef.current = () => {
+    void handleCheckout();
+  };
+
   const totalPieces = Math.round(
     (cart.reduce((sum, item) => sum + item.quantity, 0) + Number.EPSILON) * 1000
   ) / 1000;
@@ -652,19 +682,10 @@ export function CustomerCartBox({
 
   return (
     <div
+      ref={cartRootRef}
+      tabIndex={-1}
       dir={isUr ? 'rtl' : 'ltr'}
-      onKeyDown={(e) => {
-        if (e.key !== 'Enter' || e.repeat || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-        const target = e.target as HTMLElement | null;
-        if (target && (target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'TEXTAREA')) {
-          return;
-        }
-        if (cart.length > 0 && !submitting) {
-          e.preventDefault();
-          handleCheckout();
-        }
-      }}
-      className="h-full bg-white rounded-none sm:rounded-tl-2xl overflow-hidden border-l-2 border-t-2 border-[#0b233a]/25 shadow-[-20px_0_50px_-14px_rgba(10,37,64,0.38)] flex flex-col"
+      className="h-full bg-white rounded-none sm:rounded-tl-2xl overflow-hidden border-l-2 border-t-2 border-[#0b233a]/25 shadow-[-20px_0_50px_-14px_rgba(10,37,64,0.38)] flex flex-col focus:outline-none"
     >
       {/* 1. HEADER BAR (Pinned Top — includes Past/Current Sale Date Picker, NO future dates) */}
       <div className="shrink-0 bg-[#0b233a] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -1081,13 +1102,9 @@ export function CustomerCartBox({
                   ? isUr
                     ? 'محفوظ ہو رہا ہے...'
                     : 'Saving...'
-                  : printReceipt
-                    ? isUr
-                      ? 'کھاتے میں لکھیں اور پرنٹ'
-                      : 'Save Khata & Print'
-                    : isUr
-                      ? 'کھاتے میں محفوظ کریں'
-                      : 'Save to Khata'}
+                  : isUr
+                    ? 'کھاتہ محفوظ'
+                    : 'Save Khata'}
               </span>
             </button>
           </div>
@@ -1149,13 +1166,9 @@ export function CustomerCartBox({
                   ? isUr
                     ? 'محفوظ ہو رہا ہے...'
                     : 'Saving...'
-                  : printReceipt
-                    ? isUr
-                      ? 'سیل مکمل اور پرنٹ'
-                      : 'Complete Sale & Print'
-                    : isUr
-                      ? 'سیل مکمل (بغیر پرنٹ)'
-                      : 'Complete Sale'}
+                  : isUr
+                    ? 'سیل مکمل'
+                    : 'Complete Sale'}
               </span>
             </button>
           </div>
