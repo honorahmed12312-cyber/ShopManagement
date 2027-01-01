@@ -53,6 +53,7 @@ import {
   loadShowKhataTab,
   loadShowProfits,
   loadShowTodayProfit,
+  loadShowTotalStockValue,
   loadVisibleColumns,
   type VisibleColumns,
 } from './column-visibility';
@@ -162,6 +163,7 @@ export function ShopRegisterClient({
   const [showKhataTab, setShowKhataTab] = useState(true);
   const [showProfits, setShowProfits] = useState(true);
   const [showTodayProfit, setShowTodayProfit] = useState(true);
+  const [showTotalStockValue, setShowTotalStockValue] = useState(true);
   const [cartItems, setCartItems] = useState<PosCartItem[]>([]);
   const [customerReceipt, setCustomerReceipt] = useState<CustomerReceiptData | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -216,6 +218,7 @@ export function ShopRegisterClient({
     setShowKhataTab(loadShowKhataTab(initialData.shop.id));
     setShowProfits(loadShowProfits(initialData.shop.id));
     setShowTodayProfit(loadShowTodayProfit(initialData.shop.id));
+    setShowTotalStockValue(loadShowTotalStockValue(initialData.shop.id));
   }, [initialData.shop.id]);
 
   // Clear temporary customer sale receipt after print dialog closes
@@ -735,7 +738,15 @@ export function ShopRegisterClient({
 
         <div className="px-2 sm:px-3 py-2.5 space-y-2.5 w-full">
           {/* 2. ULTRA-COMPACT RESPONSIVE KPI BOXES */}
-          <div className={`grid grid-cols-2 ${showTodayProfit ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-1.5 sm:gap-2`}>
+          <div
+            className={`grid grid-cols-2 ${
+              2 + (showTodayProfit ? 1 : 0) + (showTotalStockValue ? 1 : 0) === 4
+                ? 'lg:grid-cols-4'
+                : 2 + (showTodayProfit ? 1 : 0) + (showTotalStockValue ? 1 : 0) === 3
+                  ? 'lg:grid-cols-3'
+                  : 'lg:grid-cols-2'
+            } gap-1.5 sm:gap-2`}
+          >
             {/* Today Purchase */}
             <div className="shop-kpi-box rounded-lg px-2.5 py-1.5 flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#1d4ed8]/10 text-[#1d4ed8] border border-[#1d4ed8]/20 flex items-center justify-center shrink-0">
@@ -844,22 +855,26 @@ export function ShopRegisterClient({
             )}
 
             {/* Total Stock Value & Stock Profit */}
-            <div className="shop-kpi-box rounded-lg px-2.5 py-1.5 flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-700/10 text-slate-700 border border-slate-300 flex items-center justify-center shrink-0">
-                <Package className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </div>
-              <div className="flex-1 min-w-0 text-left">
-                <div className={`flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-600 leading-none ${t.isUr ? 'font-urdu flex-row-reverse' : ''}`}>
-                  <span className="truncate">{t.totalStockValue}</span>
-                  <span className="text-[9px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1 truncate max-w-[90px]">
-                    +{formatNum(data.kpis.potentialStockProfit)}
-                  </span>
+            {showTotalStockValue && (
+              <div className="shop-kpi-box rounded-lg px-2.5 py-1.5 flex items-center gap-2 min-w-0">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-700/10 text-slate-700 border border-slate-300 flex items-center justify-center shrink-0">
+                  <Package className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
-                <div className="text-sm sm:text-[15px] xl:text-base font-extrabold text-slate-900 leading-tight mt-0.5 truncate">
-                  {currency} {formatNum(data.kpis.totalStockValue)}
+                <div className="flex-1 min-w-0 text-left">
+                  <div className={`flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-600 leading-none ${t.isUr ? 'font-urdu flex-row-reverse' : ''}`}>
+                    <span className="truncate">{t.totalStockValue}</span>
+                    {showProfits && (
+                      <span className="text-[9px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1 truncate max-w-[90px]">
+                        +{formatNum(data.kpis.potentialStockProfit)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-sm sm:text-[15px] xl:text-base font-extrabold text-slate-900 leading-tight mt-0.5 truncate">
+                    {currency} {formatNum(data.kpis.totalStockValue)}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* 3. SEARCH (SELECT DROPDOWN) & ACTION TOOLBAR */}
@@ -1783,6 +1798,8 @@ export function ShopRegisterClient({
           onShowProfitsChange={setShowProfits}
           showTodayProfit={showTodayProfit}
           onShowTodayProfitChange={setShowTodayProfit}
+          showTotalStockValue={showTotalStockValue}
+          onShowTotalStockValueChange={setShowTotalStockValue}
           onClose={() => setShowSettingsModal(false)}
           onSaved={() => { showNotify('Settings saved.'); fetchRegister(selectedDate); }}
         />

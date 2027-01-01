@@ -30,6 +30,7 @@ import {
   saveShowKhataTab,
   saveShowProfits,
   saveShowTodayProfit,
+  saveShowTotalStockValue,
   saveVisibleColumns,
   type VisibleColumns,
 } from './column-visibility';
@@ -2564,6 +2565,8 @@ export function ShopSettingsModal({
   onShowProfitsChange,
   showTodayProfit = true,
   onShowTodayProfitChange,
+  showTotalStockValue = true,
+  onShowTotalStockValueChange,
   onClose,
   onSaved,
 }: {
@@ -2578,6 +2581,8 @@ export function ShopSettingsModal({
   onShowProfitsChange?: (next: boolean) => void;
   showTodayProfit?: boolean;
   onShowTodayProfitChange?: (next: boolean) => void;
+  showTotalStockValue?: boolean;
+  onShowTotalStockValueChange?: (next: boolean) => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -2731,7 +2736,7 @@ export function ShopSettingsModal({
         )}
 
         {/* SECTION 2: Profit Display Options */}
-        {(onShowProfitsChange || onShowTodayProfitChange) && (
+        {(onShowProfitsChange || onShowTodayProfitChange || onShowTotalStockValueChange) && (
           <section className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3">
             <div className="border-b border-slate-100 pb-2.5">
               <h3 className={`text-sm font-extrabold text-[#0b233a] ${t.isUr ? 'font-urdu text-base' : ''}`}>
@@ -2824,6 +2829,48 @@ export function ShopSettingsModal({
                         onChange={() => {
                           saveShowTodayProfit(shop.id, false);
                           onShowTodayProfitChange(false);
+                        }}
+                        className="accent-rose-600 cursor-pointer"
+                      />
+                      <span>{t.isUr ? 'نہیں' : 'Hide'}</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+              {onShowTotalStockValueChange && (
+                <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/55 text-xs">
+                  <div className="min-w-0">
+                    <div className={`font-bold text-slate-900 ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr ? 'کل اسٹاک کی قیمت (Total Stock Value)' : 'Total Stock Value KPI Card'}
+                    </div>
+                    <div className={`text-[11px] text-slate-600 mt-0.5 ${t.isUr ? 'font-urdu' : ''}`}>
+                      {t.isUr
+                        ? 'اوپر KPI بار میں Total Stock Value کارڈ دکھائیں یا چھپائیں'
+                        : 'Show or hide the Total Stock Value card at the top bar'}
+                    </div>
+                  </div>
+                  <div className="inline-flex items-center gap-3 shrink-0 text-[11px] font-semibold">
+                    <label className="inline-flex items-center gap-1 cursor-pointer text-emerald-700">
+                      <input
+                        type="radio"
+                        name="total-stock-val-vis"
+                        checked={showTotalStockValue}
+                        onChange={() => {
+                          saveShowTotalStockValue(shop.id, true);
+                          onShowTotalStockValueChange(true);
+                        }}
+                        className="accent-emerald-600 cursor-pointer"
+                      />
+                      <span>{t.isUr ? 'ہاں' : 'Show'}</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1 cursor-pointer text-rose-600">
+                      <input
+                        type="radio"
+                        name="total-stock-val-vis"
+                        checked={!showTotalStockValue}
+                        onChange={() => {
+                          saveShowTotalStockValue(shop.id, false);
+                          onShowTotalStockValueChange(false);
                         }}
                         className="accent-rose-600 cursor-pointer"
                       />

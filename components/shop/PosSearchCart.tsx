@@ -653,6 +653,17 @@ export function CustomerCartBox({
   return (
     <div
       dir={isUr ? 'rtl' : 'ltr'}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || e.repeat || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'TEXTAREA')) {
+          return;
+        }
+        if (cart.length > 0 && !submitting) {
+          e.preventDefault();
+          handleCheckout();
+        }
+      }}
       className="h-full bg-white rounded-none sm:rounded-tl-2xl overflow-hidden border-l-2 border-t-2 border-[#0b233a]/25 shadow-[-20px_0_50px_-14px_rgba(10,37,64,0.38)] flex flex-col"
     >
       {/* 1. HEADER BAR (Pinned Top — includes Past/Current Sale Date Picker, NO future dates) */}
@@ -666,8 +677,8 @@ export function CustomerCartBox({
             <span className="text-white/30 font-light hidden sm:inline">|</span>
             <span className={`text-xs font-semibold text-sky-100/90 ${isUr ? 'font-urdu' : ''}`}>
               {isUr
-                ? `${cart.length} آئٹم • مقدار: ${formatQty(totalPieces)}`
-                : `${cart.length} ${cart.length === 1 ? 'Item' : 'Items'} • Qty: ${formatQty(totalPieces)}`}
+                ? `${cart.length} آئٹم • کل مقدار: ${formatQty(totalPieces)}`
+                : `${cart.length} ${cart.length === 1 ? 'Item' : 'Items'} • Quantity: ${formatQty(totalPieces)}`}
             </span>
             <label
               className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer transition ${
@@ -736,16 +747,16 @@ export function CustomerCartBox({
         </div>
       )}
 
-      {/* 2. SIMPLE, CLEAN HORIZONTAL TABLE (Item | Qty / Amount | Rate | Action) */}
+      {/* 2. SIMPLE, CLEAN HORIZONTAL TABLE (Item | Quantity / Amount | Rate | Action) */}
       <div className="flex-1 min-h-0 overflow-auto bg-white">
-        <table className="w-full border-collapse min-w-[520px]">
+        <table className="w-full border-collapse min-w-[540px]">
           <thead className="sticky top-0 z-10 bg-[#f1f5f9] border-b border-slate-200 text-[#0f2942] text-xs font-extrabold">
             <tr>
               <th className={`py-2.5 px-3 ${isUr ? 'text-right' : 'text-left'}`}>
                 {isUr ? 'آئٹم' : 'Item'}
               </th>
-              <th className="py-2.5 px-2 text-center w-[285px]">
-                {isUr ? 'مقدار / رقم' : 'Qty / Amount'}
+              <th className="py-2.5 px-2 text-center w-[325px]">
+                {isUr ? 'مقدار / رقم' : 'Quantity / Amount'}
               </th>
               <th className="py-2.5 px-2 text-center w-[100px]">
                 {isUr ? 'ریٹ' : 'Rate'}
@@ -807,29 +818,29 @@ export function CustomerCartBox({
                   <td className="py-2.5 px-2 align-middle">
                     <div className="flex flex-col items-center gap-1">
                       <div className="inline-flex items-center gap-2">
-                        {/* Bigger, easy-to-click Qty | Rs. toggle */}
+                        {/* Bigger, easy-to-click Quantity | Amount toggle */}
                         <div className="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => updateMode(item.productId, 'qty')}
-                            className={`px-2.5 h-7 rounded-md text-[11px] font-extrabold cursor-pointer transition ${
+                            className={`px-2.5 h-7 rounded-md text-[11px] font-extrabold cursor-pointer transition whitespace-nowrap ${
                               !isAmt
                                 ? 'bg-[#0F4C81] text-white shadow-xs'
                                 : 'text-slate-600 hover:text-slate-900'
                             }`}
                           >
-                            {isUr ? 'مقدار' : 'Qty'}
+                            {isUr ? 'مقدار' : 'Quantity'}
                           </button>
                           <button
                             type="button"
                             onClick={() => updateMode(item.productId, 'amount')}
-                            className={`px-2.5 h-7 rounded-md text-[11px] font-extrabold cursor-pointer transition ${
+                            className={`px-2.5 h-7 rounded-md text-[11px] font-extrabold cursor-pointer transition whitespace-nowrap ${
                               isAmt
                                 ? 'bg-emerald-600 text-white shadow-xs'
                                 : 'text-slate-600 hover:text-slate-900'
                             }`}
                           >
-                            {currency}
+                            {isUr ? 'رقم' : 'Amount'}
                           </button>
                         </div>
 
@@ -873,12 +884,6 @@ export function CustomerCartBox({
                               step="any"
                               value={item.quantity}
                               onChange={(e) => updateQty(item.productId, Number(e.target.value))}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  onFocusSearch?.();
-                                }
-                              }}
                               className="w-12 h-8 text-center text-sm font-black text-slate-900 bg-white outline-none border-x border-slate-100"
                             />
                             <button
@@ -971,7 +976,7 @@ export function CustomerCartBox({
             </span>
             <span className="text-slate-300">|</span>
             <span>
-              {formatQty(totalPieces)} {isUr ? 'مقدار' : 'Qty'}
+              {formatQty(totalPieces)} {isUr ? 'مقدار' : 'Quantity'}
             </span>
             <span className="text-slate-300">|</span>
             <span>

@@ -132,3 +132,23 @@ export function saveShowTodayProfit(shopId: string, show: boolean): void {
     // ignore quota errors
   }
 }
+
+export function loadShowTotalStockValue(shopId: string): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const raw = window.localStorage.getItem(`shop_show_total_stock_value_${shopId}`);
+    if (raw === null) return true;
+    return raw !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function saveShowTotalStockValue(shopId: string, show: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(`shop_show_total_stock_value_${shopId}`, String(show));
+  } catch {
+    // ignore quota errors
+  }
+}
