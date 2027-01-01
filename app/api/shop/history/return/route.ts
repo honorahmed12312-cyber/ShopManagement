@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { formatDateIso, requireShopContext } from '@/lib/shop-context';
+import { formatDateIso, parseEntryDate, requireShopContext } from '@/lib/shop-context';
 import { round2 } from '@/lib/format';
 import { extractTxnTag } from '@/lib/txn-id';
 
@@ -27,6 +27,11 @@ export async function POST(request: NextRequest) {
   const { shopId } = context;
   const mode = body?.mode === 'ITEM' ? 'ITEM' : 'FULL_TXN';
   const txnId = String(body?.txnId ?? '').trim();
+  const entryDateParam =
+    typeof body?.entryDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.entryDate)
+      ? body.entryDate
+      : null;
+  const entryDateFilter = entryDateParam ? parseEntryDate(entryDateParam) : null;
   const saleId = body?.saleId ? String(body.saleId).trim() : '';
   const productIdParam = body?.productId ? String(body.productId).trim() : '';
   const saleIds: string[] = Array.isArray(body?.saleIds)
@@ -55,11 +60,13 @@ export async function POST(request: NextRequest) {
               })
             : null;
           // Fallback for offline-sold items whose DB saleId was assigned during queue flush
+          // Always scope by entryDate when provided so two different days sharing a 4-digit BILL-XXXX never collide!
           if (!sale && txnId && productIdParam) {
             sale = await tx.dailySale.findFirst({
               where: {
                 shopId,
                 productId: productIdParam,
+                ...(entryDateFilter ? { entryDate: entryDateFilter } : {}),
                 notes: { contains: `[${txnId}]` },
               },
               include: { product: { select: { nameEn: true, unit: true } } },
@@ -121,6 +128,7 @@ export async function POST(request: NextRequest) {
           }
 
           // 3. If Udhaar / Khata sale, reduce or remove linked CustomerTransaction
+          // Scope by the exact sale.entryDate so another day's bill with the same BILL-XXXX is NEVER touched!
           const { txnId: taggedId } = extractTxnTag(sale.notes);
           const effectiveTxnId = taggedId || txnId;
           let khataAdjusted = false;
@@ -129,6 +137,7 @@ export async function POST(request: NextRequest) {
               where: {
                 shopId,
                 type: 'CREDIT',
+                entryDate: sale.entryDate,
                 notes: { contains: `[${effectiveTxnId}]` },
               },
             });
@@ -228,7 +237,11 @@ export async function POST(request: NextRequest) {
             : [];
         if (salesToReverse.length === 0 && txnId) {
           const byTxn = await tx.dailySale.findMany({
-            where: { shopId, notes: { contains: `[${txnId}]` } },
+            where: {
+              shopId,
+              ...(entryDateFilter ? { entryDate: entryDateFilter } : {}),
+              notes: { contains: `[${txnId}]` },
+            },
             include: { product: { select: { nameEn: true, unit: true } } },
           });
           salesToReverse.push(...byTxn);
@@ -271,12 +284,19 @@ export async function POST(request: NextRequest) {
         });
 
         // 3. If Udhaar / Khata sale, remove linked CustomerTransaction and clean ghost unnamed customer
+        // Scope strictly by exact entryDates of the reversed sales (zero cross-date BILL-XXXX collision!)
         let khataAdjusted = false;
         if (hasCredit && detectedTxnId) {
+          const saleDates = Array.from(
+            new Map(
+              salesToReverse.map((s) => [formatDateIso(s.entryDate), s.entryDate])
+            ).values()
+          );
           const creditTxns = await tx.customerTransaction.findMany({
             where: {
               shopId,
               type: 'CREDIT',
+              entryDate: { in: saleDates },
               notes: { contains: `[${detectedTxnId}]` },
             },
           });

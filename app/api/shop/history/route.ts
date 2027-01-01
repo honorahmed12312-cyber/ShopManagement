@@ -169,7 +169,7 @@ export async function GET(request: NextRequest) {
         : `${g.items[0].name}, ${g.items[1].name} +${g.items.length - 2} more`;
 
     entries.push({
-      id: `sale-${g.txnId}`,
+      id: `sale-${g.entryDate}-${g.txnId}`,
       txnId: g.txnId,
       category: 'SALE',
       subType: g.isCredit ? 'KHATA_SALE' : 'CASH_SALE',

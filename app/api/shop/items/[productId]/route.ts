@@ -126,11 +126,12 @@ export async function PATCH(
         }
       }
 
-      // Keep same-date purchase and sale rows synced with edited rates
+      // Note: Do NOT overwrite already-recorded DailySale rows here — past sales
+      // must keep their exact original sale rate, cost, and profit frozen!
+      // Only DailyPurchase rows on this date are kept in sync with edited purchase rate/stock.
       if (hasDate) {
-        const [dayPurchases, daySales, totalSalesCount] = await Promise.all([
+        const [dayPurchases, totalSalesCount] = await Promise.all([
           tx.dailyPurchase.findMany({ where: { shopId, productId, entryDate } }),
-          tx.dailySale.findMany({ where: { shopId, productId, entryDate } }),
           tx.dailySale.count({ where: { shopId, productId } }),
         ]);
 
@@ -151,22 +152,6 @@ export async function PATCH(
               quantity: qty,
               purchaseRate,
               totalCost: qty * purchaseRate,
-            },
-          });
-        }
-
-        for (const s of daySales) {
-          const qty = Number(s.quantity);
-          const totalCost = qty * purchaseRate;
-          const totalSelling = qty * sellingRate;
-          await tx.dailySale.update({
-            where: { id: s.id },
-            data: {
-              purchaseRateAtSale: purchaseRate,
-              sellingRate,
-              totalCost,
-              totalSelling,
-              profit: totalSelling - totalCost,
             },
           });
         }
@@ -231,32 +216,54 @@ export async function DELETE(
     }
 
     if (scope === 'product') {
-      if (!force) {
-        const [pastPurchases, pastSales] = await Promise.all([
-          prisma.dailyPurchase.count({
-            where: { shopId, productId, entryDate: { not: todayDate } },
-          }),
-          prisma.dailySale.count({
-            where: { shopId, productId, entryDate: { not: todayDate } },
-          }),
-        ]);
+      const [pastPurchases, pastSales, totalPurchases, totalSales] = await Promise.all([
+        prisma.dailyPurchase.count({
+          where: { shopId, productId, entryDate: { not: todayDate } },
+        }),
+        prisma.dailySale.count({
+          where: { shopId, productId, entryDate: { not: todayDate } },
+        }),
+        prisma.dailyPurchase.count({ where: { shopId, productId } }),
+        prisma.dailySale.count({ where: { shopId, productId } }),
+      ]);
 
-        if (pastPurchases > 0 || pastSales > 0) {
-          return NextResponse.json(
-            {
-              error:
-                'Purani date ka record delete nahi ho sakta. Is product par purani entries maujood hain — sirf aaj ka data delete kiya ja sakta hai.',
-            },
-            { status: 403 }
-          );
-        }
+      if (!force && (pastPurchases > 0 || pastSales > 0)) {
+        return NextResponse.json(
+          {
+            error:
+              'Purani date ka record delete nahi ho sakta. Is product par purani entries maujood hain — sirf aaj ka data delete kiya ja sakta hai.',
+          },
+          { status: 403 }
+        );
       }
 
-      // Hard delete (cascades to DailyPurchase & DailySale so stock, price & KPIs are cleanly removed)
+      if (totalPurchases > 0 || totalSales > 0) {
+        // Soft-delete: hide product from active inventory/search/register while
+        // preserving EVERY past DailyPurchase & DailySale report accurately!
+        await prisma.product.updateMany({
+          where: { id: productId, shopId },
+          data: { isActive: false, currentStock: 0 },
+        });
+        return NextResponse.json({
+          ok: true,
+          tenantId: shopId,
+          deletedScope: 'product',
+          softDeleted: true,
+          forced: force,
+        });
+      }
+
+      // Truly unused product (0 purchases & 0 sales): safe to hard delete
       await prisma.product.deleteMany({
         where: { id: productId, shopId },
       });
-      return NextResponse.json({ ok: true, tenantId: shopId, deletedScope: 'product', forced: force });
+      return NextResponse.json({
+        ok: true,
+        tenantId: shopId,
+        deletedScope: 'product',
+        softDeleted: false,
+        forced: force,
+      });
     }
 
     if (formatDateIso(entryDate) !== todayIso) {

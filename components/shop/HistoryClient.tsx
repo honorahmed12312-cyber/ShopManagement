@@ -224,6 +224,7 @@ export function HistoryClient({
               tenantId,
               mode: 'ITEM',
               txnId: entry.txnId,
+              entryDate: entry.entryDate,
               saleId: returnTarget.item.saleId,
               productId: returnTarget.item.productId,
               returnQty: Number(returnQtyInput),
@@ -232,6 +233,7 @@ export function HistoryClient({
               tenantId,
               mode: 'FULL_TXN',
               txnId: entry.txnId,
+              entryDate: entry.entryDate,
               saleIds: entry.items.map((it) => it.saleId).filter(Boolean),
             };
 

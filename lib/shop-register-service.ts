@@ -124,6 +124,24 @@ export async function getShopRegisterData(
     (s) => formatDateIso(s.entryDate) === targetDateIso
   );
 
+  // Include soft-deleted (isActive: false) products ONLY when historical rows on this date
+  // reference them, so past purchase/sale rows and totals NEVER silently disappear!
+  const missingHistoricalIds = Array.from(
+    new Set(
+      [...dayPurchases, ...daySales]
+        .map((x) => x.productId)
+        .filter((id) => !productById.has(id))
+    )
+  );
+  if (missingHistoricalIds.length > 0) {
+    const inactiveProducts = await prisma.product.findMany({
+      where: { shopId, id: { in: missingHistoricalIds } },
+    });
+    for (const p of inactiveProducts) {
+      productById.set(p.id, p);
+    }
+  }
+
   const productRowMap = new Map<string, RegisterResponse['rows'][number]>();
 
   for (const p of dayPurchases) {

@@ -114,8 +114,8 @@ export async function safeSeedRegisterCacheFromSSR(
 }
 
 const warmedShops = new Set<string>();
-const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v49';
-const STATIC_CACHE_NAME = 'hisab-static-v49';
+const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v50';
+const STATIC_CACHE_NAME = 'hisab-static-v50';
 
 async function directCacheShopRoutes(routes: string[]): Promise<void> {
   if (typeof caches === 'undefined') return;
@@ -1020,15 +1020,10 @@ async function handleOfflineMutation(
       if (addedQty > 0) {
         row.purchasedQty = round2(row.purchasedQty + addedQty);
       }
-      const cashSoldQty = Math.max(0, round2(row.soldQty - (row.udhaarQty ?? 0)));
-      row.totalCost =
-        row.purchasedQty > 0
-          ? round2(row.purchasedQty * purchaseRate)
-          : round2(row.soldQty * purchaseRate);
-      row.totalSelling = round2(cashSoldQty * sellingRate);
-      row.profit = round2(row.totalSelling - cashSoldQty * purchaseRate);
-      if ((row.udhaarQty ?? 0) > 0) {
-        row.udhaarAmount = round2((row.udhaarQty ?? 0) * sellingRate);
+      // Only update purchase cost if purchased today; NEVER overwrite already-recorded
+      // sale totals/profit when editing a product's rate!
+      if (row.purchasedQty > 0) {
+        row.totalCost = round2(row.purchasedQty * purchaseRate);
       }
       row.marginPct = purchaseRate > 0 ? round2(((sellingRate - purchaseRate) / purchaseRate) * 100) : 0;
     }
@@ -1799,9 +1794,16 @@ async function handleOfflineMutation(
         ? Number(body.returnQty)
         : null;
 
+    const entryDateParam =
+      typeof body?.entryDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.entryDate)
+        ? body.entryDate
+        : null;
     const historyState = await loadOfflineHistory(shopId);
     const entryIdx = historyState.entries.findIndex(
-      (e) => e.category === 'SALE' && e.txnId === txnId
+      (e) =>
+        e.category === 'SALE' &&
+        e.txnId === txnId &&
+        (!entryDateParam || e.entryDate === entryDateParam)
     );
     const entry = entryIdx >= 0 ? historyState.entries[entryIdx] : null;
     if (!entry) {
