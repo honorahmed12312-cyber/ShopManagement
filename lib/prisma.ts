@@ -47,8 +47,9 @@ const TRANSIENT_DB_CODES = new Set(['P1001', 'P1002', 'P1017', 'P2024']);
 
 function isTransientDbError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
-  const err = error as { code?: string; message?: string };
+  const err = error as { code?: string; errorCode?: string; message?: string };
   if (err.code && TRANSIENT_DB_CODES.has(err.code)) return true;
+  if (err.errorCode && TRANSIENT_DB_CODES.has(err.errorCode)) return true;
   const msg = String(err.message || '');
   return (
     msg.includes("Can't reach database server") ||
