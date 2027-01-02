@@ -34,7 +34,7 @@ export interface SyncQueueItem {
   path: string;
   body?: Record<string, unknown> | null;
   tempId?: string | null;
-  tempKind?: 'product' | 'expense' | 'customer' | 'customerTx' | null;
+  tempKind?: 'product' | 'expense' | 'customer' | 'customerTx' | 'vendor' | 'vendorTx' | null;
   label: string;
   createdAt: number;
   retries: number;

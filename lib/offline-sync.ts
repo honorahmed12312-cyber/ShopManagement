@@ -38,7 +38,7 @@ const MONTH_NAMES = [
 const syncingLocks = new Map<string, boolean>();
 let lastSyncedAtMap = new Map<string, number>();
 
-export function makeTempId(prefix: 'prod' | 'exp' | 'cust' | 'ctx'): string {
+export function makeTempId(prefix: 'prod' | 'exp' | 'cust' | 'ctx' | 'vend' | 'vtx'): string {
   const rand =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
@@ -52,7 +52,9 @@ export function isOfflineTempId(id?: string | null): boolean {
       (id.startsWith('offline_prod_') ||
         id.startsWith('offline_exp_') ||
         id.startsWith('offline_cust_') ||
-        id.startsWith('offline_ctx_'))
+        id.startsWith('offline_ctx_') ||
+        id.startsWith('offline_vend_') ||
+        id.startsWith('offline_vtx_'))
   );
 }
 
@@ -114,8 +116,8 @@ export async function safeSeedRegisterCacheFromSSR(
 }
 
 const warmedShops = new Set<string>();
-const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v57';
-const STATIC_CACHE_NAME = 'hisab-static-v57';
+const SHOP_SHELL_CACHE_NAME = 'hisab-shop-shell-v58';
+const STATIC_CACHE_NAME = 'hisab-static-v58';
 
 async function directCacheShopRoutes(routes: string[]): Promise<void> {
   if (typeof caches === 'undefined') return;
@@ -407,19 +409,26 @@ export async function warmOfflineCaches(
   if (typeof window === 'undefined' || !navigator.onLine || warmedShops.has(warmKey)) return;
 
   const qs = supportShopId ? `?tenantId=${encodeURIComponent(supportShopId)}` : '';
-  const routes = [`/shop${qs}`, `/shop/reports${qs}`, `/shop/khata${qs}`, `/shop/history${qs}`];
+  const routes = [
+    `/shop${qs}`,
+    `/shop/reports${qs}`,
+    `/shop/khata${qs}`,
+    `/shop/vendors${qs}`,
+    `/shop/history${qs}`,
+  ];
 
   // Skip warming entirely if already warmed within the last 30 min AND core shells are cached
   const coolKey = `shop_offline_warmed_at_${warmKey}`;
   const lastWarmed = readCooldownTs(coolKey, 'local');
   const recentlyWarmed = Date.now() - lastWarmed < WARM_COOLDOWN_MS;
   if (recentlyWarmed) {
-    const [hasReports, hasKhata, hasHistory] = await Promise.all([
+    const [hasReports, hasKhata, hasVendors, hasHistory] = await Promise.all([
       isShopRouteCachedOffline('/shop/reports'),
       isShopRouteCachedOffline('/shop/khata'),
+      isShopRouteCachedOffline('/shop/vendors'),
       isShopRouteCachedOffline('/shop/history'),
     ]);
-    if (hasReports && hasKhata && hasHistory) {
+    if (hasReports && hasKhata && hasVendors && hasHistory) {
       warmedShops.add(warmKey);
       return;
     }
@@ -479,6 +488,11 @@ export async function warmOfflineCaches(
         store: 'reportsCache',
         key: `customers:${shopId}`,
         url: `/api/shop/customers?${tq}`,
+      },
+      {
+        store: 'reportsCache',
+        key: `vendors:${shopId}`,
+        url: `/api/shop/vendors?${tq}`,
       },
       {
         store: 'reportsCache',
@@ -1783,6 +1797,213 @@ async function handleOfflineMutation(
     return jsonResponse({ ok: true, offline: true });
   }
 
+  // 12b. CREATE VENDOR: POST /api/shop/vendors
+  if (method === 'POST' && pathname === '/api/shop/vendors') {
+    const name = String(body?.name ?? '').trim();
+    if (!name) return jsonResponse({ error: 'Vendor name is required.' }, 400);
+    const openingBalance = round2(Number(body?.openingBalance ?? 0));
+    if (!Number.isFinite(openingBalance) || openingBalance < 0) {
+      return jsonResponse({ error: 'Opening balance must be a non-negative number.' }, 400);
+    }
+
+    const vendorId = makeTempId('vend');
+    const newVendor: OfflineVendorRow = {
+      id: vendorId,
+      shopId,
+      name,
+      companyName: String(body?.companyName ?? '').trim() || null,
+      phone: String(body?.phone ?? '').trim() || null,
+      city: String(body?.city ?? '').trim() || null,
+      address: String(body?.address ?? '').trim() || null,
+      category: String(body?.category ?? '').trim() || null,
+      openingBalance,
+      notes: String(body?.notes ?? '').trim() || null,
+      totalPurchased: 0,
+      totalPaid: 0,
+      balanceDue: openingBalance,
+      txCount: 0,
+      transactions: [],
+    };
+
+    const state = await loadOfflineVendors(shopId);
+    state.vendors.unshift(newVendor);
+    await saveOfflineVendors(shopId, recalculateVendorSummary(state));
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'POST',
+      path: rawPathWithQuery,
+      body,
+      tempId: vendorId,
+      tempKind: 'vendor',
+      label: `Add Vendor: ${name}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
+    return jsonResponse({ ok: true, offline: true, vendor: newVendor }, 201);
+  }
+
+  // 12c. UPDATE VENDOR: PATCH /api/shop/vendors/:vendorId
+  const vendMatch = pathname.match(/^\/api\/shop\/vendors\/([^/]+)$/);
+  if (method === 'PATCH' && vendMatch) {
+    const vendorId = decodeURIComponent(vendMatch[1]);
+    const state = await loadOfflineVendors(shopId);
+    const existing = state.vendors.find((v) => v.id === vendorId);
+    if (!existing) return jsonResponse({ error: 'Vendor not found in cache.' }, 404);
+
+    const name = body?.name !== undefined ? String(body.name).trim() : existing.name;
+    if (!name) return jsonResponse({ error: 'Vendor name cannot be empty.' }, 400);
+
+    const openingBalance =
+      body?.openingBalance !== undefined
+        ? round2(Number(body.openingBalance))
+        : existing.openingBalance;
+    if (!Number.isFinite(openingBalance) || openingBalance < 0) {
+      return jsonResponse({ error: 'Invalid opening balance.' }, 400);
+    }
+
+    existing.name = name;
+    if (body?.companyName !== undefined) existing.companyName = String(body.companyName).trim() || null;
+    if (body?.phone !== undefined) existing.phone = String(body.phone).trim() || null;
+    if (body?.city !== undefined) existing.city = String(body.city).trim() || null;
+    if (body?.address !== undefined) existing.address = String(body.address).trim() || null;
+    if (body?.category !== undefined) existing.category = String(body.category).trim() || null;
+    if (body?.notes !== undefined) existing.notes = String(body.notes).trim() || null;
+    existing.openingBalance = openingBalance;
+    existing.balanceDue = round2(openingBalance + existing.totalPurchased - existing.totalPaid);
+
+    await saveOfflineVendors(shopId, recalculateVendorSummary(state));
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'PATCH',
+      path: rawPathWithQuery,
+      body,
+      label: `Edit Vendor: ${name}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
+    return jsonResponse({ ok: true, offline: true, vendor: existing });
+  }
+
+  // 12d. DELETE VENDOR: DELETE /api/shop/vendors/:vendorId
+  if (method === 'DELETE' && vendMatch) {
+    const vendorId = decodeURIComponent(vendMatch[1]);
+    const state = await loadOfflineVendors(shopId);
+    const target = state.vendors.find((v) => v.id === vendorId);
+    state.vendors = state.vendors.filter((v) => v.id !== vendorId);
+    await saveOfflineVendors(shopId, recalculateVendorSummary(state));
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'DELETE',
+      path: rawPathWithQuery,
+      body: null,
+      label: `Delete Vendor${target?.name ? `: ${target.name}` : ''}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
+    return jsonResponse({ ok: true, offline: true });
+  }
+
+  // 12e. ADD VENDOR TX (PURCHASE / PAYMENT): POST /api/shop/vendors/:vendorId/transactions
+  const vendTxMatch = pathname.match(/^\/api\/shop\/vendors\/([^/]+)\/transactions$/);
+  if (method === 'POST' && vendTxMatch) {
+    const vendorId = decodeURIComponent(vendTxMatch[1]);
+    const state = await loadOfflineVendors(shopId);
+    const vendor = state.vendors.find((v) => v.id === vendorId);
+    if (!vendor) return jsonResponse({ error: 'Vendor not found in cache.' }, 404);
+
+    const type: 'PURCHASE' | 'PAYMENT' = body?.type === 'PAYMENT' ? 'PAYMENT' : 'PURCHASE';
+    const amount = round2(Number(body?.amount));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return jsonResponse({ error: 'Amount must be greater than 0.' }, 400);
+    }
+    const entryDate = String(body?.entryDate ?? '').trim() || getTodayPktIso();
+    const txId = makeTempId('vtx');
+    const tx: OfflineVendorTx = {
+      id: txId,
+      type,
+      amount,
+      entryDate,
+      referenceNo: String(body?.referenceNo ?? '').trim() || null,
+      notes: String(body?.notes ?? '').trim() || null,
+      createdAt: new Date().toISOString(),
+    };
+
+    vendor.transactions.unshift(tx);
+    vendor.transactions.sort((a, b) => {
+      if (a.entryDate !== b.entryDate) return b.entryDate.localeCompare(a.entryDate);
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+    vendor.txCount = vendor.transactions.length;
+    vendor.totalPurchased = round2(
+      vendor.transactions.filter((t) => t.type === 'PURCHASE').reduce((s, t) => s + t.amount, 0)
+    );
+    vendor.totalPaid = round2(
+      vendor.transactions.filter((t) => t.type === 'PAYMENT').reduce((s, t) => s + t.amount, 0)
+    );
+    vendor.balanceDue = round2(vendor.openingBalance + vendor.totalPurchased - vendor.totalPaid);
+
+    await saveOfflineVendors(shopId, recalculateVendorSummary(state));
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'POST',
+      path: rawPathWithQuery,
+      body,
+      tempId: txId,
+      tempKind: 'vendorTx',
+      label: `${type === 'PAYMENT' ? 'Vendor Payment' : 'Vendor Purchase'}: ${vendor.name}`,
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, entryDate);
+    return jsonResponse({ ok: true, offline: true, transaction: tx }, 201);
+  }
+
+  // 12f. DELETE VENDOR TX: DELETE /api/shop/vendors/:vendorId/transactions?txId=...
+  if (method === 'DELETE' && vendTxMatch) {
+    const vendorId = decodeURIComponent(vendTxMatch[1]);
+    const txId = url.searchParams.get('txId') || '';
+    if (!txId) return jsonResponse({ error: 'txId is required.' }, 400);
+
+    const state = await loadOfflineVendors(shopId);
+    const vendor = state.vendors.find((v) => v.id === vendorId);
+    if (vendor) {
+      vendor.transactions = vendor.transactions.filter((t) => t.id !== txId);
+      vendor.txCount = vendor.transactions.length;
+      vendor.totalPurchased = round2(
+        vendor.transactions.filter((t) => t.type === 'PURCHASE').reduce((s, t) => s + t.amount, 0)
+      );
+      vendor.totalPaid = round2(
+        vendor.transactions.filter((t) => t.type === 'PAYMENT').reduce((s, t) => s + t.amount, 0)
+      );
+      vendor.balanceDue = round2(vendor.openingBalance + vendor.totalPurchased - vendor.totalPaid);
+      await saveOfflineVendors(shopId, recalculateVendorSummary(state));
+    }
+
+    await enqueueSyncItem({
+      shopId,
+      method: 'DELETE',
+      path: rawPathWithQuery,
+      body: null,
+      label: 'Delete Vendor Entry',
+      createdAt: Date.now(),
+      retries: 0,
+    });
+    await refreshOfflineStatus(shopId);
+    emitOfflineDataChanged(shopId, dateParam);
+    return jsonResponse({ ok: true, offline: true });
+  }
+
   // 13. OFFLINE SALE RETURN: POST /api/shop/history/return (FULL_TXN or single ITEM partial/full)
   if (method === 'POST' && pathname === '/api/shop/history/return') {
     const mode = body?.mode === 'ITEM' ? 'ITEM' : 'FULL_TXN';
@@ -2231,6 +2452,111 @@ async function saveOfflineCustomers(shopId: string, state: OfflineCustomersCache
   await putGenericCache('reportsCache', shopId, `customers:${shopId}`, state);
 }
 
+interface OfflineVendorTx {
+  id: string;
+  type: 'PURCHASE' | 'PAYMENT';
+  amount: number;
+  entryDate: string;
+  referenceNo: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+interface OfflineVendorRow {
+  id: string;
+  shopId: string;
+  name: string;
+  companyName: string | null;
+  phone: string | null;
+  city: string | null;
+  address: string | null;
+  category: string | null;
+  openingBalance: number;
+  notes: string | null;
+  totalPurchased: number;
+  totalPaid: number;
+  balanceDue: number;
+  txCount: number;
+  transactions: OfflineVendorTx[];
+}
+
+interface OfflineVendorsCache {
+  tenantId: string;
+  summary: {
+    vendorCount: number;
+    totalPurchases: number;
+    totalPayments: number;
+    totalPayable: number;
+    pendingVendors: number;
+  };
+  vendors: OfflineVendorRow[];
+}
+
+function emptyOfflineVendors(shopId: string): OfflineVendorsCache {
+  return {
+    tenantId: shopId,
+    summary: {
+      vendorCount: 0,
+      totalPurchases: 0,
+      totalPayments: 0,
+      totalPayable: 0,
+      pendingVendors: 0,
+    },
+    vendors: [],
+  };
+}
+
+function recalculateVendorSummary(state: OfflineVendorsCache): OfflineVendorsCache {
+  let totalPurchases = 0;
+  let totalPayments = 0;
+  let totalPayable = 0;
+  let pendingVendors = 0;
+
+  for (const v of state.vendors) {
+    const opening = round2(Number(v.openingBalance || 0));
+    const purchased = round2(
+      v.transactions.filter((t) => t.type === 'PURCHASE').reduce((s, t) => s + t.amount, 0)
+    );
+    const paid = round2(
+      v.transactions.filter((t) => t.type === 'PAYMENT').reduce((s, t) => s + t.amount, 0)
+    );
+    const balanceDue = round2(opening + purchased - paid);
+    v.openingBalance = opening;
+    v.totalPurchased = purchased;
+    v.totalPaid = paid;
+    v.balanceDue = balanceDue;
+    v.txCount = v.transactions.length;
+
+    totalPurchases = round2(totalPurchases + opening + purchased);
+    totalPayments = round2(totalPayments + paid);
+    if (balanceDue > 0) {
+      totalPayable = round2(totalPayable + balanceDue);
+      pendingVendors += 1;
+    }
+  }
+
+  return {
+    ...state,
+    summary: {
+      vendorCount: state.vendors.length,
+      totalPurchases,
+      totalPayments,
+      totalPayable,
+      pendingVendors,
+    },
+  };
+}
+
+async function loadOfflineVendors(shopId: string): Promise<OfflineVendorsCache> {
+  const cached = await getGenericCache<OfflineVendorsCache>('reportsCache', `vendors:${shopId}`);
+  if (!cached || !Array.isArray(cached.vendors)) return emptyOfflineVendors(shopId);
+  return structuredClone(cached);
+}
+
+async function saveOfflineVendors(shopId: string, state: OfflineVendorsCache): Promise<void> {
+  await putGenericCache('reportsCache', shopId, `vendors:${shopId}`, state);
+}
+
 interface OfflineHistoryEntry {
   id: string;
   txnId: string;
@@ -2619,10 +2945,11 @@ async function computeOfflineReport(
   fromIso: string,
   toIso: string
 ) {
-  const [cached, all, custCache, returnsCache] = await Promise.all([
+  const [cached, all, custCache, vendCache, returnsCache] = await Promise.all([
     getGenericCache<CachedReportPayload>('reportsCache', `${shopId}:${fromIso}:${toIso}`),
     getAllRegisterCacheForShop(shopId),
     getGenericCache<OfflineCustomersCache>('reportsCache', `customers:${shopId}`),
+    getGenericCache<OfflineVendorsCache>('reportsCache', `vendors:${shopId}`),
     getGenericCache<OfflineReturnLog[]>('reportsCache', `returns:${shopId}`),
   ]);
 
@@ -2800,8 +3127,9 @@ async function computeOfflineReport(
         latest?.kpis.potentialStockProfit ?? cachedSnap?.potentialStockProfit ?? 0,
       potentialStockMarginPct:
         latest?.kpis.potentialStockMargin ?? cachedSnap?.potentialStockMarginPct ?? 0,
-      vendorCount: cachedSnap?.vendorCount ?? 0,
-      totalVendorPayable: cachedSnap?.totalVendorPayable ?? 0,
+      vendorCount: vendCache?.summary?.vendorCount ?? cachedSnap?.vendorCount ?? 0,
+      totalVendorPayable:
+        vendCache?.summary?.totalPayable ?? cachedSnap?.totalVendorPayable ?? 0,
       customerCount: custCache?.summary?.customerCount ?? cachedSnap?.customerCount ?? 0,
       totalCustomerReceivable:
         custCache?.summary?.totalReceivable ?? cachedSnap?.totalCustomerReceivable ?? 0,
@@ -2822,6 +3150,9 @@ function replaceTempIds(
     }
     if (body && body.productId === tempId) {
       body.productId = realId;
+    }
+    if (body && body.vendorId === tempId) {
+      body.vendorId = realId;
     }
   }
   return { path, body };
@@ -2883,6 +3214,12 @@ export async function flushSyncQueue(
               await putIdMapping(shopId, item.tempId, realCustId);
             }
           } else if (item.tempId && item.tempKind === 'customerTx' && data?.transaction?.id) {
+            idMap.set(item.tempId, data.transaction.id);
+            await putIdMapping(shopId, item.tempId, data.transaction.id);
+          } else if (item.tempId && item.tempKind === 'vendor' && data?.vendor?.id) {
+            idMap.set(item.tempId, data.vendor.id);
+            await putIdMapping(shopId, item.tempId, data.vendor.id);
+          } else if (item.tempId && item.tempKind === 'vendorTx' && data?.transaction?.id) {
             idMap.set(item.tempId, data.transaction.id);
             await putIdMapping(shopId, item.tempId, data.transaction.id);
           }
@@ -3057,10 +3394,12 @@ export async function offlineAwareShopFetch(
 
   // ONLINE PATH
   if (isOnline) {
-    // Flush any queued offline mutations before reading fresh register or khata data
+    // Flush any queued offline mutations before reading fresh register, khata, or vendors data
     if (
       method === 'GET' &&
-      (pathname === '/api/shop/register' || pathname === '/api/shop/customers')
+      (pathname === '/api/shop/register' ||
+        pathname === '/api/shop/customers' ||
+        pathname === '/api/shop/vendors')
     ) {
       const pendingBefore = await countSyncQueueForShop(expectedTenantId).catch(() => 0);
       if (pendingBefore > 0) {
@@ -3142,6 +3481,15 @@ export async function offlineAwareShopFetch(
             response.clone().json().then((json) => {
               if (json && Array.isArray(json.customers)) {
                 putGenericCache('reportsCache', expectedTenantId, `customers:${expectedTenantId}`, json).catch(() => {});
+              }
+            }).catch(() => {});
+          }
+        } else if (pathname === '/api/shop/vendors') {
+          const pendingNow = await countSyncQueueForShop(expectedTenantId).catch(() => 0);
+          if (pendingNow === 0) {
+            response.clone().json().then((json) => {
+              if (json && Array.isArray(json.vendors)) {
+                putGenericCache('reportsCache', expectedTenantId, `vendors:${expectedTenantId}`, json).catch(() => {});
               }
             }).catch(() => {});
           }
@@ -3314,6 +3662,12 @@ export async function offlineAwareShopFetch(
 
   if (method === 'GET' && pathname === '/api/shop/customers') {
     const state = await loadOfflineCustomers(expectedTenantId);
+    await refreshOfflineStatus(expectedTenantId);
+    return jsonResponse({ ...state, offline: true });
+  }
+
+  if (method === 'GET' && pathname === '/api/shop/vendors') {
+    const state = await loadOfflineVendors(expectedTenantId);
     await refreshOfflineStatus(expectedTenantId);
     return jsonResponse({ ...state, offline: true });
   }

@@ -118,7 +118,12 @@ export function ShopBottomNav({
                 href={item.href}
                 onClick={async (e) => {
                   if (typeof navigator === 'undefined' || navigator.onLine) return;
-                  if (item.key === 'reports' || item.key === 'history' || item.key === 'khata') {
+                  if (
+                    item.key === 'reports' ||
+                    item.key === 'history' ||
+                    item.key === 'khata' ||
+                    item.key === 'vendors'
+                  ) {
                     e.preventDefault();
                     const pathOnly = item.href.split('?')[0];
                     const cached = await isShopRouteCachedOffline(pathOnly);

@@ -20,6 +20,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { shopFetch } from '@/lib/shop-client-fetch';
+import { OFFLINE_DATA_CHANGED_EVENT } from '@/lib/offline-sync';
 import { formatNum } from '@/lib/format';
 import type { Lang } from './lang';
 import type { ShopInfo } from './types';
@@ -86,6 +87,7 @@ export function VendorsClient({
     pendingVendors: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [isOfflineData, setIsOfflineData] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'ALL' | 'DUE' | 'CLEARED'>('ALL');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -124,6 +126,7 @@ export function VendorsClient({
       const res = await shopFetch(tenantId, `/api/shop/vendors${tq}`);
       if (res.ok) {
         const json = await res.json();
+        setIsOfflineData(Boolean(json.offline));
         setVendors(json.vendors || []);
         setSummary(
           json.summary || {
@@ -149,6 +152,22 @@ export function VendorsClient({
   useEffect(() => {
     loadVendors();
   }, [loadVendors]);
+
+  useEffect(() => {
+    const onOfflineChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ shopId?: string }>).detail;
+      if (!detail || detail.shopId !== tenantId) return;
+      loadVendors();
+    };
+    window.addEventListener(OFFLINE_DATA_CHANGED_EVENT, onOfflineChanged);
+    window.addEventListener('online', loadVendors);
+    window.addEventListener('offline', loadVendors);
+    return () => {
+      window.removeEventListener(OFFLINE_DATA_CHANGED_EVENT, onOfflineChanged);
+      window.removeEventListener('online', loadVendors);
+      window.removeEventListener('offline', loadVendors);
+    };
+  }, [tenantId, loadVendors]);
 
   async function handleDeleteVendor(v: VendorRow) {
     if (!confirm(`Delete supplier "${v.name}" and all its ledger records?`)) return;
@@ -222,12 +241,17 @@ export function VendorsClient({
         <ShopSubHeader
           shopId={tenantId}
           shopName={shop.name}
-          pageTitle={isUr ? 'وینڈرز / سپلائرز' : 'Vendor (Supplier)'}
+          pageTitle={
+            isUr
+              ? `وینڈرز / سپلائرز${isOfflineData ? ' (آف لائن)' : ''}`
+              : `Vendor (Supplier)${isOfflineData ? ' (Offline)' : ''}`
+          }
           pageSubtitle={isUr ? 'سپلائرز اور خریداری کا کھاتہ' : 'Manage your suppliers & payables'}
           supportShopId={supportShopId}
           isSuperAdminSupport={isSuperAdminSupport}
           lang={lang}
           onToggleLang={toggleLang}
+          onSynced={loadVendors}
           rightSlot={
             <button
               type="button"
