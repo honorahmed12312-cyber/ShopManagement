@@ -25,6 +25,8 @@ import {
   MessageCircle,
   Wallet,
   Receipt,
+  Menu,
+  X,
 } from 'lucide-react';
 import type { ProductItem, RegisterResponse } from './types';
 import { shopFetch } from '@/lib/shop-client-fetch';
@@ -95,6 +97,16 @@ function formatDisplayDate(iso: string): string {
   });
 }
 
+function formatShortDate(iso: string): string {
+  const dt = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(dt.getTime())) return iso;
+  return dt.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+}
+
 function formatTableDate(iso: string): string {
   if (!iso || !iso.includes('-')) return '—';
   const [y, m, d] = iso.split('-');
@@ -150,6 +162,7 @@ export function ShopRegisterClient({
   const [showExpensesModal, setShowExpensesModal] = useState(false);
   const [showSettingsPin, setShowSettingsPin] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
     productId: string;
@@ -617,24 +630,25 @@ export function ShopRegisterClient({
         )}
 
         {/* 1. FIXED STICKY TOP NAVBAR */}
-        <header className="sticky top-0 z-40 glass-header text-white px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[0_6px_22px_-10px_rgba(10,48,85,0.5)]">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl glass-pill-btn flex items-center justify-center shrink-0">
+        <header className="sticky top-0 z-40 glass-header text-white px-2.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 shadow-[0_6px_22px_-10px_rgba(10,48,85,0.5)]">
+          {/* Brand */}
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 sm:flex-initial">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl glass-pill-btn flex items-center justify-center shrink-0">
               <Store className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-[#FFD166] drop-shadow" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-base sm:text-lg lg:text-xl font-extrabold text-[#FFD166] tracking-tight leading-none truncate drop-shadow-sm">
+              <h1 className="text-[14.5px] sm:text-lg lg:text-xl font-extrabold text-[#FFD166] tracking-tight leading-none truncate drop-shadow-sm">
                 {data.shop.name}
               </h1>
-              <p className="text-[10.5px] sm:text-[11px] text-sky-100/90 mt-0.5 font-medium truncate">
+              <p className="hidden sm:block text-[11px] text-sky-100/90 mt-0.5 font-medium truncate">
                 {data.shop.subtitle}
                 {ownerLabel ? ` • ${ownerLabel}` : ''}
               </p>
             </div>
           </div>
 
-          {/* Center Date Picker */}
-          <div className="flex items-center gap-1.5">
+          {/* Center Date Picker (Always visible on mobile & desktop) */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-sky-100/95">
               <Calendar className="w-3.5 h-3.5 text-amber-300" />
               <span className={t.isUr ? 'font-urdu' : ''}>{t.date}</span>
@@ -642,10 +656,11 @@ export function ShopRegisterClient({
             <button
               type="button"
               onClick={() => dateInputRef.current?.showPicker()}
-              className="relative inline-flex items-center gap-1.5 bg-white/95 backdrop-blur text-slate-800 px-3 py-1 rounded-xl text-xs sm:text-[13px] font-bold shadow-[0_6px_18px_-6px_rgba(0,0,0,0.35)] border border-white cursor-pointer hover:bg-white transition"
+              className="relative inline-flex items-center gap-1 sm:gap-1.5 bg-white/95 backdrop-blur text-slate-800 px-2 sm:px-3 py-1 rounded-xl text-[11px] sm:text-[13px] font-bold shadow-[0_6px_18px_-6px_rgba(0,0,0,0.35)] border border-white cursor-pointer hover:bg-white transition whitespace-nowrap"
             >
-              <span>{formatDisplayDate(selectedDate)}</span>
-              <Calendar className="w-3.5 h-3.5 text-[#134D85]" />
+              <span className="sm:hidden">{formatShortDate(selectedDate)}</span>
+              <span className="hidden sm:inline">{formatDisplayDate(selectedDate)}</span>
+              <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#134D85] shrink-0" />
             </button>
             <input
               ref={dateInputRef}
@@ -656,86 +671,294 @@ export function ShopRegisterClient({
             />
           </div>
 
-          {/* Right Action Buttons */}
-          <div className="flex flex-wrap items-center gap-1.5 no-print">
-            {/* Offline Status / Auto-Sync / Install App */}
+          {/* Right Action Area */}
+          <div className="flex items-center gap-1.5 shrink-0 no-print">
+            {/* Offline Status / Auto-Sync / Install App (mounted ONCE for mobile & desktop) */}
             <ShopPwaControls
               shopId={tenantId}
               lang={lang}
               onSynced={() => fetchRegister(selectedDate)}
             />
 
-            {/* Theme Switcher Dropdown */}
-            <ShopThemeSelect lang={lang} />
+            {/* Mobile Hamburger Toggle Button */}
+            <button
+              type="button"
+              aria-label={t.isUr ? 'مینیو کھولیں' : 'Open menu'}
+              onClick={() => setShowMobileMenu(true)}
+              className="sm:hidden inline-flex items-center justify-center glass-pill-btn w-8 h-8 rounded-xl cursor-pointer shrink-0"
+            >
+              <Menu className="w-4 h-4 text-[#FFD166]" />
+            </button>
 
-            {/* Language Toggle (Separated EN | اردو) */}
-            <div className="inline-flex items-center rounded-xl glass-pill-btn p-0.5 gap-0.5" title="Switch Language">
-              <Globe className="w-3.5 h-3.5 text-amber-300 mx-1" />
+            {/* Desktop Controls (exact original layout, hidden on mobile) */}
+            <div className="hidden sm:flex sm:flex-wrap sm:items-center sm:gap-1.5">
+              {/* Theme Switcher Dropdown */}
+              <ShopThemeSelect lang={lang} />
+
+              {/* Language Toggle (Separated EN | اردو) */}
+              <div
+                className="inline-flex items-center rounded-xl glass-pill-btn p-0.5 gap-0.5 shrink-0"
+                title="Switch Language"
+              >
+                <Globe className="w-3.5 h-3.5 text-amber-300 mx-1" />
+                <button
+                  type="button"
+                  onClick={() => toggleLang('en')}
+                  className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold cursor-pointer transition ${
+                    lang === 'en'
+                      ? 'bg-white text-[#0A3055] shadow-sm'
+                      : 'text-sky-100 hover:bg-white/10'
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleLang('ur')}
+                  className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold font-urdu cursor-pointer transition ${
+                    lang === 'ur'
+                      ? 'bg-white text-[#0A3055] shadow-sm'
+                      : 'text-sky-100 hover:bg-white/10'
+                  }`}
+                >
+                  اردو
+                </button>
+              </div>
+
               <button
                 type="button"
-                onClick={() => toggleLang('en')}
-                className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold cursor-pointer transition ${
-                  lang === 'en'
-                    ? 'bg-white text-[#0A3055] shadow-sm'
-                    : 'text-sky-100 hover:bg-white/10'
-                }`}
+                onClick={() => triggerThermalPrint(data.shop.printFormat)}
+                title={t.isUr ? 'تھرمل رسید پرنٹ (80mm / 58mm)' : 'Thermal Receipt Print (80mm / 58mm)'}
+                className="inline-flex items-center justify-center gap-1 glass-pill-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer shrink-0"
               >
-                EN
+                <Printer className="w-3.5 h-3.5" />
+                <span className={t.isUr ? 'font-urdu' : ''}>
+                  {t.isUr ? 'تھرمل پرنٹ' : 'Receipt'}
+                </span>
               </button>
               <button
                 type="button"
-                onClick={() => toggleLang('ur')}
-                className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold font-urdu cursor-pointer transition ${
-                  lang === 'ur'
-                    ? 'bg-white text-[#0A3055] shadow-sm'
-                    : 'text-sky-100 hover:bg-white/10'
-                }`}
+                onClick={() => setShowSettingsPin(true)}
+                title={t.settings}
+                className="inline-flex items-center justify-center gap-1 glass-pill-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer shrink-0"
               >
-                اردو
+                <Settings className="w-3.5 h-3.5" />
+                <span className={t.isUr ? 'font-urdu' : ''}>{t.settings}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setSelectedDate(todayIso);
+                  fetchRegister(todayIso);
+                }}
+                title={t.home}
+                className="inline-flex items-center justify-center gap-1 glass-pill-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer shrink-0"
+              >
+                <Home className="w-3.5 h-3.5" />
+                <span className={`hidden md:inline ${t.isUr ? 'font-urdu' : ''}`}>{t.home}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Logout"
+                className="inline-flex items-center justify-center gap-1 bg-rose-500/90 hover:bg-rose-600 border border-white/25 px-2.5 py-1.5 rounded-xl text-xs font-semibold shadow-md cursor-pointer transition shrink-0"
+              >
+                <LogOut className="w-3.5 h-3.5" />
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => triggerThermalPrint(data.shop.printFormat)}
-              title={t.isUr ? 'تھرمل رسید پرنٹ (80mm / 58mm)' : 'Thermal Receipt Print (80mm / 58mm)'}
-              className="inline-flex items-center gap-1 glass-pill-btn px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-semibold cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span className={`hidden sm:inline ${t.isUr ? 'font-urdu' : ''}`}>
-                {t.isUr ? 'تھرمل پرنٹ' : 'Receipt'}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowSettingsPin(true)}
-              className="inline-flex items-center gap-1 glass-pill-btn px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-semibold cursor-pointer"
-            >
-              <Settings className="w-3.5 h-3.5" />
-              <span className={`hidden sm:inline ${t.isUr ? 'font-urdu' : ''}`}>{t.settings}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                setSelectedDate(todayIso);
-                fetchRegister(todayIso);
-              }}
-              className="inline-flex items-center gap-1 glass-pill-btn px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-semibold cursor-pointer"
-            >
-              <Home className="w-3.5 h-3.5" />
-              <span className={`hidden md:inline ${t.isUr ? 'font-urdu' : ''}`}>{t.home}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Logout"
-              className="inline-flex items-center gap-1 bg-rose-500/90 hover:bg-rose-600 border border-white/25 px-2.5 py-1.5 rounded-xl text-xs font-semibold shadow-md cursor-pointer transition"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-            </button>
           </div>
         </header>
+
+        {/* Mobile Slide-Over Menu Drawer */}
+        {showMobileMenu && (
+          <div className="sm:hidden fixed inset-0 z-[70] no-print flex justify-end">
+            <div
+              className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px]"
+              onClick={() => setShowMobileMenu(false)}
+            />
+            <aside
+              dir={t.isUr ? 'rtl' : 'ltr'}
+              className="relative z-10 w-[82vw] max-w-[310px] h-full bg-white shadow-2xl flex flex-col overflow-hidden"
+            >
+              {/* Drawer Header */}
+              <div className="glass-header text-white px-4 py-3.5 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-sm font-extrabold text-[#FFD166] truncate">
+                    {data.shop.name}
+                  </div>
+                  <div className="text-[10.5px] text-sky-100/85 truncate">
+                    {ownerLabel || data.shop.subtitle}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowMobileMenu(false)}
+                  aria-label="Close menu"
+                  className="w-8 h-8 rounded-xl glass-pill-btn flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Drawer Body */}
+              <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+                {/* Quick Views Section */}
+                <div>
+                  <div className={`text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2 px-1 ${t.isUr ? 'font-urdu text-[11px]' : ''}`}>
+                    {t.isUr ? 'فوری مینو' : 'Quick Tools'}
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMobileMenu(false);
+                        setShowProductsModal(true);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-800 text-xs font-bold cursor-pointer ${t.isUr ? 'font-urdu' : ''}`}
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <Package className="w-4 h-4 text-[#0F4C81]" />
+                        <span>{t.productsBtn}</span>
+                      </span>
+                      <span className="text-[10.5px] font-extrabold px-1.5 py-0.5 rounded-md bg-[#0F4C81]/10 text-[#0F4C81]">
+                        {data.allProducts.length}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMobileMenu(false);
+                        setShowSaleModal(true);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-800 text-xs font-bold cursor-pointer ${t.isUr ? 'font-urdu' : ''}`}
+                    >
+                      <Tag className="w-4 h-4 text-emerald-600" />
+                      <span>{t.salesBtn}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMobileMenu(false);
+                        setShowReportsModal(true);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-800 text-xs font-bold cursor-pointer ${t.isUr ? 'font-urdu' : ''}`}
+                    >
+                      <BarChart3 className="w-4 h-4 text-amber-600" />
+                      <span>{t.reportsBtn}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Preferences Section */}
+                <div>
+                  <div className={`text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2 px-1 ${t.isUr ? 'font-urdu text-[11px]' : ''}`}>
+                    {t.isUr ? 'زبان اور سیٹنگز' : 'Preferences'}
+                  </div>
+                  <div className="space-y-2">
+                    {/* Language */}
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+                      <span className={`inline-flex items-center gap-2 text-xs font-bold text-slate-700 ${t.isUr ? 'font-urdu' : ''}`}>
+                        <Globe className="w-4 h-4 text-amber-600" />
+                        <span>{t.isUr ? 'زبان' : 'Language'}</span>
+                      </span>
+                      <div className="inline-flex items-center rounded-lg bg-slate-200/80 p-0.5 gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleLang('en')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition ${
+                            lang === 'en'
+                              ? 'bg-[#0A3055] text-white shadow-xs'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          EN
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleLang('ur')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold font-urdu cursor-pointer transition ${
+                            lang === 'ur'
+                              ? 'bg-[#0A3055] text-white shadow-xs'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          اردو
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Theme */}
+                    <ShopThemeSelect lang={lang} variant="drawer" />
+                  </div>
+                </div>
+
+                {/* Actions Section */}
+                <div>
+                  <div className={`text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2 px-1 ${t.isUr ? 'font-urdu text-[11px]' : ''}`}>
+                    {t.isUr ? 'مزید آپشنز' : 'Controls'}
+                  </div>
+                  <div className="space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMobileMenu(false);
+                        triggerThermalPrint(data.shop.printFormat);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-800 text-xs font-bold cursor-pointer ${t.isUr ? 'font-urdu' : ''}`}
+                    >
+                      <Printer className="w-4 h-4 text-slate-600" />
+                      <span>{t.isUr ? 'تھرمل رسید پرنٹ' : 'Thermal Receipt Print'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMobileMenu(false);
+                        setSearch('');
+                        setSelectedDate(todayIso);
+                        fetchRegister(todayIso);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-800 text-xs font-bold cursor-pointer ${t.isUr ? 'font-urdu' : ''}`}
+                    >
+                      <Home className="w-4 h-4 text-slate-600" />
+                      <span>{t.isUr ? 'آج کی تاریخ پر جائیں' : 'Home / Go to Today'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMobileMenu(false);
+                        setShowSettingsPin(true);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-800 text-xs font-bold cursor-pointer ${t.isUr ? 'font-urdu' : ''}`}
+                    >
+                      <Settings className="w-4 h-4 text-[#0F4C81]" />
+                      <span>{t.settings}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Drawer Footer: Logout */}
+              <div className="p-3.5 border-t border-slate-200 bg-slate-50/70">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMobileMenu(false);
+                    handleLogout();
+                  }}
+                  className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>{t.isUr ? 'لاگ آؤٹ' : 'Logout'}</span>
+                </button>
+              </div>
+            </aside>
+          </div>
+        )}
 
         <div className="px-2 sm:px-3 py-2.5 space-y-2.5 w-full">
           {/* 2. ULTRA-COMPACT RESPONSIVE KPI BOXES */}
@@ -863,10 +1086,13 @@ export function ShopRegisterClient({
                 </div>
                 <div className="flex-1 min-w-0 text-left">
                   <div className={`flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-600 leading-none ${t.isUr ? 'font-urdu flex-row-reverse' : ''}`}>
-                    <span className="truncate">{t.totalStockValue}</span>
+                    <span className="truncate">
+                      <span className="sm:hidden">{t.isUr ? 'کل اسٹاک' : 'Stock Value'}</span>
+                      <span className="hidden sm:inline">{t.totalStockValue}</span>
+                    </span>
                     {showProfits && (
-                      <span className="text-[9px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1 truncate max-w-[90px]">
-                        +{formatNum(data.kpis.potentialStockProfit)}
+                      <span className="text-[8.5px] sm:text-[9px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1 shrink-0 whitespace-nowrap">
+                        +{formatNum(Math.round(data.kpis.potentialStockProfit))}
                       </span>
                     )}
                   </div>
@@ -879,8 +1105,8 @@ export function ShopRegisterClient({
           </div>
 
           {/* 3. SEARCH (SELECT DROPDOWN) & ACTION TOOLBAR */}
-          <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 no-print">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
               <ProductSearchSelect
                 shopId={tenantId}
                 currency={currency}
@@ -903,55 +1129,59 @@ export function ShopRegisterClient({
                 }}
               />
               <div
-                className={`inline-flex items-center gap-1.5 rounded-xl bg-white/95 border border-slate-300/90 px-3 py-2 text-xs font-bold text-slate-700 shadow-xs shrink-0 whitespace-nowrap ${t.isUr ? 'font-urdu' : ''}`}
+                className={`inline-flex items-center justify-between sm:justify-start gap-1.5 rounded-xl bg-white/95 border border-slate-300/90 px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11.5px] sm:text-xs font-bold text-slate-700 shadow-xs shrink-0 whitespace-nowrap ${t.isUr ? 'font-urdu' : ''}`}
                 title={t.isUr ? 'کل پروڈکٹس' : 'Total Products'}
               >
-                <Package className="w-3.5 h-3.5 text-[#0F4C81] shrink-0" />
-                <span>{t.isUr ? 'کل پروڈکٹس:' : 'Total Products:'}</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5 text-[#0F4C81] shrink-0" />
+                  <span>{t.isUr ? 'کل پروڈکٹس:' : 'Total Products:'}</span>
+                </span>
                 <span className="px-1.5 py-0.5 rounded-md bg-[#0F4C81]/10 text-[#0F4C81] font-extrabold">
                   {data.allProducts.length}
                 </span>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {/* Mobile: ONLY 1 sleek row (3 daily hero actions: Add Item, Expense, Gala); Products/Sales/Reports live in Menu Drawer. Desktop: exact full bar. */}
+            <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setShowProductsModal(true)}
-                className={`shop-btn-tool inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+                className={`hidden sm:inline-flex sm:order-1 shop-btn-tool items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition whitespace-nowrap ${t.isUr ? 'font-urdu' : ''}`}
               >
-                <Package className="w-3.5 h-3.5 text-white/85" />
+                <Package className="w-3.5 h-3.5 text-white/85 shrink-0" />
                 <span>{t.productsBtn}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowSaleModal(true)}
-                className={`shop-btn-tool inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+                className={`hidden sm:inline-flex sm:order-2 shop-btn-tool items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition whitespace-nowrap ${t.isUr ? 'font-urdu' : ''}`}
               >
-                <Tag className="w-3.5 h-3.5 text-emerald-300" />
+                <Tag className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                 <span>{t.salesBtn}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowReportsModal(true)}
-                className={`shop-btn-tool inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+                className={`hidden sm:inline-flex sm:order-3 shop-btn-tool items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition whitespace-nowrap ${t.isUr ? 'font-urdu' : ''}`}
               >
-                <BarChart3 className="w-3.5 h-3.5 text-amber-300" />
+                <BarChart3 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                 <span>{t.reportsBtn}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowExpensesModal(true)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+                className={`order-2 sm:order-4 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer transition whitespace-nowrap ${t.isUr ? 'font-urdu' : ''}`}
                 title={t.isUr ? 'آج کے دیگر اخراجات شامل کریں' : 'Add / Edit Other Expenses'}
               >
-                <Receipt className="w-3.5 h-3.5 text-rose-100" />
-                <span>{t.isUr ? 'دیگر اخراجات' : 'Other Expense'}</span>
+                <Receipt className="w-3.5 h-3.5 text-rose-100 shrink-0" />
+                <span className="truncate sm:hidden">{t.isUr ? 'خرچہ' : 'Expense'}</span>
+                <span className="hidden sm:inline">{t.isUr ? 'دیگر اخراجات' : 'Other Expense'}</span>
                 {data.todayDetails.otherExpenses > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-md bg-white/20 text-[10px] font-black">
+                  <span className="hidden sm:inline px-1.5 py-0.5 rounded-md bg-white/20 text-[10px] font-black">
                     {formatNum(data.todayDetails.otherExpenses)}
                   </span>
                 )}
@@ -960,20 +1190,21 @@ export function ShopRegisterClient({
               <button
                 type="button"
                 onClick={() => setShowGalaModal(true)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+                className={`order-3 sm:order-5 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer transition whitespace-nowrap ${t.isUr ? 'font-urdu' : ''}`}
                 title={t.isUr ? 'گلہ / کیش حساب چیک کریں' : 'Check daily Cash / Gala drawer'}
               >
-                <Wallet className="w-3.5 h-3.5 text-amber-200" />
-                <span>{t.isUr ? 'گلہ حساب' : 'Cash / Gala'}</span>
+                <Wallet className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+                <span className="truncate sm:hidden">{t.isUr ? 'گلہ' : 'Gala'}</span>
+                <span className="hidden sm:inline">{t.isUr ? 'گلہ حساب' : 'Cash / Gala'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowAddItem(true)}
-                className={`shop-btn-add inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer transition ${t.isUr ? 'font-urdu' : ''}`}
+                className={`order-1 sm:order-6 shop-btn-add inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold cursor-pointer transition whitespace-nowrap ${t.isUr ? 'font-urdu' : ''}`}
               >
-                <Plus className="w-4 h-4" />
-                <span>{t.addItemBtn}</span>
+                <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span className="truncate">{t.addItemBtn}</span>
               </button>
             </div>
           </div>

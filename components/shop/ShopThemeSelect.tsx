@@ -25,7 +25,13 @@ export const SHOP_THEMES: Array<{
   { id: 'burgundy-glass', labelEn: 'Espresso Wine & Linen', labelUr: 'ایسپریسو وائن اور لینن' },
 ];
 
-export function ShopThemeSelect({ lang = 'en' }: { lang?: Lang }) {
+export function ShopThemeSelect({
+  lang = 'en',
+  variant = 'header',
+}: {
+  lang?: Lang;
+  variant?: 'header' | 'drawer';
+}) {
   const [theme, setTheme] = useState<ShopThemeId>('classic');
   const isUr = lang === 'ur';
 
@@ -35,10 +41,6 @@ export function ShopThemeSelect({ lang = 'en' }: { lang?: Lang }) {
       saved && SHOP_THEMES.some((t) => t.id === saved) ? saved : 'classic';
     setTheme(valid);
     document.documentElement.setAttribute('data-shop-theme', valid);
-
-    return () => {
-      document.documentElement.removeAttribute('data-shop-theme');
-    };
   }, []);
 
   function handleChange(next: ShopThemeId) {
@@ -47,17 +49,43 @@ export function ShopThemeSelect({ lang = 'en' }: { lang?: Lang }) {
     document.documentElement.setAttribute('data-shop-theme', next);
   }
 
+  if (variant === 'drawer') {
+    return (
+      <div className="flex items-center gap-2 w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+        <Palette className="w-4 h-4 text-[#0F4C81] shrink-0" />
+        <select
+          aria-label={isUr ? 'تھیم تبدیل کریں' : 'Select shop theme'}
+          value={theme}
+          onChange={(e) => handleChange(e.target.value as ShopThemeId)}
+          className={`flex-1 min-w-0 bg-transparent text-slate-800 text-xs font-bold outline-none cursor-pointer ${
+            isUr ? 'font-urdu' : ''
+          }`}
+        >
+          {SHOP_THEMES.map((item) => (
+            <option
+              key={item.id}
+              value={item.id}
+              className="text-slate-900 bg-white font-semibold"
+            >
+              {isUr ? item.labelUr : item.labelEn}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+
   return (
     <label
-      className="inline-flex items-center gap-1 rounded-xl glass-pill-btn px-2 py-1 text-[11px] font-bold text-white cursor-pointer"
+      className="relative inline-flex items-center justify-center sm:justify-start gap-1 rounded-xl glass-pill-btn w-8 h-8 sm:w-auto sm:h-auto sm:px-2 sm:py-1 text-[11px] font-bold text-white cursor-pointer shrink-0"
       title={isUr ? 'تھیم منتخب کریں' : 'Select Theme'}
     >
-      <Palette className="w-3.5 h-3.5 text-[#FFD166] shrink-0" />
+      <Palette className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#FFD166] shrink-0" />
       <select
         aria-label={isUr ? 'تھیم تبدیل کریں' : 'Select shop theme'}
         value={theme}
         onChange={(e) => handleChange(e.target.value as ShopThemeId)}
-        className={`bg-transparent text-white text-[11px] font-bold outline-none cursor-pointer pr-1 max-w-[118px] sm:max-w-[140px] ${
+        className={`absolute inset-0 opacity-0 w-full h-full sm:static sm:opacity-100 sm:w-auto sm:h-auto bg-transparent text-white text-[11px] font-bold outline-none cursor-pointer sm:pr-1 sm:max-w-[140px] ${
           isUr ? 'font-urdu' : ''
         }`}
       >

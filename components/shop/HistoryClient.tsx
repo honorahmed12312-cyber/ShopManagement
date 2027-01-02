@@ -639,63 +639,63 @@ export function HistoryClient({
             onSynced={loadHistory}
           />
 
-          <div dir={isUr ? 'rtl' : 'ltr'} className="p-3.5 sm:p-5 space-y-4">
+          <div dir={isUr ? 'rtl' : 'ltr'} className="p-2.5 sm:p-5 space-y-3 sm:space-y-4">
             {/* Compact KPI Strip */}
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5">
-              <div className="glass-card rounded-2xl p-3">
-                <div className="text-[11px] font-bold text-slate-500">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-2.5">
+              <div className="glass-card rounded-2xl p-2.5 sm:p-3 min-w-0">
+                <div className="text-[10.5px] sm:text-[11px] font-bold text-slate-500 truncate">
                   {isUr ? 'کل ٹرانزیکشنز' : 'Transactions'}
                 </div>
-                <div className="text-xl font-extrabold text-slate-900 mt-0.5">
+                <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">
                   {summary.totalCount}
                 </div>
               </div>
-              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3">
-                <div className="text-[11px] font-bold text-emerald-800">
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-2.5 sm:p-3 min-w-0">
+                <div className="text-[10.5px] sm:text-[11px] font-bold text-emerald-800 truncate">
                   {isUr ? 'نقد فروخت + وصولی' : 'Cash In'}
                 </div>
-                <div className="text-base sm:text-lg font-extrabold text-emerald-800 mt-0.5 truncate">
+                <div className="text-sm sm:text-lg font-extrabold text-emerald-800 mt-0.5 truncate">
                   {currency} {formatNum(summary.salesTotal)}
                 </div>
               </div>
-              <div className="rounded-2xl bg-sky-50 border border-sky-200 p-3">
-                <div className="text-[11px] font-bold text-sky-800">
+              <div className="rounded-2xl bg-sky-50 border border-sky-200 p-2.5 sm:p-3 min-w-0">
+                <div className="text-[10.5px] sm:text-[11px] font-bold text-sky-800 truncate">
                   {isUr ? 'مال خریداری' : 'Purchases'}
                 </div>
-                <div className="text-base sm:text-lg font-extrabold text-sky-800 mt-0.5 truncate">
+                <div className="text-sm sm:text-lg font-extrabold text-sky-800 mt-0.5 truncate">
                   {currency} {formatNum(summary.purchasesTotal)}
                 </div>
               </div>
-              <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3">
-                <div className="text-[11px] font-bold text-rose-800">
+              <div className="rounded-2xl bg-rose-50 border border-rose-200 p-2.5 sm:p-3 min-w-0">
+                <div className="text-[10.5px] sm:text-[11px] font-bold text-rose-800 truncate">
                   {isUr ? 'اخراجات' : 'Expenses'}
                 </div>
-                <div className="text-base sm:text-lg font-extrabold text-rose-700 mt-0.5 truncate">
+                <div className="text-sm sm:text-lg font-extrabold text-rose-700 mt-0.5 truncate">
                   {currency} {formatNum(summary.expensesTotal)}
                 </div>
               </div>
-              <div className="rounded-2xl bg-blue-50 border border-blue-200 p-3">
-                <div className="text-[11px] font-bold text-blue-800">
+              <div className="rounded-2xl bg-blue-50 border border-blue-200 p-2.5 sm:p-3 min-w-0">
+                <div className="text-[10.5px] sm:text-[11px] font-bold text-blue-800 truncate">
                   {isUr ? 'کھاتہ وصولی' : 'Khata Received'}
                 </div>
-                <div className="text-base sm:text-lg font-extrabold text-[#0d4bb5] mt-0.5 truncate">
+                <div className="text-sm sm:text-lg font-extrabold text-[#0d4bb5] mt-0.5 truncate">
                   {currency} {formatNum(summary.khataReceivedTotal)}
                 </div>
               </div>
-              <div className="rounded-2xl bg-indigo-50 border border-indigo-200 p-3">
-                <div className="text-[11px] font-bold text-indigo-800">
+              <div className="rounded-2xl bg-indigo-50 border border-indigo-200 p-2.5 sm:p-3 min-w-0">
+                <div className="text-[10.5px] sm:text-[11px] font-bold text-indigo-800 truncate">
                   {isUr ? 'وینڈر ادائیگی' : 'Vendor Paid'}
                 </div>
-                <div className="text-base sm:text-lg font-extrabold text-indigo-700 mt-0.5 truncate">
+                <div className="text-sm sm:text-lg font-extrabold text-indigo-700 mt-0.5 truncate">
                   {currency} {formatNum(summary.vendorPaidTotal)}
                 </div>
               </div>
             </div>
 
             {/* Search by Transaction ID + Date Filters + Type Tabs */}
-            <div className="glass-card rounded-2xl p-3.5 space-y-3 no-print">
-              <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
-                <div className="relative flex-1 min-w-[240px]">
+            <div className="glass-card rounded-2xl p-2.5 sm:p-3.5 space-y-2.5 sm:space-y-3 no-print">
+              <div className="flex flex-col lg:flex-row lg:items-center gap-2 sm:gap-2.5">
+                <div className="relative flex-1 min-w-0 sm:min-w-[240px]">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
@@ -704,7 +704,7 @@ export function HistoryClient({
                     placeholder={
                       isUr
                         ? 'بل نمبر (BILL-4821)، پروڈکٹ، کسٹمر یا نوٹ تلاش کریں...'
-                        : 'Search by Bill ID (BILL-4821), item, customer, vendor or note...'
+                        : 'Search Bill ID, item, customer, vendor...'
                     }
                     className={`w-full pl-9 pr-9 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#0f62fe]/30 ${
                       isUr ? 'font-urdu' : ''
@@ -722,30 +722,31 @@ export function HistoryClient({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <Calendar className="w-4 h-4 text-[#0f6b47]" />
-                  <input
-                    type="date"
-                    disabled={useAllDates}
-                    value={from}
-                    onChange={(e) => {
-                      setUseAllDates(false);
-                      setFrom(e.target.value);
-                    }}
-                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold disabled:opacity-50"
-                  />
-                  <span className="font-bold text-slate-500">→</span>
-                  <input
-                    type="date"
-                    disabled={useAllDates}
-                    value={to}
-                    onChange={(e) => {
-                      setUseAllDates(false);
-                      setTo(e.target.value);
-                    }}
-                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold disabled:opacity-50"
-                  />
-                  <div className="flex items-center gap-1">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 text-xs w-full lg:w-auto">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+                    <input
+                      type="date"
+                      disabled={useAllDates}
+                      value={from}
+                      onChange={(e) => {
+                        setUseAllDates(false);
+                        setFrom(e.target.value);
+                      }}
+                      className="w-full sm:w-auto min-w-0 bg-white border border-slate-300 rounded-xl px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold disabled:opacity-50"
+                    />
+                    <span className="font-bold text-slate-500 text-center">→</span>
+                    <input
+                      type="date"
+                      disabled={useAllDates}
+                      value={to}
+                      onChange={(e) => {
+                        setUseAllDates(false);
+                        setTo(e.target.value);
+                      }}
+                      className="w-full sm:w-auto min-w-0 bg-white border border-slate-300 rounded-xl px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold disabled:opacity-50"
+                    />
+                  </div>
+                  <div className="grid grid-cols-4 sm:flex items-center gap-1 w-full sm:w-auto">
                     {([
                       { label: isUr ? 'آج' : 'Today', val: 1 },
                       { label: isUr ? '7 دن' : '7D', val: 7 },
@@ -756,7 +757,7 @@ export function HistoryClient({
                         key={String(p.val)}
                         type="button"
                         onClick={() => applyPreset(p.val)}
-                        className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition ${
+                        className={`px-2 sm:px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition whitespace-nowrap ${
                           (p.val === 'ALL' && useAllDates) ||
                           (!useAllDates &&
                             typeof p.val === 'number' &&
@@ -773,14 +774,14 @@ export function HistoryClient({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2">
+                <div className="flex overflow-x-auto flex-nowrap sm:flex-wrap items-center gap-1.5 pb-0.5 sm:pb-0">
                   {filterButtons.map((btn) => (
                     <button
                       key={btn.key}
                       type="button"
                       onClick={() => setTypeFilter(btn.key)}
-                      className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer transition ${
+                      className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer transition whitespace-nowrap shrink-0 ${
                         typeFilter === btn.key
                           ? 'bg-[#0f6b47] text-white border-[#0f6b47] shadow-xs'
                           : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'
@@ -790,7 +791,7 @@ export function HistoryClient({
                     </button>
                   ))}
                 </div>
-                <span className="text-xs font-bold text-slate-500">
+                <span className="text-[11px] sm:text-xs font-bold text-slate-500">
                   {isUr
                     ? `${filteredEntries.length} ریکارڈز ملے`
                     : `Showing ${filteredEntries.length} transaction${
@@ -802,14 +803,14 @@ export function HistoryClient({
 
             {/* Transaction Ledger List */}
             <div className="glass-card rounded-2xl overflow-hidden">
-              <div className="glass-panel-head text-white px-4 py-2.5 flex items-center justify-between text-xs font-bold">
+              <div className="glass-panel-head text-white px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-1 text-xs font-bold">
                 <span className="inline-flex items-center gap-1.5">
                   <ReceiptText className="w-4 h-4 text-[#FFD166]" />
                   <span className={isUr ? 'font-urdu text-sm' : ''}>
                     {isUr ? 'تمام بل اور واپسی' : 'All Bills & Returns'}
                   </span>
                 </span>
-                <span className="font-mono text-[10.5px] text-sky-100">
+                <span className="hidden sm:inline font-mono text-[10.5px] text-sky-100">
                   {isUr ? 'پرنٹ پر Transaction ID اور Made by 03155063557' : 'Every receipt includes Transaction ID'}
                 </span>
               </div>
@@ -913,7 +914,7 @@ export function HistoryClient({
                           </div>
 
                           {/* Right: Amount + Expand + Print */}
-                          <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pl-12 sm:pl-0">
+                          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-2.5 shrink-0 pt-1 sm:pt-0 border-t border-slate-100 sm:border-t-0">
                             <div className="text-right">
                               <div className={`text-base font-extrabold whitespace-nowrap ${meta.amountCls}`}>
                                 {meta.prefix}

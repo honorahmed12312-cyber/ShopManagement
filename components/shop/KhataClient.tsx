@@ -312,58 +312,58 @@ export function KhataClient({
           }
         />
 
-        <div dir={isUr ? 'rtl' : 'ltr'} className="p-3.5 sm:p-5 space-y-4">
+        <div dir={isUr ? 'rtl' : 'ltr'} className="p-2.5 sm:p-5 space-y-3 sm:space-y-4">
           {/* KPI Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className="rounded-2xl bg-gradient-to-br from-sky-100/85 via-white/80 to-blue-100/75 border border-white px-4 py-3.5 shadow-sm flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-[#0d4bb5] text-white flex items-center justify-center shrink-0">
-                <Users className="w-5 h-5" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5">
+            <div className="rounded-2xl bg-gradient-to-br from-sky-100/85 via-white/80 to-blue-100/75 border border-white px-2.5 py-2.5 sm:px-4 sm:py-3.5 shadow-sm flex items-center gap-2 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#0d4bb5] text-white flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0">
-                <div className={`text-[11px] font-bold text-[#0F3C6E] ${isUr ? 'font-urdu text-xs' : ''}`}>
+                <div className={`text-[10px] sm:text-[11px] font-bold text-[#0F3C6E] truncate ${isUr ? 'font-urdu text-[11px] sm:text-xs' : ''}`}>
                   {isUr ? 'کل کسٹمرز' : 'Total Customers'}
                 </div>
-                <div className="text-2xl font-extrabold text-[#0b2a5b]">{summary.customerCount}</div>
+                <div className="text-lg sm:text-2xl font-extrabold text-[#0b2a5b]">{summary.customerCount}</div>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-gradient-to-br from-amber-100/85 via-white/80 to-yellow-100/75 border border-white px-4 py-3.5 shadow-sm flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-amber-600 text-white flex items-center justify-center shrink-0">
-                <CreditCard className="w-5 h-5" />
+            <div className="rounded-2xl bg-gradient-to-br from-amber-100/85 via-white/80 to-yellow-100/75 border border-white px-2.5 py-2.5 sm:px-4 sm:py-3.5 shadow-sm flex items-center gap-2 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-amber-600 text-white flex items-center justify-center shrink-0">
+                <CreditCard className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0">
-                <div className={`text-[11px] font-bold text-amber-900 ${isUr ? 'font-urdu text-xs' : ''}`}>
+                <div className={`text-[10px] sm:text-[11px] font-bold text-amber-900 truncate ${isUr ? 'font-urdu text-[11px] sm:text-xs' : ''}`}>
                   {isUr ? 'کل دیا گیا ادھار' : 'Total Udhaar Given'}
                 </div>
-                <div className="text-lg sm:text-xl font-extrabold text-amber-800 truncate">
+                <div className="text-sm sm:text-xl font-extrabold text-amber-800 truncate">
                   {currency} {formatNum(summary.totalCreditGiven)}
                 </div>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-gradient-to-br from-emerald-100/85 via-white/80 to-green-100/75 border border-white px-4 py-3.5 shadow-sm flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-5 h-5" />
+            <div className="rounded-2xl bg-gradient-to-br from-emerald-100/85 via-white/80 to-green-100/75 border border-white px-2.5 py-2.5 sm:px-4 sm:py-3.5 shadow-sm flex items-center gap-2 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0">
-                <div className={`text-[11px] font-bold text-emerald-900 ${isUr ? 'font-urdu text-xs' : ''}`}>
+                <div className={`text-[10px] sm:text-[11px] font-bold text-emerald-900 truncate ${isUr ? 'font-urdu text-[11px] sm:text-xs' : ''}`}>
                   {isUr ? 'کل وصولی' : 'Total Recovered'}
                 </div>
-                <div className="text-lg sm:text-xl font-extrabold text-emerald-700 truncate">
+                <div className="text-sm sm:text-xl font-extrabold text-emerald-700 truncate">
                   {currency} {formatNum(summary.totalRecovered)}
                 </div>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-gradient-to-br from-rose-100/85 via-white/80 to-pink-100/75 border border-white px-4 py-3.5 shadow-sm flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0">
-                <Wallet className="w-5 h-5" />
+            <div className="rounded-2xl bg-gradient-to-br from-rose-100/85 via-white/80 to-pink-100/75 border border-white px-2.5 py-2.5 sm:px-4 sm:py-3.5 shadow-sm flex items-center gap-2 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                <Wallet className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0">
-                <div className={`text-[11px] font-bold text-rose-900 ${isUr ? 'font-urdu text-xs' : ''}`}>
+                <div className={`text-[10px] sm:text-[11px] font-bold text-rose-900 truncate ${isUr ? 'font-urdu text-[11px] sm:text-xs' : ''}`}>
                   {isUr ? 'باقی لینے ہیں (وصولی)' : 'Total Receivable'}
                 </div>
-                <div className="text-lg sm:text-xl font-extrabold text-rose-700 truncate">
+                <div className="text-sm sm:text-xl font-extrabold text-rose-700 truncate">
                   {currency} {formatNum(summary.totalReceivable)}
                 </div>
               </div>
@@ -371,8 +371,8 @@ export function KhataClient({
           </div>
 
           {/* Search & Actions */}
-          <div className="glass-card rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2.5 no-print">
-            <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <div className="glass-card rounded-2xl p-2.5 sm:p-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 sm:gap-2.5 no-print">
+            <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
               <Search className="w-4 h-4 text-[#0F4C81] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -383,7 +383,7 @@ export function KhataClient({
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex overflow-x-auto flex-nowrap sm:flex-wrap items-center gap-1.5 w-full sm:w-auto pb-0.5 sm:pb-0">
               {(
                 [
                   ['ALL', isUr ? 'سب' : `All (${customers.length})`],
@@ -396,7 +396,7 @@ export function KhataClient({
                   key={k}
                   type="button"
                   onClick={() => setFilter(k)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${
+                  className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer transition whitespace-nowrap shrink-0 ${
                     filter === k
                       ? 'bg-[#0d4bb5] text-white shadow-sm'
                       : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -413,7 +413,7 @@ export function KhataClient({
                 setEditingCustomer(null);
                 setShowModal(true);
               }}
-              className={`inline-flex items-center gap-1.5 bg-gradient-to-r from-[#0d4bb5] to-[#1d74d8] hover:opacity-95 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-md cursor-pointer ${
+              className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-gradient-to-r from-[#0d4bb5] to-[#1d74d8] hover:opacity-95 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-md cursor-pointer ${
                 isUr ? 'font-urdu' : ''
               }`}
             >
@@ -423,7 +423,7 @@ export function KhataClient({
           </div>
 
           {/* Main Split: Customers List + Selected Khata Ledger */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
             <div className="lg:col-span-5 glass-card rounded-2xl overflow-hidden">
               <div className="glass-panel-head text-white px-4 py-2.5 text-xs font-bold flex items-center justify-between">
                 <span className={isUr ? 'font-urdu text-sm' : ''}>
@@ -432,7 +432,7 @@ export function KhataClient({
                 <span className="bg-white/20 px-2 py-0.5 rounded-full">{filtered.length}</span>
               </div>
 
-              <div className="divide-y divide-slate-200/80 max-h-[520px] overflow-y-auto">
+              <div className="divide-y divide-slate-200/80 max-h-[300px] lg:max-h-[520px] overflow-y-auto">
                 {loading ? (
                   <div className="p-8 text-center text-sm text-slate-500">
                     {isUr ? 'لوڈ ہو رہا ہے...' : 'Loading customers...'}
@@ -625,8 +625,8 @@ export function KhataClient({
                   </div>
 
                   {/* Balance & Action Bar */}
-                  <div className="p-4 bg-white/75 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-4 text-xs">
+                  <div className="p-3 sm:p-4 bg-white/75 border-b border-slate-200 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-4 text-xs w-full sm:w-auto">
                       <div>
                         <span className="text-slate-500 font-semibold block">
                           {isUr ? 'ابتدائی' : 'Opening'}
@@ -651,7 +651,7 @@ export function KhataClient({
                           {currency} {formatNum(selectedCustomer.totalPaid)}
                         </span>
                       </div>
-                      <div className="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200">
+                      <div className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200">
                         <span className="text-[10px] font-bold text-rose-700 block uppercase">
                           {isUr ? 'باقی لینے ہیں' : 'Remaining Due'}
                         </span>
@@ -661,17 +661,17 @@ export function KhataClient({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 no-print">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto no-print">
                       <button
                         type="button"
                         onClick={() =>
                           setTxModal({ customer: selectedCustomer, type: 'CREDIT' })
                         }
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer shadow-sm ${
+                        className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11.5px] sm:text-xs font-bold cursor-pointer shadow-sm whitespace-nowrap ${
                           isUr ? 'font-urdu' : ''
                         }`}
                       >
-                        <ArrowUpRight className="w-4 h-4" />
+                        <ArrowUpRight className="w-4 h-4 shrink-0" />
                         <span>{isUr ? '+ ادھار دیا' : '+ Give Udhaar'}</span>
                       </button>
                       <button
@@ -679,11 +679,11 @@ export function KhataClient({
                         onClick={() =>
                           setTxModal({ customer: selectedCustomer, type: 'PAYMENT' })
                         }
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shadow-sm ${
+                        className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11.5px] sm:text-xs font-bold cursor-pointer shadow-sm whitespace-nowrap ${
                           isUr ? 'font-urdu' : ''
                         }`}
                       >
-                        <ArrowDownLeft className="w-4 h-4" />
+                        <ArrowDownLeft className="w-4 h-4 shrink-0" />
                         <span>{isUr ? '+ رقم وصول کی' : '+ Receive Payment'}</span>
                       </button>
                     </div>

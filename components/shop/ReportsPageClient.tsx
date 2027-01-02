@@ -336,28 +336,34 @@ export function ReportsPageClient({
           }
         />
 
-        <div dir={isUr ? 'rtl' : 'ltr'} className="p-3.5 sm:p-5 space-y-4">
+        <div dir={isUr ? 'rtl' : 'ltr'} className="p-2.5 sm:p-5 space-y-3 sm:space-y-4">
           {/* Date Range Filter */}
-          <div className="glass-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 no-print">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <Calendar className="w-4 h-4 text-[#0f6b47]" />
-              <span className="font-bold text-slate-700">{isUr ? 'سے:' : 'From:'}</span>
-              <input
-                type="date"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold"
-              />
-              <span className="font-bold text-slate-700">{isUr ? 'تک:' : 'To:'}</span>
-              <input
-                type="date"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold"
-              />
+          <div className="glass-card rounded-2xl p-2.5 sm:p-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 sm:gap-3 no-print">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                <span className="font-bold text-slate-700 inline-flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5 text-[#0f6b47]" />
+                  <span>{isUr ? 'سے:' : 'From:'}</span>
+                </span>
+                <input
+                  type="date"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                  className="w-full sm:w-auto bg-white border border-slate-300 rounded-xl px-2 sm:px-2.5 py-1.5 text-xs font-bold"
+                />
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                <span className="font-bold text-slate-700">{isUr ? 'تک:' : 'To:'}</span>
+                <input
+                  type="date"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                  className="w-full sm:w-auto bg-white border border-slate-300 rounded-xl px-2 sm:px-2.5 py-1.5 text-xs font-bold"
+                />
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
               {[
                 { label: isUr ? 'آج' : 'Today', days: 1 },
                 { label: isUr ? '7 دن' : '7 Days', days: 7 },
@@ -367,7 +373,7 @@ export function ReportsPageClient({
                   key={p.days}
                   type="button"
                   onClick={() => applyPreset(p.days)}
-                  className="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 text-xs font-bold text-slate-800 cursor-pointer transition"
+                  className="px-2 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 text-[11px] sm:text-xs font-bold text-slate-800 cursor-pointer transition whitespace-nowrap"
                 >
                   {p.label}
                 </button>
@@ -377,15 +383,15 @@ export function ReportsPageClient({
 
           {/* Live Stock & Khata Snapshot Banner */}
           {snap && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-              <div className="rounded-2xl bg-gradient-to-br from-[#0f6960] to-[#0a4b44] text-white p-4 shadow-md">
-                <div className="flex items-center justify-between">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
+              <div className="rounded-2xl bg-gradient-to-br from-[#0f6960] to-[#0a4b44] text-white p-3 sm:p-4 shadow-md">
+                <div className="flex items-center justify-between gap-2">
                   <span className={`text-xs font-bold text-emerald-200 ${isUr ? 'font-urdu' : ''}`}>
                     {isUr ? 'موجودہ تمام اسٹاک میں کل منافع' : 'Total Profit in All Stock'}
                   </span>
-                  <TrendingUp className="w-5 h-5 text-[#ffce44]" />
+                  <TrendingUp className="w-5 h-5 text-[#ffce44] shrink-0" />
                 </div>
-                <div className="text-2xl font-extrabold text-[#ffce44] mt-1">
+                <div className="text-xl sm:text-2xl font-extrabold text-[#ffce44] mt-1">
                   {currency} {formatNum(snap.potentialStockProfit)}
                 </div>
                 <div className="text-[11px] text-white/80 mt-0.5">
@@ -394,14 +400,14 @@ export function ReportsPageClient({
                 </div>
               </div>
 
-              <div className="glass-card rounded-2xl p-4">
-                <div className="flex items-center justify-between">
+              <div className="glass-card rounded-2xl p-3 sm:p-4">
+                <div className="flex items-center justify-between gap-2">
                   <span className={`text-xs font-bold text-slate-600 ${isUr ? 'font-urdu' : ''}`}>
                     {isUr ? 'اسٹاک لاگت / فروخت قیمت' : 'Stock Cost / Sale Value'}
                   </span>
-                  <Package className="w-5 h-5 text-violet-600" />
+                  <Package className="w-5 h-5 text-violet-600 shrink-0" />
                 </div>
-                <div className="text-lg font-extrabold text-slate-900 mt-1">
+                <div className="text-base sm:text-lg font-extrabold text-slate-900 mt-1">
                   {currency} {formatNum(snap.stockCostValue)}
                 </div>
                 <div className="text-xs font-bold text-emerald-700">
@@ -409,14 +415,14 @@ export function ReportsPageClient({
                 </div>
               </div>
 
-              <div className="glass-card rounded-2xl p-4">
-                <div className="flex items-center justify-between">
+              <div className="glass-card rounded-2xl p-3 sm:p-4">
+                <div className="flex items-center justify-between gap-2">
                   <span className={`text-xs font-bold text-slate-600 ${isUr ? 'font-urdu' : ''}`}>
                     {isUr ? 'کسٹمر کھاتہ (لینے ہیں)' : 'Khata Receivable'}
                   </span>
-                  <BookText className="w-5 h-5 text-[#0d4bb5]" />
+                  <BookText className="w-5 h-5 text-[#0d4bb5] shrink-0" />
                 </div>
-                <div className="text-2xl font-extrabold text-[#0d4bb5] mt-1">
+                <div className="text-xl sm:text-2xl font-extrabold text-[#0d4bb5] mt-1">
                   {currency} {formatNum(snap.totalCustomerReceivable)}
                 </div>
                 <div className="text-[11px] text-slate-500">
@@ -424,14 +430,14 @@ export function ReportsPageClient({
                 </div>
               </div>
 
-              <div className="glass-card rounded-2xl p-4">
-                <div className="flex items-center justify-between">
+              <div className="glass-card rounded-2xl p-3 sm:p-4">
+                <div className="flex items-center justify-between gap-2">
                   <span className={`text-xs font-bold text-slate-600 ${isUr ? 'font-urdu' : ''}`}>
                     {isUr ? 'سپلائرز کو باقی (دینے ہیں)' : 'Vendor Payable'}
                   </span>
-                  <Handshake className="w-5 h-5 text-rose-600" />
+                  <Handshake className="w-5 h-5 text-rose-600 shrink-0" />
                 </div>
-                <div className="text-2xl font-extrabold text-rose-600 mt-1">
+                <div className="text-xl sm:text-2xl font-extrabold text-rose-600 mt-1">
                   {currency} {formatNum(snap.totalVendorPayable)}
                 </div>
                 <div className="text-[11px] text-slate-500">
@@ -442,58 +448,58 @@ export function ReportsPageClient({
           )}
 
           {/* Selected Period Totals */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            <div className="rounded-2xl bg-sky-50 border border-sky-200 p-3.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-900">
-                <ShoppingCart className="w-3.5 h-3.5" />
-                <span>{isUr ? 'کل خریداری' : 'Purchase'}</span>
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3">
+            <div className="rounded-2xl bg-sky-50 border border-sky-200 p-2.5 sm:p-3.5 min-w-0">
+              <div className="flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-bold text-sky-900">
+                <ShoppingCart className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{isUr ? 'کل خریداری' : 'Purchase'}</span>
               </div>
-              <div className="text-lg font-extrabold text-sky-800 mt-1">
+              <div className="text-base sm:text-lg font-extrabold text-sky-800 mt-1 truncate">
                 {currency} {formatNum(totals?.purchase ?? 0)}
               </div>
             </div>
 
-            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-900">
-                <BarChart2 className="w-3.5 h-3.5" />
-                <span>{isUr ? 'کل فروخت' : 'Total Sale'}</span>
+            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-2.5 sm:p-3.5 min-w-0">
+              <div className="flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-bold text-emerald-900">
+                <BarChart2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{isUr ? 'کل فروخت' : 'Total Sale'}</span>
               </div>
-              <div className="text-lg font-extrabold text-emerald-800 mt-1">
+              <div className="text-base sm:text-lg font-extrabold text-emerald-800 mt-1 truncate">
                 {currency} {formatNum(totals?.sale ?? 0)}
               </div>
               {(totals?.returnsTotal ?? 0) > 0 && (
-                <div className="text-[10.5px] font-bold text-orange-700 mt-0.5">
+                <div className="text-[10px] sm:text-[10.5px] font-bold text-orange-700 mt-0.5 truncate">
                   {isUr ? 'واپسی:' : 'Returned:'} {currency} {formatNum(totals?.returnsTotal ?? 0)}
                 </div>
               )}
             </div>
 
-            <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-900">
-                <Coins className="w-3.5 h-3.5" />
-                <span>{isUr ? 'مجموعی منافع' : 'Gross Profit'}</span>
+            <div className="rounded-2xl bg-amber-50 border border-amber-200 p-2.5 sm:p-3.5 min-w-0">
+              <div className="flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-bold text-amber-900">
+                <Coins className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{isUr ? 'مجموعی منافع' : 'Gross Profit'}</span>
               </div>
-              <div className="text-lg font-extrabold text-amber-800 mt-1">
+              <div className="text-base sm:text-lg font-extrabold text-amber-800 mt-1 truncate">
                 {currency} {formatNum(totals?.grossProfit ?? 0)}
               </div>
             </div>
 
-            <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-900">
-                <Wallet className="w-3.5 h-3.5" />
-                <span>{isUr ? 'اخراجات' : 'Expenses'}</span>
+            <div className="rounded-2xl bg-rose-50 border border-rose-200 p-2.5 sm:p-3.5 min-w-0">
+              <div className="flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-bold text-rose-900">
+                <Wallet className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{isUr ? 'اخراجات' : 'Expenses'}</span>
               </div>
-              <div className="text-lg font-extrabold text-rose-700 mt-1">
+              <div className="text-base sm:text-lg font-extrabold text-rose-700 mt-1 truncate">
                 {currency} {formatNum(totals?.expenses ?? 0)}
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#117C3E] text-white p-3.5 col-span-2 lg:col-span-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-100">
-                <Calculator className="w-3.5 h-3.5" />
-                <span>{isUr ? 'خالص منافع' : 'Net Profit'}</span>
+            <div className="rounded-2xl bg-[#117C3E] text-white p-2.5 sm:p-3.5 col-span-2 lg:col-span-1 min-w-0">
+              <div className="flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-bold text-emerald-100">
+                <Calculator className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{isUr ? 'خالص منافع' : 'Net Profit'}</span>
               </div>
-              <div className="text-lg font-extrabold text-[#FFD166] mt-1">
+              <div className="text-base sm:text-lg font-extrabold text-[#FFD166] mt-1 truncate">
                 {currency} {formatNum(totals?.netProfit ?? 0)}
               </div>
             </div>
